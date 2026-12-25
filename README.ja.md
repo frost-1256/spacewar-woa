@@ -5,7 +5,7 @@
 
 Nothing Phone (1)（型番 **A063**、コードネーム **spacewar**、Snapdragon 778G / **SM7325**）で、作者の Project Silicium フォークを使って Windows 11 ARM64 **22H2** を動かすための公開ドキュメント。
 
-**2026-11-05 時点の状況：** UEFI を `fastboot boot` で読み込む構成で Windows のログオンまで起動し、タッチ、通常速度の Wi-Fi、Bluetooth、USB ガジェット、充電、ボタン、UFS ストレージが動く。`dsc2` グラフィックスドライバは開始してパネルを駆動するが、Display Stream Compression（DSC）の出力は構造のあるノイズとして復号され、ドライバ経由の正常表示にはまだ到達していない。GPU はブート時無効とし、別途発生するプロセッサ間ランデブーのフリーズ（BugCheck 0x101）も調査している。音声、バッテリー情報など、未動作の機能も多い。
+**2026-12-25 時点の状況：** UEFI（`frost-1256/Mu-Silicium` ブランチ **`test/v34b-akat-irm-fix`**、`200bed8`）を `fastboot boot` で読み込む構成で、**8 コア全開**で Windows 11 22H2 が安定動作する。長年の持病だったプロセッサ間ランデブー凍結（**BugCheck 0x101**）は、UEFI の GICv3 IRM スタブ（`ErrataPatchesLib/ShellCode.h`）による `w21` 破壊（`DAIF.I` リーク）と特定し**根治済み**（`numproc=4` 制限不要）。表示と GPU は、ノイズの出た公式 `qcdxkm7325` に代わり自作オープンソース WDDM 2.3 ドライバ **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)**（v150）が内蔵パネル正常表示・VSync・輝度制御・W-3c GPU Paging・W-4b ゼロコピー MDP Flip・W-5a ユーザーモード PM4 IB1 実行まで実機到達している。タッチ、通常速度の Wi-Fi、Bluetooth、USB ガジェット、充電、ボタン、UFS ストレージが動作。再インストール時の Wi-Fi／レジストリ再現ツールとして **[tools/spacewar-kit/](tools/spacewar-kit/README.ja.md)** を追加した。音声、バッテリー残量など未動作の機能も残る。
 
 ## 読む順序
 
@@ -18,7 +18,7 @@ Nothing Phone (1)（型番 **A063**、コードネーム **spacewar**、Snapdrag
 | [docs/display-investigation.ja.md](docs/display-investigation.ja.md) | 証拠、レジスタ比較、除外済みの線と今後の実験 |
 | [docs/subsystems.ja.md](docs/subsystems.ja.md) | タッチ、Wi-Fi、Bluetooth、ADSP、バッテリー、USB の詳細 |
 | [patches/README.ja.md](patches/README.ja.md) | 検証済みパッチ表、累積変種、パッケージの変更 |
-| [tools/README.ja.md](tools/README.ja.md) | 電話側の補助スクリプトと運用上の限界 |
+| [tools/README.ja.md](tools/README.ja.md) | **再インストール自動化・診断ツール（`spacewar-kit/`）**と電話側補助スクリプト |
 | [tools/dscprobe/README.ja.md](tools/dscprobe/README.ja.md) | 読み取り専用表示プローブのソース、ビルド、採取手順 |
 
 各文書には全文に対応する英語版があり、冒頭から切り替えられる。調査文書では **PROVEN（確定）**、**EXCLUDED（除外）**、**INFERENCE（推論）**、**OPEN（未確定）**、**PLANNED（計画）**を区別する。ドライバの開始成功だけでは、正しい画素の出力やプラットフォームの安定性は保証されない。
@@ -31,9 +31,10 @@ Nothing Phone (1)（型番 **A063**、コードネーム **spacewar**、Snapdrag
 
 ## 関連プロジェクトと役割
 
-- [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium)：この端末で使う UEFI フォーク。上流の spacewar は Inactive 扱いで、ここで説明する Windows 起動はこのフォークの構成によるもの。
-- [frost-1256/Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI)：ACPI のボード記述。DSDT v21 で出荷した Serial Bus 記述子のリビジョン修正も含む。
+- [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium)：この端末で使う UEFI フォーク。現在の基準は **`test/v34b-akat-irm-fix`**（`200bed8`：BugCheck 0x101 根治＋DSDT v34-akat 同梱）。
+- [frost-1256/Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI)：ACPI のボード記述。Bluetooth 修正（v21）、WPSS→SSDD `_DEP`（v32）、Akatsuki 用 `AKAT0001`＋`MMU1/IMM1` 非表示（v34-akat）を含む。
 - [frost-1256/spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)：GPIO mux 自動復元を備えた FocalTech FT3680 タッチドライバ。
+- [frost-1256/akatsuki](https://github.com/frost-1256/akatsuki)：オープンソースの Windows 向け Adreno 642L 表示・WDDM 2.3 ドライバ（**Epinephrine**）。公式 `qcdxkm7325` の代替として内蔵パネル正常表示から W-5a（ユーザーモード PM4 IB1 実行）まで到達。
 
 ACPI 修正、別リポジトリのタッチドライバ、ドライバパックのバイナリパッチはそれぞれ別の層にある。パッチ JSON の適用だけではボード全体の構成を再現できない。
 

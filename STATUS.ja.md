@@ -3,15 +3,16 @@
 
 # 動作状況 — Windows 11 22H2 / spacewar
 
-**2026-11-05 時点**の Nothing Phone (1) A063 / SM7325 と、[README](README.ja.md) に挙げた Mu-Silicium／Silicium-ACPI フォークの記録。「動作する」は現構成の実機で確認した機能を指し、スリープ復帰、長期安定性、認証、任意のドライバビルドとの互換性までは主張しない。
+**2026-12-25 時点**の Nothing Phone (1) A063 / SM7325 と、[README](README.ja.md) に挙げた Mu-Silicium（`test/v34b-akat-irm-fix`）／Silicium-ACPI（`v34-akat`）／Akatsuki（`Epinephrine v150`）フォークの記録。「動作する」は現構成の実機で確認した機能を指し、スリープ復帰、長期安定性、認証、任意のドライバビルドとの互換性までは主張しない。
 
 ## 動作する基準構成
 
 | 機能 | 証拠・必要な仕組み | 範囲と限界 |
 |---|---|---|
-| Windows 起動 | `fastboot boot Mu-spacewar.img` で UEFI を読み込みログオンまで到達 | UEFI は未フラッシュ。端末単体の A/B デュアルブートは未実装 |
+| Windows 起動（8 コア安定） | `fastboot boot Mu-spacewar.img`（`test/v34b-akat-irm-fix` `200bed8`）で **BugCheck 0x101 根治済み**・全 8 コア稼働（2.34 GiB GPU Paging＋Lock2 負荷で凍結 0） | UEFI は未フラッシュ。端末単体の A/B デュアルブートは未実装 |
+| 表示・GPU（Akatsuki Epinephrine） | 自作 OSS ドライバ [Akatsuki](https://github.com/frost-1256/akatsuki) v150 が `ACPI\AKAT0001` へバインドし、内蔵パネル正常表示・VSync・輝度制御・W-3c GPU Paging・W-4b ゼロコピー MDP Flip・W-5a ユーザーモード PM4 IB1 実行を実機確認 | 一般アプリの 3D（W-5b UMD / W-6 Turnip）は開発中。既定ブートは安全な表示専用モード |
 | タッチ | FT3680 ドライバが通信前に BusMutex 内で GPIO52–55 の観測済み mux/OE 変更を復元 | 書き換え元は不明。長時間運用とスリープ復帰の検証は不十分 |
-| Wi-Fi | fwVersion `00816` の INF ゲートと `sarv2-allow` パッチで通常速度の接続 | Nothing のファームウェアを使用。原本ハッシュが一致するドライバ専用 |
+| Wi-Fi | `sarv2-allow` パッチ＋`fwVersion=00816`＋DSDT v32+（WPSS `_DEP`=SSDD）＋PILC/WPSS/QcTrEE 構成（`tools/spacewar-kit/` で再現可能） | Nothing 純正ファームウェアを使用。原本ハッシュが一致するドライバ専用 |
 | Bluetooth | DSDT v21 の Serial Bus RevisionID 2→1 修正で開始・検出・ペアリング・ヘッドセット音声を確認 | 内蔵スピーカー／マイクの対応を意味しない |
 | USB ガジェット | Windows／ESP を PC に公開しオフライン保守できる | USB ホストや USB Power Delivery とは別機能 |
 | 充電 | 充電動作を確認 | Windows の容量・残量表示は未動作 |
@@ -24,13 +25,8 @@
 
 | 項目 | 確定していること | 未解決点・運用方針 |
 |---|---|---|
-| 表示／GPU | `qcdxkm7325.sys` の `dsc2` が開始し、モード設定後にパネルへ構造のある DSC ノイズを出す | 正常なドライバ表示は未達。ブート時は GPU 無効（`ConfigFlags=1`） |
-| DSC レジスタ設定 | PPS／エンコーダ一致、ベンダーの有効時書き込み31件すべてに対応、パケタイザ定数一致、実機 widebus タプル修正でも変化なし | 設定値の線は調査終了。フレーミング・順序・DSI エラー挙動は未解決 |
-| DSI エラー領域 | v3.8 採取で FIFO_STATUS `0x99991290`、正常メインラインは `0x11111210`。Windows のみ HS レーン underflow 群 `0x88880000` が立つ | 原因とも正常値とも未確定。時系列、DSC オフ比較、クリア後監視を計画 |
-| DSC オフ経路 | 静的解析で非 DSC の部分経路と具体的な穴2件を確認 | 条件付きで可能、未実装。ホスト4命令試作にパネルとクロックの実験が必要 |
-| ADSP | サインイン後の実行時有効化に成功（2026-11-04）。ブート開始では 0x0A を再現 | ブート時無効。先に SSDD 登録で共有 QMI ミューテックスを初期化する必要あり |
-| バッテリーチェーン | PMIC、PMIC GLink、バッテリーミニポートはすべて開始 | `Win32_Battery` は0件。ブート初期から ADSP が存在する構成は未検証 |
-| プラットフォーム安定性 | 0x101 のスタックからプロセッサ間の相互ランデブーを確認 | 配送・受理・ハンドラのどこで止まるかは調査中。タイミング対策は曝露を減らすだけ |
+| 表示／GPU（Akatsuki 開発中領域） | v150 で W-1〜W-5a（ユーザーモード PM4 IB1 実行、16/16 件・エラー 0）まで到達 | W-5b（D3D11 UMD GPU 化）→ W-6（Turnip＋ir3 シェーダー）へ進行中。旧 `qcdxkm7325` の DSC ノイズは調査終了（歴史記録は `display-investigation.ja.md`） |
+| プラットフォーム安定性（0x101） | **PROVEN・根治済み（2026-12-25）**：UEFI `ErrataPatchesLib/ShellCode.h` の `w21` 破壊による `DAIF.I` リークを `x11/x12/w13` へ修正し、4 コア・8 コア実機とも 0x101 消滅 | `test/v34b-akat-irm-fix`（`200bed8`）を使用すること。旧 UEFI では再発する |
 
 [表示調査の全文](docs/display-investigation.ja.md)には実レジスタ比較、除外済み仮説、最新の FIFO 観測、段階的な打ち手をまとめている。[既知の問題](docs/known-issues.ja.md)では別々のクラッシュ2系統と復旧を説明する。
 

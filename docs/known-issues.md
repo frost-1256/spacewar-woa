@@ -5,15 +5,13 @@ English | [日本語](known-issues.ja.md)
 
 Applies to the **2026-11-07** spacewar / Windows 11 22H2 baseline. The platform **0x101** freeze and the ADSP **0x0A** start-order crash are distinct defects. A display showing noise, a driver failing start and a system becoming unresponsive are also distinct observations; record which happened.
 
-## 1. BugCheck 0x101: mutual processor rendezvous
+## 1. BugCheck 0x101: mutual processor rendezvous (**ROOT-CAUSED & CURED, 2026-12-25**)
 
-**PROVEN mechanism:** captured stacks show two processors entering an inter-processor rendezvous associated with flush broadcasts and neither completing. The counterpart to graphics activity can be arbitrary system work; serializing only `qcdxkm7325` threads cannot prevent it. Processor pairs vary across runs, so disabling a fixed pair of CPUs was rejected as a targeted solution.
+**PROVEN root cause (2026-12-25):** `Mu-Silicium` (`KodiakPkg.dsc.inc`: `HAS_GIC_V3_WITHOUT_IRM_FLAG_SUPPORT_ERRATA = 1`) patches `nt!HalpGic3RequestInterrupt+0xEC` with a GICv3 IRM=1 emulation stub (`Silicon/Qualcomm/QcomPkg/Library/ErrataPatchesLib/ShellCode.h`) that saved only `x29/x30` while clobbering callee-saved `x20/x21/x22` and returning with `w21 = 0`. Caller `nt!HalpInterruptSendIpi` keeps its "unmask IRQs" boolean in `w21`, so every all-but-self broadcast IPI (`IRM=1`) caused `cbz w21` to skip `msr daifclr, #2` and return with **`DAIF.I = 1` (IRQs masked)**. When two CPUs concurrently enter `KeFlushProcessWriteBuffers`, neither can service the other's IPI and both deadlock permanently.
 
-**OPEN root defect:** the evidence does not yet separate interrupt delivery, CPU acceptance and handler progress at the stopped processors. Ordinary crash dumps may not preserve their useful register context. Per-CPU self-recording instrumentation (GX74 design work) is intended to distinguish those layers; it is not a completed platform fix distributed here.
+**PROVEN fix (`test/v34b-akat-irm-fix`, commit `200bed8`):** renamed the 18 stub words in `ShellCode.h` (both x10 and x8 variants) from `x22/x20/w21` to scratch `x11/x12/w13`. Verified in Unicorn dump emulation, portable QEMU 11.2 GICv3 bare-metal stress (up to 165,359 overlapping sends), and on real silicon under the former 100%-repro `epiprobe --stress` (`Lock2`, `delay=0`) on both 4 cores (1.31 GiB) and **all 8 cores (W-4a scanout + 2.34 GiB GPU paging + 800 MiB Lock2 readback)** with 0 freezes. `numproc=4` is no longer needed; always boot `Mu-spacewar.img` from `test/v34b-akat-irm-fix` (`200bed8` or newer).
 
-Observed exposure includes manual GPU enable, boot with GPU enabled, and rare heavy early-boot activity such as dump write-out even with the GPU disabled. Enabling display can itself induce other system work such as redraws, so waiting for quiet helps but cannot guarantee safety. The record favors leaving processor idle enabled; turning off idle is not an established workaround.
-
-### Operational mitigations
+### Historical operational mitigations (pre-fix UEFI only)
 
 1. Keep GPU disabled for boot, and avoid automatic enable/retry tasks.
 2. Enable manually only for a specific short experiment, preferably in a quiet sign-in-screen window. If testing after sign-in, minimize background activity; neither condition eliminates the defect.

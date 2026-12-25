@@ -1,0 +1,268 @@
+# SPDX-License-Identifier: MIT
+# Read-only health & preflight verifier for Nothing Phone (1) (spacewar / SM7325) WoA + Akatsuki.
+# Checks every known reinstall trap (BCD, boot-disabled subsystems, qci2c/cnghwassist, QcTrEE,
+# PILC/WPSS Wi-Fi chain, WCN6750 fwVersion=00816, SleepStudyDisabled, SAM PwdLastSet, Epinephrine).
+#
+# Usage (online via WinRM):
+#   powershell -ExecutionPolicy Bypass -File spacewar-doctor.ps1 -ComputerName 192.168.1.171 -CredentialXml "$env:USERPROFILE\phone_cred.xml"
+# Usage (offline from PC with phone Windows mounted at R: and ESP at Y:):
+#   powershell -ExecutionPolicy Bypass -File spacewar-doctor.ps1 -OfflineWinRoot R:\ -OfflineEspRoot Y:\
+# Usage (locally on the phone):
+#   powershell -ExecutionPolicy Bypass -File spacewar-doctor.ps1 -Local
+
+param(
+    [string]$ComputerName,
+    [string]$CredentialXml,
+    [switch]$Local,
+    [string]$OfflineWinRoot,
+    [string]$OfflineEspRoot
+)
+
+$ErrorActionPreference = 'Stop'
+
+$checkCore = {
+    param([string]$SysPrefix, [string]$BcdStorePath, [string]$SamPrefix, [bool]$IsOnline)
+
+    $results = New-Object System.Collections.Generic.List[object]
+    function Add-Check {
+        param([string]$Name, [string]$Status, [string]$Detail)
+        $results.Add([pscustomobject]@{ Status = $Status; Check = $Name; Detail = $Detail })
+    }
+
+    # 1. BCD checks
+    $bcdArgs = if ($BcdStorePath) { @('/store', $BcdStorePath, '/enum', '{default}') } else { @('/enum', '{current}') }
+    $bcdOut = (& bcdedit.exe @bcdArgs 2>&1) -join "`n"
+    if ($LASTEXITCODE -ne 0) {
+        Add-Check 'BCD' 'FAIL' "bcdedit failed: $bcdOut"
+    } else {
+        $ts = $bcdOut -match 'testsigning\s+Yes'
+        $dbg = $bcdOut -match 'debug\s+Yes'
+        $np = $bcdOut -match 'numproc\s+(\d+)'
+        if ($ts) { Add-Check 'BCD testsigning' 'PASS' 'testsigning = Yes' }
+        else { Add-Check 'BCD testsigning' 'FAIL' 'testsigning is NOT Yes (test-signed drivers will fail to load)' }
+
+        if (-not $dbg) { Add-Check 'BCD debug' 'PASS' 'debug = No (no debugger wait stall)' }
+        else { Add-Check 'BCD debug' 'WARN' 'debug = Yes (may stall boot if no KD host attached)' }
+
+        if (-not $np) { Add-Check 'BCD numproc' 'PASS' 'all 8 cores active (requires IRM-fixed UEFI test/v34b-akat-irm-fix)' }
+        else { Add-Check 'BCD numproc' 'WARN' "numproc=$($Matches[1]) set (only needed on old pre-IRM-fix UEFI)" }
+    }
+
+    # 2. Boot-disabled subsystems (ConfigFlags bit 0 = 1)
+    $mustDisable = @(
+        @{ Id = 'ACPI\QCOM0A1B'; Name = 'ADSP (QCOM0A1B)' },
+        @{ Id = 'ACPI\QCOM0A1C'; Name = 'AMSS (QCOM0A1C)' },
+        @{ Id = 'ACPI\QCOM0A1E'; Name = 'QSM (QCOM0A1E)' },
+        @{ Id = 'ACPI\QCOM0AB0'; Name = 'CDSP (QCOM0AB0)' },
+        @{ Id = 'ACPI\VEN_QCOM&DEV_0A36&SUBSYS_IDP07325&REV_0118'; Name = 'Legacy qcdxkm GPU0 (QCOM0A36)' }
+    )
+    foreach ($d in $mustDisable) {
+        $base = "$SysPrefix\Enum\$($d.Id)"
+        if (-not (Test-Path $base)) {
+            Add-Check "Disable $($d.Name)" 'WARN' "Instance key absent yet ($($d.Id)); pre-create ConfigFlags=1 before first boot with driver pack"
+            continue
+        }
+        $insts = Get-ChildItem $base -ErrorAction SilentlyContinue
+        $bad = @()
+        foreach ($i in $insts) {
+            $cf = (Get-ItemProperty $i.PSPath -Name ConfigFlags -ErrorAction SilentlyContinue).ConfigFlags
+            if (-not ($cf -band 1)) { $bad += "$($i.PSChildName)(ConfigFlags=$cf)" }
+        }
+        if ($bad.Count -eq 0 -and $insts.Count -gt 0) {
+            Add-Check "Disable $($d.Name)" 'PASS' 'ConfigFlags=1'
+        } else {
+            Add-Check "Disable $($d.Name)" 'FAIL' ("Not disabled: " + ($bad -join ', '))
+        }
+    }
+
+    # 3. Critical service Start values
+    foreach ($svc in @(
+        @{ Name = 'qci2c';       Want = 4; Why = 'Start!=4 risks WHEA 0x124' },
+        @{ Name = 'cnghwassist'; Want = 4; Why = 'Start!=4 causes boot issues' },
+        @{ Name = 'QcTrEE';      Want = 3; Why = 'Required for PIL/Wi-Fi chain' }
+    )) {
+        $sp = Get-ItemProperty "$SysPrefix\Services\$($svc.Name)" -Name Start -ErrorAction SilentlyContinue
+        if (-not $sp) {
+            Add-Check "Service $($svc.Name)" 'WARN' "Service key missing ($($svc.Why))"
+        } elseif ($sp.Start -eq $svc.Want) {
+            Add-Check "Service $($svc.Name)" 'PASS' "Start=$($sp.Start)"
+        } else {
+            Add-Check "Service $($svc.Name)" 'FAIL' "Start=$($sp.Start), expected $($svc.Want) ($($svc.Why))"
+        }
+    }
+
+    # 4. QcTrEE\Parameters (prevents boot hang with SCM/Wi-Fi)
+    $qtPath = "$SysPrefix\Services\QcTrEE\Parameters"
+    $qt = Get-ItemProperty $qtPath -ErrorAction SilentlyContinue
+    if (-not $qt) {
+        Add-Check 'QcTrEE Parameters' 'FAIL' 'Services\QcTrEE\Parameters missing'
+    } else {
+        $fsl = $qt.FSListener
+        $qlb = $qt.QseeLogBuffer
+        $secDir = "$qtPath\SecureServices"
+        $enabledSec = @()
+        if (Test-Path $secDir) {
+            Get-ChildItem $secDir | ForEach-Object {
+                $en = (Get-ItemProperty $_.PSPath -Name Enabled -ErrorAction SilentlyContinue).Enabled
+                if ($en -eq 1) { $enabledSec += $_.PSChildName.ToUpperInvariant() }
+            }
+        }
+        $wantSec = @('{16A1AB50-7413-4875-893D-2E5AA0B79888}', '{AE865C08-4A07-404D-BE51-D9A0465E23E5}', '{EB3C7242-1B1A-4D51-AB55-F268F018F860}')
+        $extra = @($enabledSec | Where-Object { $_ -notin $wantSec })
+        $missing = @($wantSec | Where-Object { $_ -notin $enabledSec })
+        if ($fsl -eq 0 -and $qlb -eq 0 -and $extra.Count -eq 0 -and $missing.Count -eq 0) {
+            Add-Check 'QcTrEE Parameters' 'PASS' 'FSListener=0, QseeLogBuffer=0, exact 3 SecureServices enabled'
+        } else {
+            Add-Check 'QcTrEE Parameters' 'FAIL' ("FSListener=$fsl QseeLogBuffer=$qlb extra=[$($extra -join ',')] missing=[$($missing -join ',')]")
+        }
+    }
+
+    # 5. Wi-Fi PILC (QCOM06E0) & WPSS (QCOM0AE2) hardware keys
+    $pilcInst = Get-ChildItem "$SysPrefix\Enum\ACPI\QCOM06E0" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($pilcInst) {
+        $dp = "$($pilcInst.PSPath)\Device Parameters"
+        $subs = @('IMEM', 'PGCM', 'PilConfig', 'SubsystemLoad\WPSS')
+        $miss = @($subs | Where-Object { -not (Test-Path (Join-Path $dp $_)) })
+        if ($miss.Count -eq 0) { Add-Check 'Wi-Fi PILC (QCOM06E0)' 'PASS' 'IMEM, PGCM, PilConfig, SubsystemLoad\WPSS present' }
+        else { Add-Check 'Wi-Fi PILC (QCOM06E0)' 'FAIL' ("Missing Device Parameters subkeys: " + ($miss -join ', ')) }
+    } else {
+        Add-Check 'Wi-Fi PILC (QCOM06E0)' 'FAIL' 'ACPI\QCOM06E0 instance key missing (restore pilc_qcom06e0.reg)'
+    }
+
+    $wpssInst = Get-ChildItem "$SysPrefix\Enum\ACPI\QCOM0AE2" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($wpssInst) {
+        $dp = "$($wpssInst.PSPath)\Device Parameters"
+        $subs = @('Desktop\0', 'Mappings', 'PDInfo', 'Resources')
+        $miss = @($subs | Where-Object { -not (Test-Path (Join-Path $dp $_)) })
+        if ($miss.Count -eq 0) { Add-Check 'Wi-Fi WPSS (QCOM0AE2)' 'PASS' 'Desktop\0, Mappings, PDInfo, Resources present' }
+        else { Add-Check 'Wi-Fi WPSS (QCOM0AE2)' 'FAIL' ("Missing Device Parameters subkeys: " + ($miss -join ', ')) }
+    } else {
+        Add-Check 'Wi-Fi WPSS (QCOM0AE2)' 'FAIL' 'ACPI\QCOM0AE2 instance key missing (restore wpss_qcom0ae2.reg)'
+    }
+
+    # 6. WLAN Net class fwVersion=00816 & GlobalDebugLogOutput
+    $netClass = "$SysPrefix\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}"
+    $wlanSub = Get-ChildItem $netClass -ErrorAction SilentlyContinue | Where-Object {
+        $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+        $p -and ($p.DriverDesc -match 'Qualcomm|WCN6750|FastConnect' -or $p.fwVersion)
+    } | Select-Object -First 1
+    if ($wlanSub) {
+        $wp = Get-ItemProperty $wlanSub.PSPath
+        if ($wp.fwVersion -eq '00816') {
+            $dbgNote = if ($wp.GlobalDebugLogOutput -eq 1) { ' (WARN: GlobalDebugLogOutput=1 slows WLAN)' } else { '' }
+            Add-Check 'WLAN fwVersion' 'PASS' ("$($wlanSub.PSChildName): fwVersion=00816$dbgNote")
+        } else {
+            Add-Check 'WLAN fwVersion' 'FAIL' ("$($wlanSub.PSChildName): fwVersion=$($wp.fwVersion), expected 00816")
+        }
+    } else {
+        Add-Check 'WLAN fwVersion' 'WARN' 'WCN6750 Net class entry not created yet (check INF WlanFWVer=00816)'
+    }
+
+    # 7. SleepStudyDisabled=1
+    $ss = (Get-ItemProperty "$SysPrefix\Control\Power" -Name SleepStudyDisabled -ErrorAction SilentlyContinue).SleepStudyDisabled
+    if ($ss -eq 1) { Add-Check 'SleepStudyDisabled' 'PASS' 'SleepStudyDisabled=1 (avoids 0xA0/0x605)' }
+    else { Add-Check 'SleepStudyDisabled' 'FAIL' "SleepStudyDisabled=$ss, expected 1" }
+
+    # 8. SAM PwdLastSet (offline check if mounted)
+    if ($SamPrefix) {
+        $usersPath = "$SamPrefix\Domains\Account\Users"
+        if (-not (Test-Path $usersPath)) { $usersPath = "$SamPrefix\SAM\Domains\Account\Users" }
+        if (Test-Path $usersPath) {
+            $zeroRids = @()
+            Get-ChildItem $usersPath -ErrorAction SilentlyContinue | ForEach-Object {
+                if ($_.PSChildName -match '^[0-9A-Fa-f]{8}$') {
+                    $rid = [Convert]::ToInt32($_.PSChildName, 16)
+                    if ($rid -ge 1000) {
+                        $f = (Get-ItemProperty $_.PSPath -Name F -ErrorAction SilentlyContinue).F
+                        if ($f -and $f.Length -ge 0x20) {
+                            $ts = [BitConverter]::ToInt64($f, 0x18)
+                            if ($ts -eq 0) { $zeroRids += $_.PSChildName }
+                        }
+                    }
+                }
+            }
+            if ($zeroRids.Count -eq 0) { Add-Check 'SAM PwdLastSet' 'PASS' 'All user RIDs >= 1000 have non-zero PwdLastSet' }
+            else { Add-Check 'SAM PwdLastSet' 'FAIL' ("PwdLastSet=0 on RIDs: " + ($zeroRids -join ', ') + ' (blocks WinRM / AutoAdminLogon)') }
+        }
+    }
+
+    # 9. Online PnP checks (Epinephrine, Touch, Wi-Fi, Bluetooth, CPUs)
+    if ($IsOnline) {
+        $cpus = (Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors
+        Add-Check 'CPU Cores' ($(if ($cpus -eq 8) { 'PASS' } else { 'WARN' })) "LogicalProcessors=$cpus"
+
+        $epi = Get-PnpDevice -InstanceId 'ACPI\VEN_AKAT&DEV_0001&SUBSYS_IDP07325&REV_0118\0' -ErrorAction SilentlyContinue
+        if ($epi) {
+            $ver = (Get-PnpDeviceProperty -InstanceId $epi.InstanceId -KeyName 'DEVPKEY_Device_DriverVersion').Data
+            $st = if ($epi.Status -eq 'OK' -and $ver -like '20.*') { 'PASS' } else { 'FAIL' }
+            Add-Check 'Akatsuki Epinephrine' $st "Status=$($epi.Status) Version=$ver Name=$($epi.FriendlyName)"
+        } else {
+            Add-Check 'Akatsuki Epinephrine' 'WARN' 'ACPI\AKAT0001 not present (using pre-v33-akat DSDT?)'
+        }
+
+        foreach ($dev in @(
+            @{ Label = 'Touch (FT3680)'; Match = 'ACPI\FTSX3680\0' },
+            @{ Label = 'Touch Rail (TSCP)'; Match = 'ACPI\QCOM0AF0\0' },
+            @{ Label = 'Bluetooth UART'; Match = 'ACPI\QCOM0A6B\*' },
+            @{ Label = 'Wi-Fi (WCN6750)'; Match = 'WPSS\VEN_QCOM&DEV_0A28*' }
+        )) {
+            $found = Get-PnpDevice | Where-Object { $_.InstanceId -like $dev.Match } | Select-Object -First 1
+            if ($found -and $found.Status -eq 'OK') {
+                Add-Check $dev.Label 'PASS' "Status=OK ($($found.FriendlyName))"
+            } elseif ($found) {
+                Add-Check $dev.Label 'FAIL' "Status=$($found.Status) ($($found.InstanceId))"
+            } else {
+                Add-Check $dev.Label 'FAIL' "Device not found ($($dev.Match))"
+            }
+        }
+    }
+
+    return $results
+}
+
+$rows = $null
+if ($OfflineWinRoot) {
+    $winRoot = $OfflineWinRoot.TrimEnd('\')
+    $sysHive = Join-Path $winRoot 'Windows\System32\config\SYSTEM'
+    $samHive = Join-Path $winRoot 'Windows\System32\config\SAM'
+    if (-not (Test-Path $sysHive)) { throw "SYSTEM hive not found: $sysHive" }
+    $bcdStore = if ($OfflineEspRoot) { Join-Path ($OfflineEspRoot.TrimEnd('\')) 'EFI\Microsoft\Boot\BCD' } else { '' }
+
+    & reg.exe load HKLM\SW_DOC_SYS $sysHive | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to load offline SYSTEM hive (run as Administrator)' }
+    $samLoaded = $false
+    if (Test-Path $samHive) {
+        & reg.exe load HKLM\SW_DOC_SAM $samHive | Out-Null
+        if ($LASTEXITCODE -eq 0) { $samLoaded = $true }
+    }
+    try {
+        $sel = Get-ItemProperty 'HKLM:\SW_DOC_SYS\Select'
+        $csName = 'ControlSet{0:D3}' -f [int]$sel.Default
+        $rows = & $checkCore "HKLM:\SW_DOC_SYS\$csName" $bcdStore ($(if ($samLoaded) { 'HKLM:\SW_DOC_SAM' } else { '' })) $false
+    } finally {
+        [gc]::Collect()
+        Start-Sleep -Milliseconds 300
+        if ($samLoaded) { & reg.exe unload HKLM\SW_DOC_SAM | Out-Null }
+        & reg.exe unload HKLM\SW_DOC_SYS | Out-Null
+    }
+} elseif ($Local) {
+    $rows = & $checkCore 'HKLM:\SYSTEM\CurrentControlSet' '' '' $true
+} elseif ($ComputerName) {
+    $sessionArgs = @{ ComputerName = $ComputerName }
+    if ($CredentialXml) { $sessionArgs['Credential'] = Import-Clixml $CredentialXml }
+    $s = New-PSSession @sessionArgs
+    try {
+        $rows = Invoke-Command -Session $s -ScriptBlock $checkCore -ArgumentList 'HKLM:\SYSTEM\CurrentControlSet', '', '', $true
+    } finally {
+        Remove-PSSession $s
+    }
+} else {
+    throw 'Specify -ComputerName <ip>, -Local, or -OfflineWinRoot <drive>'
+}
+
+$rows | Format-Table Status, Check, Detail -AutoSize
+$fails = @($rows | Where-Object { $_.Status -eq 'FAIL' }).Count
+$warns = @($rows | Where-Object { $_.Status -eq 'WARN' }).Count
+Write-Host ("Summary: {0} PASS, {1} WARN, {2} FAIL" -f (@($rows | Where-Object { $_.Status -eq 'PASS' }).Count), $warns, $fails)
+if ($fails -gt 0) { exit 1 }
+exit 0

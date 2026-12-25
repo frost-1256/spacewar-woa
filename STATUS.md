@@ -3,15 +3,16 @@ English | [日本語](STATUS.ja.md)
 
 # Device status — Windows 11 22H2 / spacewar
 
-Snapshot: **2026-11-05**, Nothing Phone (1) A063 / SM7325, the Mu-Silicium and Silicium-ACPI forks linked in [README](README.md). “Works” records demonstrated functionality on the current device; it does not assert sleep/resume, endurance, certification or compatibility with arbitrary driver builds.
+Snapshot: **2026-12-25**, Nothing Phone (1) A063 / SM7325, with Mu-Silicium (`test/v34b-akat-irm-fix`), Silicium-ACPI (`v34-akat`), and Akatsuki (`Epinephrine v150`) linked in [README](README.md). “Works” records demonstrated functionality on the current device; it does not assert sleep/resume, endurance, certification or compatibility with arbitrary driver builds.
 
 ## Working baseline
 
 | Function | Evidence / required mechanism | Boundary |
 |---|---|---|
-| Windows boot | Reaches logon; UEFI loaded with `fastboot boot Mu-spacewar.img` | UEFI is not flashed; standalone A/B dual boot is not implemented |
+| Windows boot (8 cores stable) | `fastboot boot Mu-spacewar.img` (`test/v34b-akat-irm-fix` `200bed8`) with **BugCheck 0x101 root-caused & cured** across all 8 cores (2.34 GiB GPU paging + Lock2 stress with 0 freezes) | UEFI is not flashed; standalone A/B dual boot is not implemented |
+| Display / GPU (Akatsuki Epinephrine) | Clean-room OSS driver [Akatsuki](https://github.com/frost-1256/akatsuki) v150 binds to `ACPI\AKAT0001`: clean built-in display, VSync, brightness, W-3c GPU paging, W-4b zero-copy MDP flip, and W-5a user-mode PM4 IB1 execution proven | General 3D apps (W-5b UMD / W-6 Turnip) in progress; default boot is safe display-only mode |
 | Touch | FT3680 driver restores observed GPIO52–55 mux/OE changes before communication under BusMutex | Writer of the remap is unknown; long-duration and sleep/resume coverage is incomplete |
-| Wi-Fi | Normal-speed connectivity with fwVersion `00816` INF gate and `sarv2-allow` binary patch | Uses Nothing firmware; patch is tied to the recorded original hash |
+| Wi-Fi | `sarv2-allow` patch + `fwVersion=00816` + DSDT v32+ (WPSS `_DEP`=SSDD) + PILC/WPSS/QcTrEE config (automated via `tools/spacewar-kit/`) | Uses Nothing firmware; patch is tied to the recorded original hash |
 | Bluetooth | Start, discovery, pairing and headset audio demonstrated with DSDT v21 Serial Bus RevisionID 2→1 fix | Bluetooth audio success does not imply internal speaker/microphone support |
 | USB gadget | Windows/ESP storage exposed to a PC for offline servicing | Separate from USB host and USB Power Delivery |
 | Charging | Charging demonstrated | Windows battery capacity/percentage reporting remains absent |
@@ -24,13 +25,8 @@ The old touch-rescan “power rail collapse” explanation was superseded by mea
 
 | Area | Established | Still open / operating policy |
 |---|---|---|
-| Display / GPU | `qcdxkm7325.sys` `dsc2` starts, mode-set runs and panel shows structured DSC noise | No correct driver-driven image; keep GPU disabled at boot (`ConfigFlags=1`) |
-| DSC register configuration | PPS/encoder agreement, all 31 vendor active writes accounted for, packetizer constants match, live widebus tuple test fails to change noise | Configuration-value investigation is closed; framing/order and DSI error behavior remain open |
-| DSI error domain | v3.8 capture: FIFO_STATUS `0x99991290`, working mainline `0x11111210`; Windows has HS-lane underflow group `0x88880000` | Neither causal nor normal status proven; time-course, DSC-off comparison and clear-and-watch proposed |
-| DSC-off fallback | Static analysis finds an existing partial non-DSC path plus two concrete holes | Conditionally feasible, not implemented; host four-instruction prototype needs panel and clock experiments |
-| ADSP | Runtime enable after sign-in succeeds (2026-11-04); boot enable reproduces 0x0A | Keep disabled at boot; SSDD registration must initialize shared QMI mutex first |
-| Battery chain | PMIC, PMIC GLink and battery miniport all start | `Win32_Battery` returns no instances; early-boot ADSP configuration remains untested |
-| Platform reliability | 0x101 stacks establish mutual inter-processor rendezvous | Delivery/acceptance/handler-level root defect remains under investigation; timing mitigations reduce exposure only |
+| Display / GPU (Akatsuki W-5b/W-6) | v150 proven through W-5a (user-mode PM4 IB1 execution, 16/16 IBs, 0 errors) | Next: W-5b D3D11 UMD GPU path -> W-6 Turnip + ir3 shaders; legacy `qcdxkm7325` DSC noise record preserved in `display-investigation.md` |
+| Platform reliability (0x101) | **PROVEN & CURED (2026-12-25):** UEFI `ErrataPatchesLib/ShellCode.h` `w21` clobber (`DAIF.I` leak) fixed via `x11/x12/w13` rename; 0x101 eliminated on both 4-core and 8-core real silicon | Requires `test/v34b-akat-irm-fix` (`200bed8`); older UEFI images still reproduce 0x101 |
 
 The complete [display investigation](docs/display-investigation.md) includes the live register comparison, closed hypotheses, newest FIFO observation and the escalation ladder. The [known issues](docs/known-issues.md) explain the two different crash families and recovery.
 

@@ -3,16 +3,17 @@ English | [日本語](install.ja.md)
 
 # Installation and safe servicing
 
-Target: Nothing Phone (1) A063 / SM7325, Windows 11 ARM64 **22H2**, current fork configuration as of 2026-11-05. Read [status](../STATUS.md) and [known issues](known-issues.md) before changing the device. This guide records the proven installation model; it does not claim a newly tested clean install or a universal partitioning recipe.
+Target: Nothing Phone (1) A063 / SM7325, Windows 11 ARM64 **22H2**, fork configuration as of **2026-12-25** (**BugCheck 0x101-fixed UEFI `test/v34b-akat-irm-fix`** + **Akatsuki Epinephrine** + **`tools/spacewar-kit/`**). Read [status](../STATUS.md) and [known issues](known-issues.md) before changing the device. See also [akatsuki/docs/INSTALL_GUIDE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/INSTALL_GUIDE.md) for the end-to-end Akatsuki driver build/bind runbook.
 
 ## 1. Prerequisites and recovery preparation
 
 - An unlocked A063, a PC with fastboot, a reliable USB connection, and a way back to fastboot/recovery.
 - Backups of Android data, the original partition table and any partition images needed to restore your chosen layout. Repartitioning userdata is destructive; unlocking may also erase data.
-- `Mu-spacewar.img` from [the Mu-Silicium fork](https://github.com/frost-1256/Mu-Silicium), with board tables from [the Silicium-ACPI fork](https://github.com/frost-1256/Silicium-ACPI). DSDT v21 contains the proven Bluetooth Serial Bus revision change; use a fork build retaining that fix and the touch support.
+- `Mu-spacewar.img` from [the Mu-Silicium fork](https://github.com/frost-1256/Mu-Silicium) (recommended: **`test/v34b-akat-irm-fix`** `200bed8` or newer, which cures BugCheck 0x101 and bundles DSDT v34-akat). At minimum use DSDT v32+ (Bluetooth Serial Bus fix v21 + WPSS→SSDD `_DEP`).
 - A Windows 11 ARM64 22H2 image, Windows servicing tools (DISM and BCDBoot), and the Qualcomm SM7325/A52s driver pack obtained separately.
 - Python 3 for the patch applicator; signing tools and your own private test-signing identity for modified kernel binaries and catalogs.
-- The [FT3680 touch driver](https://github.com/frost-1256/spacewar-ft3680), built/installed according to its instructions.
+- The [FT3680 touch driver](https://github.com/frost-1256/spacewar-ft3680) and [Akatsuki Epinephrine](https://github.com/frost-1256/akatsuki) (display/GPU).
+- **Pre-reinstall backup (strongly recommended):** if you have a working install, snapshot its Wi-Fi (`PILC`/`WPSS`/`SSDD`/`QcTrEE`/`fwVersion`), BCD, and driver inventory outside the repo with [tools/spacewar-kit/spacewar-backup.ps1](../tools/spacewar-kit/README.md) before wiping.
 
 Keep pristine driver packages and the last known bootable firmware/package set outside the repository. Before experimenting, confirm gadget mode can expose the Windows volume and ESP while the phone's Windows is not running. Recovery must not depend on a working GPU, Wi-Fi or touch inside a frozen Windows session.
 
@@ -131,9 +132,27 @@ When editing offline, load the phone SYSTEM hive, inspect `Select\Current`/`Defa
 
 GPU tests are manual, preferably during a quiet sign-in-screen window, brief, and followed immediately by disable. `gpu_now.bat` only enables and logs for five minutes; it has no cleanup. `pnputil /enable-device` can persistently set ConfigFlags=0. **After every enable, query again before reboot; if a crash prevented disable, repair offline before another Windows boot.**
 
-### Settings to recreate after a reinstall (confirmed during the 2026-11-07 recovery)
+### Settings to recreate after a reinstall (automated via `tools/spacewar-kit/`, 2026-12-25)
 
-Re-adding drivers exported with `dism /Image:<WIN> /Export-Driver` does not restore the following, because they live in the SYSTEM/SOFTWARE hives. Keep the previous hives (with their log files) and port only these keys; restoring a whole hive copied without its logs can fail to load.
+Re-adding drivers exported with `dism /Image:<WIN> /Export-Driver` does not restore the following, because they live in the SYSTEM/SOFTWARE hives. **Instead of rebuilding them by hand, use [tools/spacewar-kit/](../tools/spacewar-kit/README.md):**
+
+```powershell
+# 1. Back up critical keys from a working phone before reinstalling (keep outside git)
+powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-backup.ps1 `
+  -ComputerName 192.168.1.171 -CredentialXml "$env:USERPROFILE\phone_cred.xml" -OutDir C:\backups\spacewar-latest
+
+# 2. After Apply-Image + driver injection in Gadget mode (WIN=R:\, ESP=Y:\), apply baseline (supports -DryRun)
+powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-apply.ps1 `
+  -OfflineWinRoot R:\ -OfflineEspRoot Y:\ -BackupDir C:\backups\spacewar-latest -FixPwdLastSet
+
+# 3. Verify offline before ejecting Gadget volumes (confirm 0 FAIL)
+powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-doctor.ps1 `
+  -OfflineWinRoot R:\ -OfflineEspRoot Y:\
+```
+
+To bind **Akatsuki Epinephrine** (`ACPI\AKAT0001`), inbox Microsoft-signed `display.inf` (rank `00FB2006`) outranks test-signed packages (`00FF0004`), so run `spacewar-apply.ps1 -Local -TestCertCer ... -EpinephrineInf ...` on the phone (uses `UpdateDriverForPlugAndPlayDevicesW(..., INSTALLFLAG_FORCE)`).
+
+Reference table of every item applied and verified by `spacewar-kit`:
 
 | Item | Required state | Notes |
 |---|---|---|

@@ -5,7 +5,7 @@ English | [日本語](README.ja.md)
 
 Public documentation of Windows 11 ARM64 **22H2** on Nothing Phone (1), model **A063**, codename **spacewar**, Snapdragon 778G / **SM7325**, using the author's Project Silicium forks.
 
-**Status, 2026-11-05:** Windows boots to logon with UEFI loaded through `fastboot boot`; touch, normal-speed Wi-Fi, Bluetooth, USB gadget mode, charging, buttons and UFS storage work. The `dsc2` graphics driver starts and drives the panel, but its Display Stream Compression (DSC) output decodes as structured noise: usable driver-driven display is still unresolved. GPU boot startup is disabled, and an independent platform processor-rendezvous freeze (BugCheck 0x101) makes experiments costly. Audio, battery reporting and several other phone functions remain unavailable.
+**Status, 2026-12-25:** Windows 11 ARM64 22H2 runs stably on **all 8 cores** with UEFI loaded through `fastboot boot` from `frost-1256/Mu-Silicium` branch **`test/v34b-akat-irm-fix`** (`200bed8`). The chronic inter-processor rendezvous freeze (**BugCheck 0x101**) has been **root-caused and cured** (UEFI GICv3 IRM stub in `ErrataPatchesLib/ShellCode.h` clobbered callee-saved `w21`, leaking `DAIF.I`; `numproc=4` is no longer needed). For display and GPU, the clean-room open-source WDDM 2.3 driver **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** (v150) replaces noisy `qcdxkm7325` with clean built-in panel display, VSync, brightness, W-3c GPU paging, W-4b zero-copy MDP flip, and W-5a protected user-mode PM4 IB1 execution. Touch, normal-speed Wi-Fi, Bluetooth, USB gadget mode, charging, buttons, and UFS storage all work. Use **[tools/spacewar-kit/](tools/spacewar-kit/README.md)** to back up, apply, and verify (22 checks) every reinstall-critical Wi-Fi/registry setting. Audio, battery reporting, and several other phone functions remain unavailable.
 
 ## Read in this order
 
@@ -18,7 +18,7 @@ Public documentation of Windows 11 ARM64 **22H2** on Nothing Phone (1), model **
 | [docs/display-investigation.md](docs/display-investigation.md) | Evidence, register comparisons, exclusions and planned experiments |
 | [docs/subsystems.md](docs/subsystems.md) | Touch, Wi-Fi, Bluetooth, ADSP, battery and USB details |
 | [patches/README.md](patches/README.md) | Verified patch tables, cumulative variants and package changes |
-| [tools/README.md](tools/README.md) | Phone helpers and their operational limits |
+| [tools/README.md](tools/README.md) | **Reinstall automation & preflight kit (`spacewar-kit/`)** and phone helpers |
 | [tools/dscprobe/README.md](tools/dscprobe/README.md) | Source-only read-only display probe, build and capture procedure |
 
 Every document has a full Japanese counterpart, linked at its top. Evidence labels in the investigation distinguish **PROVEN**, **EXCLUDED**, **INFERENCE**, **OPEN** and **PLANNED**; a successful driver start does not certify correct pixels or a stable platform.
@@ -31,9 +31,10 @@ Excluded: original or patched Qualcomm driver binaries, firmware bundles, Window
 
 ## Related projects and responsibility split
 
-- [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium): UEFI firmware fork used for this phone. Upstream lists spacewar as Inactive; the booting Windows result described here belongs to this fork's configuration.
-- [frost-1256/Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI): ACPI board description, including the Serial Bus descriptor revision fix shipped in DSDT v21.
+- [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium): UEFI firmware fork used for this phone. Current baseline is **`test/v34b-akat-irm-fix`** (`200bed8`: BugCheck 0x101 root-cause fix + DSDT v34-akat).
+- [frost-1256/Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI): ACPI board description, including Bluetooth Serial Bus revision fix (v21), WPSS→SSDD `_DEP` (v32), and Akatsuki `AKAT0001` + hidden `MMU1/IMM1` (v34-akat).
 - [frost-1256/spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680): FocalTech FT3680 touch driver with GPIO mux self-restore.
+- [frost-1256/akatsuki](https://github.com/frost-1256/akatsuki): Open-source Windows Adreno 642L display & WDDM 2.3 GPU driver (**Epinephrine**), replacing proprietary `qcdxkm7325` from clean built-in display through W-5a user-mode PM4 IB1 execution.
 
 ACPI fixes, the separate touch driver and driver-pack binary patches are different layers; applying the patch JSON alone does not reproduce the full board configuration.
 

@@ -3,16 +3,17 @@
 
 # 導入と安全な保守
 
-対象は Nothing Phone (1) A063 / SM7325、Windows 11 ARM64 **22H2**、2026-11-05 時点のフォーク構成。変更前に[動作状況](../STATUS.ja.md)と[既知の問題](known-issues.ja.md)を読む。このガイドは実証済みの導入モデルを記録するもので、今回新たにクリーンインストールを検証したものでも、全端末共通の再パーティション手順でもない。
+対象は Nothing Phone (1) A063 / SM7325、Windows 11 ARM64 **22H2**、**2026-12-25 時点**のフォーク構成（**BugCheck 0x101 根治済み UEFI `test/v34b-akat-irm-fix`** ＋ **Akatsuki Epinephrine** ＋ **`tools/spacewar-kit/`**）。変更前に[動作状況](../STATUS.ja.md)と[既知の問題](known-issues.ja.md)を読む。Akatsuki Epinephrine 側のビルド・強制バインド・GPU 試験まで含めた一気通貫ガイドは [akatsuki/docs/INSTALL_GUIDE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/INSTALL_GUIDE.md) も参照。
 
 ## 1. 前提条件と復旧の準備
 
 - アンロック済み A063、fastboot を使える PC、安定した USB 接続、fastboot／リカバリーへの復帰手段。
 - Android データ、元のパーティションテーブル、選んだ配置を元に戻すためのパーティションイメージのバックアップ。userdata の再分割は破壊的操作で、アンロックでもデータが消える場合がある。
-- [Mu-Silicium フォーク](https://github.com/frost-1256/Mu-Silicium)の `Mu-spacewar.img` と、[Silicium-ACPI フォーク](https://github.com/frost-1256/Silicium-ACPI)のボードテーブル。Bluetooth の実証済み Serial Bus 修正は DSDT v21 に含まれるため、その修正とタッチ対応を保持したビルドを使う。
+- [Mu-Silicium フォーク](https://github.com/frost-1256/Mu-Silicium)の `Mu-spacewar.img`（推奨：**`test/v34b-akat-irm-fix`** `200bed8` 以降：0x101 根治＋DSDT v34-akat 同梱）。最低でも DSDT v32（Bluetooth 修正 v21 ＋ WPSS→SSDD `_DEP`）以上を使う。
 - Windows 11 ARM64 22H2 イメージ、DISM／BCDBoot、別途入手した Qualcomm SM7325／A52s ドライバパック。
 - パッチ適用用 Python 3、署名ツール、変更したカーネルバイナリとカタログに使う自分のテスト署名用 ID。
-- [FT3680 タッチドライバ](https://github.com/frost-1256/spacewar-ft3680)。ビルド・導入は同リポジトリの手順に従う。
+- [FT3680 タッチドライバ](https://github.com/frost-1256/spacewar-ft3680) と [Akatsuki Epinephrine](https://github.com/frost-1256/akatsuki)（表示・GPU 用）。
+- **再インストール前の事前バックアップ（強く推奨）**：現在稼働している環境があるなら、壊す前に [tools/spacewar-kit/spacewar-backup.ps1](../tools/spacewar-kit/README.ja.md) で Wi-Fi（PILC / WPSS / SSDD / QcTrEE / `fwVersion`）と BCD・ドライバ一覧を PC のリポジトリ外フォルダへ退避しておく。
 
 原本パックと最後に起動できたファームウェア／パッケージ一式はリポジトリ外に残す。実験前に、電話の Windows が動いていない状態で、ガジェットモードから Windows ボリュームと ESP を公開できることを確認する。復旧は、凍結した Windows 内の GPU、Wi-Fi、タッチに依存させない。
 
@@ -131,9 +132,27 @@ HKLM\SYSTEM\ControlSet001\Enum\ACPI\VEN_QCOM&DEV_0A36&SUBSYS_IDP07325&REV_0118\0
 
 GPU テストは手動で、できればサインイン画面の静かな時間に短く行い、直後に無効化する。`gpu_now.bat` は有効化して5分間記録するだけで、後片付けしない。`pnputil /enable-device` は ConfigFlags=0 を永続的に残しうる。**有効化のたびに再起動前に再照会し、クラッシュで無効化できなかった場合は次の Windows 起動前にオフライン修復する。**
 
-### 再インストール時に作り直す設定（2026-11-07 の復旧で確認）
+### 再インストール時に作り直す設定（2026-12-25 自動化済み：`tools/spacewar-kit/`）
 
-前の環境から `dism /Image:<WIN> /Export-Driver` で書き出したドライバを入れ直しても、次の設定は SYSTEM／SOFTWARE ハイブ側にあるため失われる。前の環境のハイブ（ログファイルごと）を保存しておき、該当キーだけを移す。ハイブ全体の差し戻しは、ログ無しのコピーだと読み込めないことがある。
+前の環境から `dism /Image:<WIN> /Export-Driver` で書き出したドライバを入れ直しても、以下の設定は SYSTEM／SOFTWARE ハイブ側にあるため失われる。**手作業で作り直す代わりに、[tools/spacewar-kit/](../tools/spacewar-kit/README.ja.md) を使うのが確実で速い：**
+
+```powershell
+# 1. 再インストール前に稼働中端末から重要キーをバックアップ（リポジトリ外へ）
+powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-backup.ps1 `
+  -ComputerName 192.168.1.171 -CredentialXml "$env:USERPROFILE\phone_cred.xml" -OutDir C:\backups\spacewar-latest
+
+# 2. ガジェットモード（WIN=R:\, ESP=Y:\）で展開＆ドライバ注入後に一括適用（-DryRun で事前確認可）
+powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-apply.ps1 `
+  -OfflineWinRoot R:\ -OfflineEspRoot Y:\ -BackupDir C:\backups\spacewar-latest -FixPwdLastSet
+
+# 3. ガジェットを外す前に 22 項目の自動診断（FAIL 0 件を確認）
+powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-doctor.ps1 `
+  -OfflineWinRoot R:\ -OfflineEspRoot Y:\
+```
+
+Akatsuki Epinephrine（`ACPI\AKAT0001`）をバインドする場合は、Microsoft 署名 `display.inf`（ランク `00FB2006`）にテスト署名がランク負けするため、起動後に電話側で `spacewar-apply.ps1 -Local -TestCertCer ... -EpinephrineInf ...`（内部で `UpdateDriverForPlugAndPlayDevicesW(..., INSTALLFLAG_FORCE)` を実行）を使う。
+
+以下に、自動化スクリプトが適用・検証している全項目（および手作業時の正本）を示す：
 
 | 項目 | 必要な状態 | 注意 |
 |---|---|---|

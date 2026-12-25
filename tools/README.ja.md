@@ -2,6 +2,10 @@
 
 # ツール
 
+## spacewar-kit/（推奨・再インストール＆診断ツール）
+
+Windows の再インストール時に失われる Wi-Fi（PILC / WPSS / SSDD / `QcTrEE\Parameters` / `fwVersion=00816`）・`ConfigFlags`・`qci2c`・`SleepStudyDisabled`・`PwdLastSet`・Akatsuki Epinephrine バインドを一括バックアップ／適用／事前診断（22 項目）する PowerShell ツールキット。[spacewar-kit/README.ja.md](spacewar-kit/README.ja.md) を参照。
+
 ## dscprobe/
 
 **DscProbe** のソース。稼働中セッションでグラフィックスドライバの 表示／DSC 状態を調べるための読み取り専用カーネルプローブ。 [dscprobe/README.ja.md](dscprobe/README.ja.md) を参照。
