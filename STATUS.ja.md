@@ -3,7 +3,7 @@
 
 # 動作状況 — Windows 11 22H2 / spacewar
 
-**2026-12-27 時点**の Nothing Phone (1) A063 / SM7325 と、[README](README.ja.md) に挙げた単体常駐 Das U-Boot マルチブート／Mu-Silicium（`main`、`200bed8` ＋ DSDT `v36` 取り込み済み）／Silicium-ACPI（`main`、`v36`）／Akatsuki（`Epinephrine Adreno 642L v20.0.2.191`）フォークの記録。「動作する」は現構成の実機で確認した機能を指し、スリープ復帰、長期安定性、認証、任意のドライバビルドとの互換性までは主張しない。
+**2026-12-27 時点**の Nothing Phone (1) A063 / SM7325 と、[README](README.ja.md) に挙げた単体常駐 Das U-Boot マルチブート／Mu-Silicium（`main`、`200bed8` ＋ DSDT `v36` 取り込み済み）／Silicium-ACPI（`main`、`v36`）／Akatsuki（`Epinephrine Adreno 642L v20.0.2.192`）フォークの記録。「動作する」は現構成の実機で確認した機能を指し、スリープ復帰、長期安定性、認証、任意のドライバビルドとの互換性までは主張しない。
 
 ## 動作する基準構成
 
@@ -11,7 +11,7 @@
 |---|---|---|
 | 単体マルチブート（Das U-Boot） | メインライン U-Boot を `boot_<slot>` に常駐（[docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md)）：2.5 秒で ESP `/EFI/spacewar/android-boot_<slot>.img` から **Android (LineageOS)** を自動起動、音量キーで 8 項目 Silica メニュー（**Windows 11 ARM64** / **Android Recovery** / **USB Serial** / 512 MiB USB ライブブート対応 **U-Boot Fastboot** / **ABL Fastboot**） | UFS ウォームアタッチ＋OS 別ハンドオフ（`Mu-Silicium` は `HCE=1`＋`DM_FLAG_LEAVE_PD_ON`、Android はクリーン停止＋GDSC オフ）。元 `boot_<slot>` バックアップで 2 秒復元可 |
 | Windows 起動（8 コア安定） | `Mu-Silicium` `main`（`200bed8` 取り込み済み）を U-Boot メニューまたは `fastboot boot` で起動。**BugCheck 0x101 根治済み**・全 8 コア稼働 | PC なしでコールドブートから単体起動可能 |
-| 表示・GPU（Akatsuki Epinephrine） | 100% OSS ドライバ [Akatsuki](https://github.com/frost-1256/akatsuki)（`v20.0.2.191`、`Epinephrine Adreno 642L`）が `ACPI\AKAT0001` へバインド：**OS 全体 60 Hz フル GPU DWM**（`VkApps=*`、Edge/UWP/Terminal、ティアリング 0、`0x119`/`0x133` 根治）、**GMU DVFS（315↔550 MHz）**、**W-5 GPU IRQ 起床**（99.3% が 12 ms 未満）、**3 スロット非同期 UMD**、**`W-7a` ライブ温間 GPU 再起動・TDR 復帰**、**診断オフスクリーン化**（~1.72 秒・チラつき 0）、**OS 標準輝度調整**、**`W-7b-1` 真の 0 nit OLED 消灯・電源ボタンスリープ即復帰**（RM692E5 DCS `0x28`/`0x10` ↔ `0x11`/`0x51`/`0x29`、3/3 回実機検証・復帰後 `epid3dtest` 37/38 PASS） | Phase 4〜5 残件：`W-7b-2`（PoFx F1 / MDSS GDSC 完全遮断＋フル再初期化）、GPU メモリ 1〜2 GB 拡張＋FL 11_1（`stream_output`）、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ D3D12 UMD。2 ストライク降格＋WARP 退避で安全保護 |
+| 表示・GPU（Akatsuki Epinephrine） | 100% OSS ドライバ [Akatsuki](https://github.com/frost-1256/akatsuki)（`v20.0.2.192`、`Epinephrine Adreno 642L`）が `ACPI\AKAT0001` へバインド：**OS 全体 60 Hz フル GPU DWM**（`VkApps=*`、Edge/UWP/Terminal、ティアリング 0、`0x119`/`0x133` 根治）、**GMU DVFS（315↔550 MHz）**、**W-5 GPU IRQ 起床**（99.3% が 12 ms 未満）、**3 スロット非同期 UMD**、**`W-7a` ライブ温間 GPU 再起動・TDR 復帰**、**診断オフスクリーン化**（~1.72 秒・チラつき 0）、**OS 標準輝度調整**、**`W-7b-1` 真の 0 nit OLED 消灯・電源ボタンスリープ即復帰**（RM692E5 DCS `0x28`/`0x10` ↔ `0x11`/`0x51`/`0x29`、3/3 回実機検証）、**2 GB GPU アパーチャ**（単一 512 MB BO・同時 1152 MB ライブ GPU テスト全点ビット一致 PASS、`WddmApertureMb=2048`）、**D3D11 FL 11_0 フル準拠（`epid3dtest` 38/38 FULL PASS、`stream_output` 含む）** | Phase 4〜5 残件：`W-7b-2`（PoFx F1 / MDSS GDSC 完全遮断＋フル再初期化）、Sparse VMA＋FL 11_1、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ D3D12 UMD。2 ストライク降格＋WARP 退避で安全保護 |
 | タッチ | **PROVEN（2026-12-27）**：`spacewar-ft3680`（`v24.0.0.4`）を **6 MHz QUP1 SE5 ハードウェア SPB SPI（`qcspi7325` `\_SB.SP14` / `IOCTL_SPB_FULL_DUPLEX`）＋ ハードウェア `GpioInt` 割り込み（GPIO81 / `PASSIVE_LEVEL`）** ＋ 50 ms リリース監視 ＋ **`GUID_CONSOLE_DISPLAY_STATE` / D3・D0 スリープ連動**（画面消灯時 `0xA5=0x03`・復帰 **~225 ms**）へ移行。DSDT `v36` で旧 `TSCP` / ビットバンギング GPIO も削除済み | ビットバンギングは自動フォールバックのみ残存 |
 | Wi-Fi | `sarv2-allow` パッチ＋`fwVersion=00816`＋DSDT v32+（WPSS `_DEP`=SSDD）＋PILC/WPSS/QcTrEE 構成（`tools/spacewar-kit/` で再現可能） | Nothing 純正ファームウェアを使用。原本ハッシュが一致するドライバ専用 |
 | Bluetooth | DSDT v21 の Serial Bus RevisionID 2→1 修正で開始・検出・ペアリング・ヘッドセット音声を確認 | 内蔵スピーカー／マイクの対応を意味しない |
@@ -26,7 +26,7 @@
 
 | 項目 | 確定していること | 未解決点・運用方針 |
 |---|---|---|
-| 表示／GPU（Akatsuki Phase 4〜5） | Phase 1〜3 ＋ Phase 4-1（`v20.0.2.190`）完了：OS 全体 60 Hz DWM、DVFS 315↔550 MHz、W-5 GPU IRQ 起床、3 スロット非同期 UMD、`W-7a` ライブ温間再起動・TDR、診断オフスクリーン化 | Phase 4〜5 残件：`W-7b`（PEP0/PoFx による D3 OLED/DSI/DSC スリープ復帰）、GPU メモリ 256 MB → 1〜2 GB 拡張＋FL 11_1（`stream_output`）、Vulkan WSI/ICD 常設＋`vkd3d-proton`、Phase 5 ネイティブ D3D12 UMD。旧 `qcdxkm7325` 記録は `display-investigation.ja.md` に保管 |
+| 表示／GPU（Akatsuki Phase 4〜5） | Phase 1〜3 ＋ Phase 4-1・`W-7a`・`W-7b-1`・2 GB アパーチャ・FL 11_0（`v20.0.2.192`）完了：OS 全体 60 Hz DWM、DVFS 315↔550 MHz、W-5 GPU IRQ 起床、3 スロット非同期 UMD、`W-7a` ライブ温間再起動・TDR、診断オフスクリーン化、`W-7b-1` 0 nit OLED 消灯/復帰、2 GB GPU アパーチャ、`epid3dtest` 38/38 FULL PASS | Phase 4〜5 残件：`W-7b-2`（PEP0/PoFx F1 MDSS GDSC 完全遮断＋フル再初期化）、Sparse VMA＋FL 11_1、Vulkan WSI/ICD 常設＋`vkd3d-proton`、Phase 5 ネイティブ D3D12 UMD。旧 `qcdxkm7325` 記録は `display-investigation.ja.md` に保管 |
 | プラットフォーム安定性（0x101） | **PROVEN・根治済み（2026-12-25）**：UEFI `ErrataPatchesLib/ShellCode.h` の `w21` 破壊による `DAIF.I` リークを `x11/x12/w13` へ修正し、4 コア・8 コア実機とも 0x101 消滅 | `Mu-Silicium` `main`（`200bed8` 取り込み済み）を使用すること。旧 UEFI では再発する |
 
 [表示調査の全文](docs/display-investigation.ja.md)には実レジスタ比較、除外済み仮説、最新の FIFO 観測、段階的な打ち手をまとめている。[既知の問題](docs/known-issues.ja.md)では別々のクラッシュ2系統と復旧を説明する。
