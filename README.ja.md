@@ -5,7 +5,7 @@
 
 Nothing Phone (1)（型番 **A063**、コードネーム **spacewar**、Snapdragon 778G / **SM7325**）で、作者の Project Silicium フォークを使って Windows 11 ARM64 **22H2** を動かすための公開ドキュメント。
 
-**2026-12-26 時点の状況：** UEFI（`frost-1256/Mu-Silicium` **`main`**、`200bed8` 取り込み済み）を `fastboot boot` で読み込む構成で、**8 コア全開**で Windows 11 22H2 が安定動作する。長年の持病だったプロセッサ間ランデブー凍結（**BugCheck 0x101**）は、UEFI の GICv3 IRM スタブ（`ErrataPatchesLib/ShellCode.h`）による `w21` 破壊（`DAIF.I` リーク）と特定し**根治済み**（`numproc=4` 制限不要）。表示と GPU は、ノイズの出た公式 `qcdxkm7325` に代わり 100% オープンソースの WDDM 2.2 ドライバ **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)**（`v20.0.2.182`、`Epinephrine Adreno 642L`）＋ **`epiumd_vk.dll`（`dxbc-spirv`）** ＋ **Mesa Turnip Vulkan 1.3** が稼働し、**コールドブートからの 60 Hz フル GPU DWM デスクトップ合成**（3 アプリ同時負荷 57.1 flips/s、p99 < 4 ms、エラー・BSOD 0）、独立 Vulkan 1.3 + Win32 WSI（194.9 FPS）、DXVK v3.2.1（88.2 FPS）まで実機達成している。タッチ、通常速度の Wi-Fi、Bluetooth、USB ガジェット、充電、ボタン、UFS ストレージが動作。再インストール時の Wi-Fi／レジストリ再現ツールとして **[tools/spacewar-kit/](tools/spacewar-kit/README.ja.md)** を提供している。音声、バッテリー残量など未動作の機能も残る。
+**2026-12-26 時点の状況：** UEFI（`frost-1256/Mu-Silicium` **`main`**、`200bed8` 取り込み済み）を `fastboot boot` または **常駐済み Das U-Boot 単体マルチブートメニュー**（[docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md)、2.5 秒自動起動 Android ＋ Windows 11 / Recovery / Fastboot / USB Serial）から起動する構成で、**8 コア全開**の Windows 11 22H2 が安定動作する。長年の持病だったプロセッサ間ランデブー凍結（**BugCheck 0x101**）は、UEFI の GICv3 IRM スタブ（`ErrataPatchesLib/ShellCode.h`）による `w21` 破壊（`DAIF.I` リーク）と特定し**根治済み**（`numproc=4` 制限不要）。表示と GPU は、ノイズの出た公式 `qcdxkm7325` に代わり 100% オープンソースの WDDM 2.2 ドライバ **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)**（`v20.0.2.190`、`Epinephrine Adreno 642L`）＋ **`epiumd_vk.dll`（`dxbc-spirv`）** ＋ **Mesa Turnip Vulkan 1.3** が稼働し、**OS 全体での 60 Hz フル GPU DWM 合成**（`VkApps=*`、Edge / UWP / Terminal、ティアリング 0、`0x119`・`0x133` 根治）、**GMU 動的 DVFS（315↔550 MHz）**、**W-5 ハードウェア GPU IRQ 起床**（99.3% が 12 ms 未満）、**3 スロット非同期 UMD パイプライン**、**GPU ライブ温間再起動・TDR 復帰（`W-7a`）**、**診断描画のオフスクリーン化**（温間再起動 ~1.72 秒・チラつき 0）まで実機達成している。タッチ、通常速度の Wi-Fi、Bluetooth、USB ガジェット、充電、ボタン、UFS ストレージが動作。再インストール時の Wi-Fi／レジストリ再現ツールとして **[tools/spacewar-kit/](tools/spacewar-kit/README.ja.md)** を提供している。スリープ／D3 画面消灯復帰（`W-7b`）、音声、バッテリー残量、モデム等の未動作機能が残る。
 
 ## 読む順序
 
@@ -20,7 +20,7 @@ Nothing Phone (1)（型番 **A063**、コードネーム **spacewar**、Snapdrag
 | [patches/README.ja.md](patches/README.ja.md) | 検証済みパッチ表、累積変種、パッケージの変更 |
 | [tools/README.ja.md](tools/README.ja.md) | **再インストール自動化・診断ツール（`spacewar-kit/`）**と電話側補助スクリプト |
 | [tools/dscprobe/README.ja.md](tools/dscprobe/README.ja.md) | 読み取り専用表示プローブのソース、ビルド、採取手順 |
-| [docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md) | **PLANNED**：フル U-Boot 移植による端末単体マルチブート計画（Windows / Android / Linux） |
+| [docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md) | **実機検証・常駐済み**：フル U-Boot 移植による端末単体マルチブート（Android / Windows 11 / Recovery / USB ライブブート） |
 
 各文書には全文に対応する英語版があり、冒頭から切り替えられる。調査文書では **PROVEN（確定）**、**EXCLUDED（除外）**、**INFERENCE（推論）**、**OPEN（未確定）**、**PLANNED（計画）**を区別する。ドライバの開始成功だけでは、正しい画素の出力やプラットフォームの安定性は保証されない。
 
@@ -45,6 +45,13 @@ ACPI 修正、別リポジトリのタッチドライバ、ドライバパック
 
 旧公式ドライバ **`VEN_QCOM&DEV_0A36`（`qcdxkm7325`）** はブート時無効（`ConfigFlags=1`）を維持する。歴史的検証のため旧公式 GPU を手動有効化した場合は、終了後に無効化して再起動前に `ConfigFlags=1` を確認すること（[復旧手順](docs/known-issues.ja.md)）。現行のオープンソース **Akatsuki / Epinephrine** ドライバは別ノード `ACPI\AKAT0001` にバインドし、独自の 2 ストライク自動表示専用降格機構を持つ。
 
-## 将来の構想 — 未着手
+## 長期構想 — Akatsuki 流の完全オープンソース・クリーンルームスタック（`PLANNED`）
 
-フル **Das U-Boot** 移植による端末単体の Android／Windows／Linux マルチブート（[docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md)、**PLANNED**）、adb 風の開発ワークフロー（Windows OpenSSH Server・USB RNDIS/NCM 単一ケーブル接続・安全な fastboot 再起動）、22H2 安定後の Windows 大型バージョン対応、その他サブシステムのオープンソース化は将来の構想。現時点の対応済み導入経路でも、提供を約束した成果物でもない。
+進行中の Akatsuki Phase 4〜5（`W-7b` D3 表示・スリープ復帰、GPU メモリ 1〜2 GB 拡張＋FL 11_1、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ WDDM D3D12 UMD）および U-Boot からの postmarketOS / メインライン Linux 起動に加え、残る超高難易度の Qualcomm プロプラ系サブシステムについても、**Akatsuki と同じアプローチで完全解析しオープンソースのクリーンルームスタックとして作り上げる**ことを長期目標に据える：
+
+- **携帯モデム ＋ IMS / VoLTE（`PLANNED`）**：Qualcomm プロプラスタック依存を排し、GLINK / QRTR / QMI / IPA / MBIM から IMS / **VoLTE 通話**までカバーする完全オープンソースのモデムスタックを Windows ARM64 上に構築する。
+- **その他超高難易度プロプラスタック群（`PLANNED`）**：同じく完全解析・オープンソース化の対象として、**ADSP 内蔵音声／コーデック**、**PMIC Glink バッテリー残量＆USB-PD / UCSI**、**SLPI/ADSP センサー**、**カメラパイプライン**、**GNSS**、**NFC** を位置づける。
+- **対象外（技術的に不可）**：**指紋認証**（光学センサー＋TrustZone / TEE 生体認証境界のため Windows 側での再現は不可）。
+- **開発基盤（`PLANNED`）**：adb 風の開発ワークフロー（Windows OpenSSH Server・USB RNDIS/NCM 単一ケーブル接続）、22H2 安定後の Windows 大型バージョン対応。
+
+上記 `PLANNED` 項目はいずれも現時点の対応済み導入経路や提供を約束する成果物ではない。

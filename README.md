@@ -5,7 +5,7 @@ English | [日本語](README.ja.md)
 
 Public documentation of Windows 11 ARM64 **22H2** on Nothing Phone (1), model **A063**, codename **spacewar**, Snapdragon 778G / **SM7325**, using the author's Project Silicium forks.
 
-**Status, 2026-12-26:** Windows 11 ARM64 22H2 runs stably on **all 8 cores** with UEFI loaded through `fastboot boot` from `frost-1256/Mu-Silicium` **`main`** (includes IRM fix `200bed8`). The chronic inter-processor rendezvous freeze (**BugCheck 0x101**) has been **root-caused and cured** (UEFI GICv3 IRM stub in `ErrataPatchesLib/ShellCode.h` clobbered callee-saved `w21`, leaking `DAIF.I`; `numproc=4` is no longer needed). For display and GPU, the 100% open-source WDDM 2.2 driver **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** (`v20.0.2.182`, `Epinephrine Adreno 642L`) + **`epiumd_vk.dll` (`dxbc-spirv`)** + **Mesa Turnip Vulkan 1.3** replaces noisy `qcdxkm7325`, achieving **cold-boot 60 Hz full-GPU DWM desktop composition** (57.1 flips/s under 3-app load, p99 < 4 ms, 0 errors/BSODs), standalone Vulkan 1.3 + Win32 WSI (194.9 FPS), and DXVK v3.2.1 (88.2 FPS). Touch, normal-speed Wi-Fi, Bluetooth, USB gadget mode, charging, buttons, and UFS storage all work. Use **[tools/spacewar-kit/](tools/spacewar-kit/README.md)** to back up, apply, and verify (22 checks) every reinstall-critical Wi-Fi/registry setting. Audio, battery reporting, and several other phone functions remain unavailable.
+**Status, 2026-12-26:** Windows 11 ARM64 22H2 runs stably on **all 8 cores** with UEFI (`frost-1256/Mu-Silicium` **`main`**, includes IRM fix `200bed8`), chainloaded either via `fastboot boot` or directly from the **standalone flashed Das U-Boot multiboot menu** ([docs/uboot-multiboot.md](docs/uboot-multiboot.md), 2.5 s auto-boot Android + Windows 11 / Recovery / Fastboot / USB Serial). The chronic inter-processor rendezvous freeze (**BugCheck 0x101**) has been **root-caused and cured** (UEFI GICv3 IRM stub in `ErrataPatchesLib/ShellCode.h` clobbered callee-saved `w21`, leaking `DAIF.I`; `numproc=4` is no longer needed). For display and GPU, the 100% open-source WDDM 2.2 driver **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** (`v20.0.2.190`, `Epinephrine Adreno 642L`) + **`epiumd_vk.dll` (`dxbc-spirv`)** + **Mesa Turnip Vulkan 1.3** replaces noisy `qcdxkm7325`, achieving **OS-wide 60 Hz full-GPU DWM composition** (`VkApps=*`, Edge/UWP/Terminal, 0 tearing, `0x119`/`0x133` cured), **dynamic GMU DVFS (315↔550 MHz)**, **W-5 hardware GPU IRQ wake** (99.3% frames < 12 ms), **3-slot async UMD pipelining**, **live warm GPU restart & TDR recovery (`W-7a`)**, and **offscreen diagnostics** (~1.72 s warm restart, zero visible flicker). Touch, normal-speed Wi-Fi, Bluetooth, USB gadget mode, charging, buttons, and UFS storage all work. Use **[tools/spacewar-kit/](tools/spacewar-kit/README.md)** to back up, apply, and verify (22 checks) every reinstall-critical Wi-Fi/registry setting. Sleep/D3 display resume (`W-7b`), audio, battery gauge, modem, and several other phone functions remain unavailable.
 
 ## Read in this order
 
@@ -20,7 +20,7 @@ Public documentation of Windows 11 ARM64 **22H2** on Nothing Phone (1), model **
 | [patches/README.md](patches/README.md) | Verified patch tables, cumulative variants and package changes |
 | [tools/README.md](tools/README.md) | **Reinstall automation & preflight kit (`spacewar-kit/`)** and phone helpers |
 | [tools/dscprobe/README.md](tools/dscprobe/README.md) | Source-only read-only display probe, build and capture procedure |
-| [docs/uboot-multiboot.md](docs/uboot-multiboot.md) | **PLANNED:** Standalone multiboot plan via full U-Boot port (Windows / Android / Linux) |
+| [docs/uboot-multiboot.md](docs/uboot-multiboot.md) | **VERIFIED:** Standalone multiboot via full U-Boot port (Android / Windows 11 / Recovery / USB live-boot) |
 
 Every document has a full Japanese counterpart, linked at its top. Evidence labels in the investigation distinguish **PROVEN**, **EXCLUDED**, **INFERENCE**, **OPEN** and **PLANNED**; a successful driver start does not certify correct pixels or a stable platform.
 
@@ -45,6 +45,13 @@ Back up device data and the partition layout before repartitioning. This is an e
 
 Keep proprietary **`VEN_QCOM&DEV_0A36` (`qcdxkm7325`)** disabled (`ConfigFlags=1`) at boot; if you ever re-enable the legacy proprietary GPU for historical experiments, disable it and verify `ConfigFlags=1` before rebooting (see [recovery procedure](docs/known-issues.md)). The active open-source **Akatsuki / Epinephrine** driver binds separately to `ACPI\AKAT0001` with its own 2-strike automatic fallback to display-only mode.
 
-## Longer-term ideas — not started
+## Longer-term vision — Akatsuki-style open-source clean-room stacks (`PLANNED`)
 
-Standalone Android/Windows/Linux multiboot via a full **Das U-Boot** port (see [docs/uboot-multiboot.md](docs/uboot-multiboot.md), **PLANNED**), an adb-like Windows ARM64 developer workflow (OpenSSH `sshd` + key auth, USB RNDIS/NCM single-cable link, safe reboot-to-fastboot), support for later Windows major versions after 22H2 stabilizes, and additional open-source subsystem drivers remain future ideas. None is a supported installation route or a promised deliverable.
+Beyond the active Akatsuki Phase 4–5 GPU work (`W-7b` D3 display/sleep resume, 1–2 GB GPU aperture + FL 11_1, Vulkan WSI/ICD + `vkd3d-proton`, and native WDDM D3D12 UMD) and USB live-boot of postmarketOS / mainline Linux, the long-term research ambition for remaining ultra-hard proprietary Qualcomm subsystems follows the same **Akatsuki clean-room reverse-engineering & open-source replacement** model:
+
+- **Cellular modem + IMS / VoLTE (`PLANNED`)**: full open-source clean-room stack (GLINK/QRTR/QMI/IPA/MBIM + IMS/VoLTE) on Windows ARM64 instead of depending on opaque Qualcomm modem blobs.
+- **Other high-difficulty proprietary stacks (`PLANNED`)**: open-source Windows replacements for **ADSP audio / codec**, **PMIC Glink battery gauge & USB-PD / UCSI**, **SLPI/ADSP sensors**, **camera pipeline**, **GNSS**, and **NFC**.
+- **Out of scope / infeasible**: **Fingerprint** (optical sensor & TrustZone/TEE biometric key boundary cannot be replicated on Windows).
+- **Platform tooling (`PLANNED`)**: adb-like Windows ARM64 developer workflow (OpenSSH `sshd` + USB RNDIS/NCM single-cable link) and later Windows major versions after 22H2 stabilizes.
+
+None of the `PLANNED` items above is a supported installation route or a promised deliverable.

@@ -1,34 +1,59 @@
 [English](uboot-multiboot.md) | 日本語
 
-# フル U-Boot 移植による単体マルチブート計画（PLANNED）
+# フル U-Boot 移植による単体マルチブート（実機検証・常駐済み）
 
-**ステータス：PLANNED（未着手・2026-12-26 計画メモ）**
+**ステータス：実機検証・常駐完了（2026-12-26 — `boot_<slot>` にフラッシュし、PC なしでスタンドアロン起動確認済み）**
 
-Nothing Phone (1)（`spacewar` / SM7325）にメインライン **Das U-Boot**（`qcom_defconfig` / `mach-snapdragon` ベース）を移植し、PC を繋がずにスマホ単体の `simplefb`（`0xE1000000`）＋ボリュームキー選択メニューから以下を直接起動できるようにする計画：
+Nothing Phone (1)（`spacewar` / SM7325）にメインライン **Das U-Boot**（`qcom_defconfig` / `mach-snapdragon` ベース）を移植し、`1080×2400` 向け Silica 風 `simplefb`（`0xE1000000`）起動画面＋ボリューム／電源キー操作のマルチブートメニューを実装・実機確認した記録です。
 
-1. **Windows 11 ARM64**（`Mu-Silicium` `main` UEFI ペイロードを `booti` でチェーンロード）
-2. **Android（LineageOS）**（`boot` + `vendor_boot` + `dtbo` + ABL 由来 `bootargs`/FDT を引き継ぎ、`abootimg` / `bootm` で直接起動）
-3. **Linux（postmarketOS / mainline）**（任意でトリプルブート）
+## 起動フローとメニュー構成
 
-## 段階的な検証ステップ（安全原則：まず `fastboot boot` RAM 起動のみ）
+電源オン後、2.5 秒のプログレスバー付きカウントダウンでデフォルトの **Android（LineageOS）** を自動起動します。カウントダウン中に音量上／下を押すと 8 項目のブートメニューが開きます：
 
-### Step 0: Root 済み Android からの一次情報採取
-- `cat /proc/cmdline`（ABL が注入した全 `androidboot.*` 引数）
-- `/sys/firmware/fdt`（ABL パッチ済み FDT：`memory`、`reserved-memory`、`chosen`、`simple-framebuffer` 等）
-- `boot_a` / `vendor_boot_a` / `dtbo_a` のヘッダ仕様（Boot Image Header v3/v4、ramdisk オフセット、ロードアドレス）
-- `gpio-keys`（Volume Up / Down / Power）および UFS（`1d84000.ufshc`）の DTS ノード
+1. **Android (LineageOS)** — ESP の `/EFI/spacewar/android-boot_<slot>.img`（未配置時は UFS `boot_<slot>` へフォールバック）＋ UFS `vendor_boot_<slot>` ＋ 保存済み ABL 外部 FDT（`bootargs`・DTBO 適用済み DTB・`/memory`）から直接起動
+2. **Windows 11 ARM64** — UFS ESP 上の `Mu-Silicium` UEFI（`/EFI/spacewar/Mu-spacewar.bin`）を `booti` でチェーンロード
+3. **Android (Recovery)** — `/chosen/bootargs` から `androidboot.force_normal_boot=1` を除去して LineageOS Recovery を起動
+4. **USB Serial Console** — CDC-ACM ガジェットコンソール（`PID 0xd00e`、`bDeviceClass = 0x02`、Fastboot の WinUSB `0xd00d` と競合しない構成）
+5. **U-Boot Fastboot** — `PID 0xd00d`、`fastboot oem run` / `fastboot oem console`、さらに postmarketOS 等の USB ライブブート用 512 MiB `fastboot_bootcmd` バッファ対応
+6. **ABL Fastboot** — PMK8350 SDAM_2（`0x7148`）へ `mode-bootloader`（`0x02 << 1`）を書き込んでリセットし、Qualcomm ABL Fastboot へ直接復帰
+7. **Restart**
+8. **Power off**
 
-### Step 1: U-Boot 単体 RAM 起動（`fastboot boot u-boot-spacewar.img`）
-- メインライン U-Boot（`qcom_defconfig` ＋ SM7325/SC7280 DTB）をビルドし、`u-boot-nodtb.bin` + DTB を Android boot image 化して **`fastboot boot`（RAM 起動・未フラッシュ）** で試験する。
-- 確認目標：`simplefb` 画面出力・メニュー表示、ボリュームキー入力、UFS パーティション読み取り（ESP `FAT32` / `boot` / `vendor_boot`）、USB Gadget コンソール。
+## 主な技術的知見と修正点
 
-### Step 2: U-Boot → `Mu-Silicium`（Windows 11）直接チェーンロード
-- ESP から `Mu-spacewar.img` のカーネルペイロードを読み込み、`booti` で起動する。
-- 注意点：Mu-Silicium が前提とする ABL 直後の状態（MMU OFF、キャッシュ flush、UFS クリーン停止、`0xE1000000` FB 維持）と U-Boot の `cleanup_before_linux()` の整合を確認する。
+### 1. UFS ウォームアタッチと OS 別ハンドオフ（`ufs-uclass.c`, `ufs-qcom.c`）
+- **通常 U-Boot UFS 初期化で `Mu-Silicium`（`UFSDxe.efi`）がクラッシュした根本原因**：
+  - `UFSDxe.efi` は実機で `skip_init = 1` となり、コントローラ初期化・クロック設定・QMP PHY 初期化・リンク起動をすべてスキップし、ABL が立ち上げた **HS-Gear4 / 300 MHz・`HCE = 1`・`GCC_UFS_PHY_GDSC` ON** の状態を前提として直接動作する。
+  - U-Boot の通常（コールド）UFS 初期化は `GCC_UFS_PHY_UNIPRO_CORE_CLK` を 150 MHz へ、QMP PHY を HS-Gear3 へ落とし `REG_UFS_CFG2` CGC を有効化してしまう。さらに `DM_FLAG_LEAVE_PD_ON` が無いと `OS_PREPARE` 時に `device-remove.c` が `GCC_UFS_PHY_GDSC` を落としてしまい、`UFSDxe.efi` が最初の `HCS`（`0x01d84030`）リードで同期例外を起こす。
+- **ウォームアタッチ実装**：
+  - `HCE & 1` かつ `(HCS & 0x0f) == 0x0f` のとき、クロック・QMP PHY・`REG_UFS_CFG2`・TLMM GPIO 175・BCR リセットに触れず ABL の HS-Gear4 / 300 MHz リンクへそのままウォームアタッチする。
+  - ABL は終了時に UFS デバイスを Sleep へ落とし `vcc-supply`（`vreg_l7b_2p96`）を切るため（`UFSDxe.efi` も `skip_init = 1` 直前に `ufs_bsp_volt_set(0, ON)` を実行）、RPMh レギュレータで `vcc-supply` / `vccq-supply` を再有効化した上で UFS Device WLUN（`0xD0`）へ SCSI `START STOP UNIT`（`CDB 1B 00 00 00 10 00`, Power Condition = `1` ACTIVE）を送信して全 LUN を起こす（併せてゼロ長 DMA キャッシュ操作の NULL 例外防止とタイムアウト時の `UTRLCLR` クリアを追加）。
+- **OS 別 `OS_PREPARE` ハンドオフ（`ufs_cold_handoff`）**：
+  - **Windows 11（`Mu-Silicium`）**：ABL 元の `UTRLBA/U`・`UTMRLBA/U`・`UTRLRSR`・`UTMRLRSR` を復元し、`IE = 0`・`HCE = 1`・`GCC_UFS_PHY_GDSC` ON（`DM_FLAG_LEAVE_PD_ON`）を維持、U-Boot が新規確保した SMMU SMR/CB を復元。
+  - **Android（LineageOS Linux）**：UFS をクリーン停止（`IE = 0`・リング停止・`HCE = 0`・20 us `GCC_UFS_PHY_BCR` リセット・`dev_power_domain_off()` による GDSC オフ）し、SMMU は上流通り Linux 任せの no-op を維持。
 
-### Step 3: U-Boot → Android（LineageOS）直接起動
-- Step 0 で採取した `cmdline` および ABL から U-Boot へ渡された動的 `chosen/bootargs` を引き継ぎ、U-Boot の `abootimg`（Header v3/v4：`boot` + `vendor_boot` ramdisk 結合＋`dtbo` 適用）で Android カーネルを直接起動する。
+### 2. メモリマップ・FDT 保存（`arch/arm/mach-snapdragon/board.c`, `mem_map.c`）
+- `cont-splash@` への `PTE_TYPE_FAULT` 割り当てをスキップし、`0xE1000000` フレームバッファを維持。
+- `external_fdt` の `/memory` を SMEM 生値より優先採用し、Android 起動時に TZ/QSEE 予約領域（`0xb9700000..0xc0000000`）が上書きされないように修正。
+- `qcom_late_init()` で ABL 外部 FDT 一式（`vendor_boot` DTB + `dtbo` オーバーレイ + `/chosen/bootargs`）を LMB 領域へ退避。
 
-### Step 4: 常駐化の検討（RAM 起動で完全安定後のみ）
-- `fastboot boot` だけで Windows・Android 双方の起動が 100% 安定するまで `fastboot flash` は行わない。
-- 常駐構成に進む場合も、Recovery / fastboot への復帰経路と元 `boot` パーティションの完全バックアップを前提とする。
+### 3. USB ガジェット修正（`dwc3-generic.c`, `phy-qcom-snps-femto-v2.c`, `dwc3/gadget.c`）
+- フラット DT の `qcom,snps-dwc3` でも BCR リセットを実行し、ABL Fastboot 残留状態をクリア。
+- `USB2_PHY_USB_PHY_REFCLK_CTRL` の `(mask, val)` 引数反転を修正し、10 us POR 待ちを追加。
+- `g_dnl_bind_fixup()` で機能ごとに USB PID を分離（Fastboot `0xd00d` / ACM `0xd00e` / UMS `0xd00f`）し、`fastboot oem console` のログ溢れを防止。
+
+## 常駐レイアウトと復旧手順
+
+```text
+電源 ON -> ABL (アクティブスロット) -> boot_<slot> [u-boot-spacewar.img (640 KB)]
+                                        ├─ Android (既定・2.5秒) -> ESP:/EFI/spacewar/android-boot_<slot>.img + UFS vendor_boot_<slot>
+                                        ├─ Windows 11 ARM64      -> ESP:/EFI/spacewar/Mu-spacewar.bin
+                                        └─ Android (Recovery)    -> ESP:/EFI/spacewar/android-boot_<slot>.img (force_normal_boot 除去)
+```
+
+- **導入手順**：
+  1. アクティブ側の純正 `boot_<slot>`（96 MiB）を PC へバックアップし、ESP `/EFI/spacewar/android-boot_<slot>.img` にもコピー（3 箇所の SHA-256 一致を確認）。
+  2. まず `fastboot boot u-boot-spacewar.img`（RAM 起動）で Android 自動起動・Windows 11・Recovery を確認。
+  3. 問題なければ `boot_<slot>` のみ書き込み：`fastboot flash boot_<slot> u-boot-spacewar.img`（`vendor_boot_<slot>`・`dtbo_<slot>`・非アクティブスロットは無変更）。
+- **純正への復元**：音量下＋電源長押しで Qualcomm ABL Fastboot に入る（または U-Boot の **ABL Fastboot** を選択）→ `fastboot flash boot_<slot> boot_<slot>_orig.img` で即復元可能。
+- **Android / KernelSU 更新時**：ESP 上の `/EFI/spacewar/android-boot_<slot>.img` を差し替えるだけで反映されます。LineageOS OTA で反対スロットへ切り替わった場合もそのまま純正起動するため安全です。

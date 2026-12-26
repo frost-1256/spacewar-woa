@@ -3,14 +3,15 @@ English | [日本語](STATUS.ja.md)
 
 # Device status — Windows 11 22H2 / spacewar
 
-Snapshot: **2026-12-26**, Nothing Phone (1) A063 / SM7325, with Mu-Silicium (`main`, includes `200bed8`), Silicium-ACPI (`main`, `v34b-akat`), and Akatsuki (`Epinephrine Adreno 642L v20.0.2.182`) linked in [README](README.md). “Works” records demonstrated functionality on the current device; it does not assert sleep/resume, endurance, certification or compatibility with arbitrary driver builds.
+Snapshot: **2026-12-26**, Nothing Phone (1) A063 / SM7325, with standalone flashed Das U-Boot multiboot, Mu-Silicium (`main`, includes `200bed8`), Silicium-ACPI (`main`, `v34b-akat`), and Akatsuki (`Epinephrine Adreno 642L v20.0.2.190`) linked in [README](README.md). “Works” records demonstrated functionality on the current device; it does not assert sleep/resume, endurance, certification or compatibility with arbitrary driver builds.
 
 ## Working baseline
 
 | Function | Evidence / required mechanism | Boundary |
 |---|---|---|
-| Windows boot (8 cores stable) | `fastboot boot Mu-spacewar.img` (`Mu-Silicium` `main`, includes `200bed8`) with **BugCheck 0x101 root-caused & cured** across all 8 cores (2.34 GiB GPU paging + Lock2 stress with 0 freezes) | UEFI is not flashed; standalone A/B dual boot is not implemented |
-| Display / GPU (Akatsuki Epinephrine) | 100% OSS driver [Akatsuki](https://github.com/frost-1256/akatsuki) (`v20.0.2.182`, `Epinephrine Adreno 642L`) binds to `ACPI\AKAT0001`: **cold-boot 60 Hz full-GPU DWM composition** via `epiumd_vk.dll` (`dxbc-spirv`) + Mesa Turnip Vulkan 1.3 + async VSync-ISR W-4b zero-copy MDP flip (57.1 flips/s under 3-app load, p99 < 4 ms, 0 errors/BSODs); standalone Vulkan 1.3 WSI (194.9 FPS) and DXVK v3.2.1 (88.2 FPS) proven | Phase 3 (system-wide `VkApps=*` default for Edge/WinUI/UWP, tearing fix, D3 wake) and Phase 4 (`W-7` PEP0 power, DVFS clocks, `vkd3d-proton`) in progress; 2-strike fallback to display-only mode + WARP fallback protect boot |
+| Standalone multiboot (Das U-Boot) | Mainline U-Boot flashed to `boot_<slot>` ([docs/uboot-multiboot.md](docs/uboot-multiboot.md)): 2.5 s auto-boot **Android (LineageOS)** from ESP `/EFI/spacewar/android-boot_<slot>.img`, plus 8-item Silica menu (**Windows 11 ARM64**, **Android Recovery**, **USB Serial**, **U-Boot Fastboot** w/ 512 MiB USB live-boot, **ABL Fastboot**) | UFS warm-attach + OS-specific handoff (`HCE=1` + `DM_FLAG_LEAVE_PD_ON` for `Mu-Silicium`; clean stop + GDSC off for Android). Original `boot_<slot>` backup restores stock in 2 s |
+| Windows boot (8 cores stable) | `Mu-Silicium` `main` (includes `200bed8`) via U-Boot menu or `fastboot boot`, with **BugCheck 0x101 root-caused & cured** across all 8 cores | Full cold boot works standalone without a host PC |
+| Display / GPU (Akatsuki Epinephrine) | 100% OSS driver [Akatsuki](https://github.com/frost-1256/akatsuki) (`v20.0.2.190`, `Epinephrine Adreno 642L`) binds to `ACPI\AKAT0001`: **OS-wide 60 Hz full-GPU DWM** (`VkApps=*`, Edge/UWP/Terminal, 0 tearing, `0x119`/`0x133` cured), **GMU DVFS (315↔550 MHz)**, **W-5 GPU IRQ wake** (99.3% frames < 12 ms), **3-slot async UMD**, **`W-7a` live warm GPU restart & TDR**, and **offscreen diagnostics** (~1.72 s warm restart, 0 visible flicker) | Remaining Phase 4–5: `W-7b` D3 display/sleep resume, 1–2 GB GPU aperture + FL 11_1 (`stream_output`), Vulkan WSI/ICD + `vkd3d-proton`, native D3D12 UMD. 2-strike fallback + WARP protect boot |
 | Touch | FT3680 driver restores observed GPIO52–55 mux/OE changes before communication under BusMutex | Writer of the remap is unknown; long-duration and sleep/resume coverage is incomplete |
 | Wi-Fi | `sarv2-allow` patch + `fwVersion=00816` + DSDT v32+ (WPSS `_DEP`=SSDD) + PILC/WPSS/QcTrEE config (automated via `tools/spacewar-kit/`) | Uses Nothing firmware; patch is tied to the recorded original hash |
 | Bluetooth | Start, discovery, pairing and headset audio demonstrated with DSDT v21 Serial Bus RevisionID 2→1 fix | Bluetooth audio success does not imply internal speaker/microphone support |
@@ -25,24 +26,24 @@ The old touch-rescan “power rail collapse” explanation was superseded by mea
 
 | Area | Established | Still open / operating policy |
 |---|---|---|
-| Display / GPU (Akatsuki Phase 3–4) | Phase 1–2 (`W-1`..`W-6b-1`, `v20.0.2.182`) proven: 60 Hz full-GPU DWM + Task Manager + D3D11 3D + Turnip Vulkan 1.3 WSI + DXVK | Phase 3 (`VkApps=*` OS-wide default, Edge/WinUI/Terminal fixes, tearing, D3 wake) in progress; Phase 4 adds `W-7` PEP0 power, DVFS clocks, async pipelining, `vkd3d-proton`. Legacy `qcdxkm7325` DSC noise record preserved in `display-investigation.md` |
+| Display / GPU (Akatsuki Phase 4–5) | Phase 1–3 + Phase 4-1 (`v20.0.2.190`) proven: OS-wide 60 Hz DWM, DVFS 315↔550 MHz, W-5 GPU IRQ wake, 3-slot async UMD, `W-7a` live warm GPU restart/TDR, offscreen diagnostics | Open in Phase 4–5: `W-7b` (PEP0/PoFx D3 OLED/DSI/DSC sleep resume), GPU aperture 256 MB → 1–2 GB + FL 11_1 (`stream_output`), system-wide Vulkan WSI/ICD + `vkd3d-proton`, Phase 5 native D3D12 UMD. Legacy `qcdxkm7325` record preserved in `display-investigation.md` |
 | Platform reliability (0x101) | **PROVEN & CURED (2026-12-25):** UEFI `ErrataPatchesLib/ShellCode.h` `w21` clobber (`DAIF.I` leak) fixed via `x11/x12/w13` rename; 0x101 eliminated on both 4-core and 8-core real silicon | Requires `Mu-Silicium` `main` (includes `200bed8`); older UEFI images still reproduce 0x101 |
 
 The complete [display investigation](docs/display-investigation.md) includes the live register comparison, closed hypotheses, newest FIFO observation and the escalation ladder. The [known issues](docs/known-issues.md) explain the two different crash families and recovery.
 
-## Not working
+## Not working & long-term OSS clean-room targets
 
-| Function | Known state / explanation |
+| Function | Known state / long-term direction |
 |---|---|
-| Battery gauge | Chain starts but Windows reports no battery; downstream data path unresolved |
-| Internal audio / microphone | Unavailable; ADSP runtime start alone does not establish audio routing or codecs |
-| Cellular modem | Unavailable; no established root cause in the supplied record |
-| GNSS | Unavailable; no established root cause |
-| NFC | Unavailable; no established root cause |
-| Cameras | Unavailable; no established root cause |
-| Sensors | Unavailable; ADSP sensor-domain configuration is not proof of sensor functionality |
-| Fingerprint | Unavailable; no established root cause |
-| USB host / PD negotiation | URS0 does not enumerate; leading hypothesis is `_DEP` on the UCSI device whose driver installation failed |
+| Battery gauge | Chain starts but Windows reports no battery; long-term target (`PLANNED`): Akatsuki-style open-source PMIC Glink / fuel-gauge driver |
+| Internal audio / microphone | Unavailable; ADSP runtime start alone does not establish routing/codecs; long-term target (`PLANNED`): Akatsuki-style open-source ADSP audio / codec stack |
+| Cellular modem & VoLTE | Unavailable; long-term target (`PLANNED`): full Akatsuki-style clean-room open-source modem stack (GLINK/QRTR/QMI/IPA/MBIM + IMS/VoLTE) |
+| GNSS | Unavailable; long-term target (`PLANNED`): clean-room open-source stack |
+| NFC | Unavailable; long-term target (`PLANNED`): clean-room open-source stack |
+| Cameras | Unavailable; long-term target (`PLANNED`): clean-room open-source CamX / CCI / CSID / IFE stack |
+| Sensors | Unavailable; ADSP sensor-domain config is not proof of function; long-term target (`PLANNED`): clean-room open-source SLPI/SSC sensor stack |
+| USB host / PD negotiation | URS0 does not enumerate (leading hypothesis: `_DEP` on UCSI); long-term target (`PLANNED`): clean-room UCSI / PMIC Glink PD support |
+| Fingerprint | **Out of scope / infeasible** — optical sensor & TrustZone/TEE biometric attestation boundary cannot be replicated on Windows |
 
 The USB dependency explanation is a hypothesis, rather than a confirmed firmware or hardware defect. Do not substitute guessed fixes for the missing evidence.
 

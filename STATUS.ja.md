@@ -3,14 +3,15 @@
 
 # 動作状況 — Windows 11 22H2 / spacewar
 
-**2026-12-26 時点**の Nothing Phone (1) A063 / SM7325 と、[README](README.ja.md) に挙げた Mu-Silicium（`main`、`200bed8` 取り込み済み）／Silicium-ACPI（`main`、`v34b-akat`）／Akatsuki（`Epinephrine Adreno 642L v20.0.2.182`）フォークの記録。「動作する」は現構成の実機で確認した機能を指し、スリープ復帰、長期安定性、認証、任意のドライバビルドとの互換性までは主張しない。
+**2026-12-26 時点**の Nothing Phone (1) A063 / SM7325 と、[README](README.ja.md) に挙げた単体常駐 Das U-Boot マルチブート／Mu-Silicium（`main`、`200bed8` 取り込み済み）／Silicium-ACPI（`main`、`v34b-akat`）／Akatsuki（`Epinephrine Adreno 642L v20.0.2.190`）フォークの記録。「動作する」は現構成の実機で確認した機能を指し、スリープ復帰、長期安定性、認証、任意のドライバビルドとの互換性までは主張しない。
 
 ## 動作する基準構成
 
 | 機能 | 証拠・必要な仕組み | 範囲と限界 |
 |---|---|---|
-| Windows 起動（8 コア安定） | `fastboot boot Mu-spacewar.img`（`Mu-Silicium` `main`、`200bed8` 取り込み済み）で **BugCheck 0x101 根治済み**・全 8 コア稼働（2.34 GiB GPU Paging＋Lock2 負荷で凍結 0） | UEFI は未フラッシュ。端末単体の A/B デュアルブートは未実装 |
-| 表示・GPU（Akatsuki Epinephrine） | 100% OSS ドライバ [Akatsuki](https://github.com/frost-1256/akatsuki)（`v20.0.2.182`、`Epinephrine Adreno 642L`）が `ACPI\AKAT0001` へバインドし、**コールドブートからの 60 Hz フル GPU DWM 合成**（`epiumd_vk.dll` + Mesa Turnip Vulkan 1.3 + 非同期 VSync-ISR W-4b ゼロコピー MDP Flip：3 アプリ負荷 57.1 flips/s、p99 < 4 ms、エラー・BSOD 0）、独立 Vulkan 1.3 WSI（194.9 FPS）、DXVK v3.2.1（88.2 FPS）を実機確認 | Phase 3（OS 全体 `VkApps=*`・Edge/WinUI/Terminal 修正・ティアリング・D3 復帰）と Phase 4（`W-7` PEP0 電源・DVFS クロック・`vkd3d-proton`）が進行中。2 ストライク表示専用降格と WARP 自動退避で安全保護 |
+| 単体マルチブート（Das U-Boot） | メインライン U-Boot を `boot_<slot>` に常駐（[docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md)）：2.5 秒で ESP `/EFI/spacewar/android-boot_<slot>.img` から **Android (LineageOS)** を自動起動、音量キーで 8 項目 Silica メニュー（**Windows 11 ARM64** / **Android Recovery** / **USB Serial** / 512 MiB USB ライブブート対応 **U-Boot Fastboot** / **ABL Fastboot**） | UFS ウォームアタッチ＋OS 別ハンドオフ（`Mu-Silicium` は `HCE=1`＋`DM_FLAG_LEAVE_PD_ON`、Android はクリーン停止＋GDSC オフ）。元 `boot_<slot>` バックアップで 2 秒復元可 |
+| Windows 起動（8 コア安定） | `Mu-Silicium` `main`（`200bed8` 取り込み済み）を U-Boot メニューまたは `fastboot boot` で起動。**BugCheck 0x101 根治済み**・全 8 コア稼働 | PC なしでコールドブートから単体起動可能 |
+| 表示・GPU（Akatsuki Epinephrine） | 100% OSS ドライバ [Akatsuki](https://github.com/frost-1256/akatsuki)（`v20.0.2.190`、`Epinephrine Adreno 642L`）が `ACPI\AKAT0001` へバインド：**OS 全体 60 Hz フル GPU DWM**（`VkApps=*`、Edge/UWP/Terminal、ティアリング 0、`0x119`/`0x133` 根治）、**GMU DVFS（315↔550 MHz）**、**W-5 GPU IRQ 起床**（99.3% が 12 ms 未満）、**3 スロット非同期 UMD**、**`W-7a` ライブ温間 GPU 再起動・TDR 復帰**、**診断オフスクリーン化**（~1.72 秒・チラつき 0） | Phase 4〜5 残件：`W-7b` D3 画面消灯・スリープ復帰、GPU メモリ 1〜2 GB 拡張＋FL 11_1（`stream_output`）、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ D3D12 UMD。2 ストライク降格＋WARP 退避で安全保護 |
 | タッチ | FT3680 ドライバが通信前に BusMutex 内で GPIO52–55 の観測済み mux/OE 変更を復元 | 書き換え元は不明。長時間運用とスリープ復帰の検証は不十分 |
 | Wi-Fi | `sarv2-allow` パッチ＋`fwVersion=00816`＋DSDT v32+（WPSS `_DEP`=SSDD）＋PILC/WPSS/QcTrEE 構成（`tools/spacewar-kit/` で再現可能） | Nothing 純正ファームウェアを使用。原本ハッシュが一致するドライバ専用 |
 | Bluetooth | DSDT v21 の Serial Bus RevisionID 2→1 修正で開始・検出・ペアリング・ヘッドセット音声を確認 | 内蔵スピーカー／マイクの対応を意味しない |
@@ -25,24 +26,24 @@
 
 | 項目 | 確定していること | 未解決点・運用方針 |
 |---|---|---|
-| 表示／GPU（Akatsuki Phase 3〜4） | Phase 1〜2（`W-1`〜`W-6b-1`、`v20.0.2.182`）完了：60 Hz フル GPU DWM ＋ タスクマネージャー ＋ D3D11 3D ＋ Turnip Vulkan 1.3 WSI ＋ DXVK 実機確認済み | Phase 3（`VkApps=*` OS 全体化・Edge/WinUI/Terminal 修正・ティアリング・D3 復帰）進行中。Phase 4 で `W-7` PEP0 電源・DVFS 高速化・非同期パイプライン・`vkd3d-proton` 予定。旧 `qcdxkm7325` の DSC ノイズ記録は `display-investigation.ja.md` に保管 |
+| 表示／GPU（Akatsuki Phase 4〜5） | Phase 1〜3 ＋ Phase 4-1（`v20.0.2.190`）完了：OS 全体 60 Hz DWM、DVFS 315↔550 MHz、W-5 GPU IRQ 起床、3 スロット非同期 UMD、`W-7a` ライブ温間再起動・TDR、診断オフスクリーン化 | Phase 4〜5 残件：`W-7b`（PEP0/PoFx による D3 OLED/DSI/DSC スリープ復帰）、GPU メモリ 256 MB → 1〜2 GB 拡張＋FL 11_1（`stream_output`）、Vulkan WSI/ICD 常設＋`vkd3d-proton`、Phase 5 ネイティブ D3D12 UMD。旧 `qcdxkm7325` 記録は `display-investigation.ja.md` に保管 |
 | プラットフォーム安定性（0x101） | **PROVEN・根治済み（2026-12-25）**：UEFI `ErrataPatchesLib/ShellCode.h` の `w21` 破壊による `DAIF.I` リークを `x11/x12/w13` へ修正し、4 コア・8 コア実機とも 0x101 消滅 | `Mu-Silicium` `main`（`200bed8` 取り込み済み）を使用すること。旧 UEFI では再発する |
 
 [表示調査の全文](docs/display-investigation.ja.md)には実レジスタ比較、除外済み仮説、最新の FIFO 観測、段階的な打ち手をまとめている。[既知の問題](docs/known-issues.ja.md)では別々のクラッシュ2系統と復旧を説明する。
 
-## 動作しない
+## 動作しない機能・長期 OSS クリーンルーム化目標
 
-| 機能 | 現状・説明 |
+| 機能 | 現状・長期方針 |
 |---|---|
-| バッテリー残量 | チェーンは開始するが Windows に電池が報告されない。下流データ経路が未解決 |
-| 内蔵音声／マイク | 利用不可。ADSP の実行時開始だけでは経路やコーデックの動作は示せない |
-| 携帯モデム | 利用不可。提供記録に確定した根本原因なし |
-| GNSS | 利用不可。根本原因未確定 |
-| NFC | 利用不可。根本原因未確定 |
-| カメラ | 利用不可。根本原因未確定 |
-| センサー | 利用不可。ADSP の sensor domain 設定はセンサー動作の証明ではない |
-| 指紋認証 | 利用不可。根本原因未確定 |
-| USB ホスト／PD ネゴシエーション | URS0 が列挙されない。ドライバ導入に失敗した UCSI デバイスへの `_DEP` が最有力仮説 |
+| バッテリー残量 | チェーンは開始するが Windows に電池が報告されない。長期目標（`PLANNED`）：Akatsuki 流の完全 OSS PMIC Glink / 残量ドライバ構築 |
+| 内蔵音声／マイク | 利用不可（ADSP 開始のみでは経路・コーデック未成立）。長期目標（`PLANNED`）：Akatsuki 流の完全 OSS ADSP 音声／コーデックスタック構築 |
+| 携帯モデム・VoLTE | 利用不可。長期目標（`PLANNED`）：GLINK / QRTR / QMI / IPA / MBIM から IMS / **VoLTE** まで網羅する Akatsuki 流の完全 OSS クリーンルームモデムスタック構築 |
+| GNSS | 利用不可。長期目標（`PLANNED`）：クリーンルーム OSS スタック化 |
+| NFC | 利用不可。長期目標（`PLANNED`）：クリーンルーム OSS スタック化 |
+| カメラ | 利用不可。長期目標（`PLANNED`）：クリーンルーム OSS CamX / CCI / CSID / IFE スタック化 |
+| センサー | 利用不可（ADSP sensor domain 設定だけでは不十分）。長期目標（`PLANNED`）：クリーンルーム OSS SLPI/SSC センサースタック化 |
+| USB ホスト／PD ネゴシエーション | URS0 未列挙（UCSI `_DEP` が最有力仮説）。長期目標（`PLANNED`）：クリーンルーム UCSI / PMIC Glink PD 対応 |
+| 指紋認証 | **対象外（技術的に不可）** — 光学センサー＋TrustZone / TEE 生体認証境界のため Windows 側での再現は不可 |
 
 USB の依存関係説は仮説であり、ファームウェアやハードウェアの欠陥として確定したものではない。証拠のない修正を確定手順にしない。
 
