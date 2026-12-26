@@ -21,6 +21,7 @@ Nothing Phone (1)（型番 **A063**、コードネーム **spacewar**、Snapdrag
 | [tools/README.ja.md](tools/README.ja.md) | **再インストール自動化・診断ツール（`spacewar-kit/`）**と電話側補助スクリプト |
 | [tools/dscprobe/README.ja.md](tools/dscprobe/README.ja.md) | 読み取り専用表示プローブのソース、ビルド、採取手順 |
 | [docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md) | **実機検証・常駐済み**：フル U-Boot 移植による端末単体マルチブート（Android / Windows 11 / Recovery / USB ライブブート） |
+| [docs/oss-roadmap.ja.md](docs/oss-roadmap.ja.md) | **全体計画**：SM7325 上のプロプラドライバを可能な限りすべて 100% OSS で書き直す Akatsuki 流クリーンルーム設計図 |
 
 各文書には全文に対応する英語版があり、冒頭から切り替えられる。調査文書では **PROVEN（確定）**、**EXCLUDED（除外）**、**INFERENCE（推論）**、**OPEN（未確定）**、**PLANNED（計画）**を区別する。ドライバの開始成功だけでは、正しい画素の出力やプラットフォームの安定性は保証されない。
 
@@ -47,7 +48,7 @@ ACPI 修正、別リポジトリのタッチドライバ、ドライバパック
 
 ## 長期構想 — Akatsuki 流の完全オープンソース・クリーンルームスタック（`PLANNED`）
 
-進行中の Akatsuki Phase 4〜5（`W-7b` D3 表示・スリープ復帰、GPU メモリ 1〜2 GB 拡張＋FL 11_1、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ WDDM D3D12 UMD）および U-Boot からの postmarketOS / メインライン Linux 起動に加え、残る超高難易度の Qualcomm プロプラ系サブシステムについても、**Akatsuki と同じアプローチで完全解析しオープンソースのクリーンルームスタックとして作り上げる**ことを長期目標に据える：
+進行中の Akatsuki Phase 4〜5（`W-7b-2` 深い待機、FL 11_1＋Sparse VMA、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ WDDM D3D12 UMD）および U-Boot からの postmarketOS / メインライン Linux 起動に加え、長期目標として **Qualcomm プロプラ系 Windows ドライバを可能な限りすべて 100% オープンソースのクリーンルーム実装で書き直す**（依存関係順の全体設計図：**[docs/oss-roadmap.ja.md](docs/oss-roadmap.ja.md)**）：
 
 - **携帯モデム ＋ IMS / VoLTE（`PLANNED`）**：Qualcomm プロプラスタック依存を排し、GLINK / QRTR / QMI / IPA / MBIM から IMS / **VoLTE 通話**までカバーする完全オープンソースのモデムスタックを Windows ARM64 上に構築する。
 - **その他超高難易度プロプラスタック群（`PLANNED`）**：同じく完全解析・オープンソース化の対象として、**ADSP 内蔵音声／コーデック**、**PMIC Glink バッテリー残量＆USB-PD / UCSI**、**SLPI/ADSP センサー**、**カメラパイプライン**、**GNSS**、**NFC** を位置づける。

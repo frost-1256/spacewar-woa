@@ -1,0 +1,91 @@
+[English](oss-roadmap.md) | 日本語
+
+
+# 完全オープンソース・クリーンルームドライバ化ロードマップ — spacewar (SM7325)
+
+スナップショット：**2026-12-27**、Nothing Phone (1) A063 / SM7325（`spacewar`）。
+
+本文書は、**[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** と同じクリーンルーム手法（Linux メインライン `sm7325` / `kodiak` / `sc7280` のハードウェア記述・レジスタ仕様・プロトコル解析）を用い、**Nothing Phone (1) 上の Windows 11 ARM64 で動く Qualcomm プロプラドライバを可能な限りすべて 100% オープンソースで書き直す**ための全体ロードマップを記録する。
+
+> **ラベル方針**：本文書でも本リポジトリ共通の **PROVEN（実機確定）**・**IN PROGRESS（進行中）**・**PLANNED（計画）**・**OUT OF SCOPE（対象外）** を厳密に区別する。`PLANNED` 項目は研究・開発目標であり、現時点の導入経路や完成保証ではない。
+
+---
+
+## 1. 基本方針：OSS ドライバとハードウェア署名ファームの境界
+
+SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロセッサへロードするファームウェア本体（`a660_gmu.bin` / `a660_sqe.fw` / `a660_zap.elf` / `adsp.mbn` / `wpss.mbn` / `modem.mbn` 等）の Qualcomm / Nothing 署名を強制する。これは Linux メインラインでも同じバイナリをそのまま読み込むハードウェア境界である。
+
+一方で、**Windows ARM64 ホスト OS 上で動作するすべてのコード**（カーネルドライバ、バスドライバ、IPC / トランスポート、ユーザーモード GPU / 音声 / 通信スタック、ACPI / UEFI / U-Boot）は 100% オープンソースで置き換えられる。
+
+---
+
+## 2. すでに 100% OSS 達成済み（`PROVEN`）
+
+| 層・サブシステム | リポジトリ | 実機確定ステータス |
+|---|---|---|
+| **単体マルチブート** | `u-boot-spacewar` | メインライン Das U-Boot を `boot_<slot>` に常駐、UFS ウォームアタッチ、Android / Windows / Recovery / Fastboot メニュー、512 MiB USB ライブブート |
+| **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア安定起動（BugCheck `0x101` 根治）、DSDT `v36` |
+| **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.192`：OS 全体 60 Hz フル GPU DWM、`epiumd_vk`（`dxbc-spirv`）＋ Mesa Turnip Vulkan 1.3、GMU 動的 DVFS、W-5 GPU IRQ、`W-7a` 温間再起動/TDR、`W-7b-1` 真の 0 nit OLED 消灯復帰、2 GB アパーチャ、`epid3dtest` 38/38 FULL PASS |
+| **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.4`：6 MHz ハードウェア SPB SPI ＋ `GpioInt` 割り込み ＋ 画面連動スリープ／~225 ms 即復帰 |
+
+---
+
+## 3. 依存関係順・完全 OSS 書き直しラダー
+
+下の土台から順に書き直すことで、プロプラドライバ依存をドミノ倒しで取り除ける構成になっている。
+
+### Tier 1 — 内蔵オーディオ / マイク（`IN PROGRESS`）
+- **置換対象**：`qcadcm7325` / `qcaucd7325` / `qcaudminiport7325` / `qcslimbus7325` ＋ 未実装の TFA9873 アンプドライバ。
+- **第 1 段階（ステレオスピーカー・着手中）**：
+  - **トランスポート & DSP**：クリーンルーム Q6APR（GLINK `apr_audio_svc` 経由）で `Q6Core` / `Q6AFE`（`PRIMARY_MI2S_RX`、TLMM GPIO96〜100）/ `Q6ADM` / `Q6ASM`（48 kHz ステレオ PCM リング）を実装。
+  - **スマートアンプ**：NXP/Goodix **TFA9873 ×2**（QUP0 SE2 `0x00988000` 上の `0x34` 上部・`0x35` 下部、Reset GPIO101）のクリーンルーム I2C レジスタ制御ドライバ（プロプラ DSP ファーム不要）。
+  - **Windows 音声基盤**：PortCls WaveRT ステレオスピーカーエンドポイント（WASAPI・OS 音量・ミュート対応）。
+- **第 2 段階（内蔵マイク & USB-C アナログヘッドセット・`PLANNED`）**：
+  - Bolero TX/VA マクロ ＋ LPI DMIC0〜5（`0x033C0000`）および **WCD938x** SoundWire RX/TX（`0x03210000` / `0x03230000`、Reset GPIO83）＋ **FSA4480** USB-C アナログスイッチ（I2C1 `0x00984000` 上の `0x42`）→ Windows WaveRT 録音・ヘッドセットエンドポイント。
+
+### Tier 2 — SoC 基本バス＆ピン制御層（`PLANNED`）
+Linux メインラインに完全なレジスタ仕様がある小〜中規模 MMIO ドライバ群。ここを OSS 化するとタッチ・音声・BT・NFC・PMIC から Qualcomm プロプラバスドライバを追い出せる：
+1. **TLMM GPIO（`pinctrl-sc7280` 相当）**：`qcgpio7325` 置換。`0x0F000000` GPIO / 割り込みコントローラ（`GPIOClx`）。
+2. **SPMI PMIC Arbiter（`spmi-pmic-arb` 相当）**：`qcspmi` / `qcpmic` 置換。PM7325 / PM8350B / PM8350C / PMK8350 のレギュレータ・ボタン・HV ハプティクス・充電 IC を直接制御可能に。
+3. **QUPv3 GENI I2C / SPI / UART（`i2c-qcom-geni` / `spi-geni-qcom` / `qcom_geni_serial` 相当）**：`qci2c7325` / `qcspi7325` / `qcuart7325` 置換（`SpbCx` / `SerCx2`）。
+
+### Tier 3 — Qualcomm IPC・共有メモリ・サブシステムローダ基盤（`PLANNED`）
+ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直すと `qcipcc` / `qcsmem` / `qcglink` / `qcpil` / `qcsubsys` / `qcrpen` / `qcipcrouter` を丸ごとプロプラ 0 本で置き換えられる：
+1. **IPCC + SMEM + SMP2P**：Linux `qcom-ipcc` / `qcom/smem` / `qcom/smp2p` 相当。
+2. **GLINK SMEM トランスポート**：Linux `qcom_glink_smem` 相当。OSS Audio / OSS Battery / OSS Modem の共通下回りになる。
+3. **PIL / PAS サブシステムローダ**：Linux `qcom_q6v5_pas` 相当（Akatsuki の SMC 基盤を流用した TZ PAS 認証・ELF ローダ・SSR 復旧）。
+4. **QRTR（Qualcomm IPC Router）**：Linux `net/qrtr` 相当（Modem / Sensors / Thermal / GNSS の QMI 通信基盤）。
+
+### Tier 4 — 電源・バッテリー残量・充電制御・USB-PD / UCSI（`PLANNED`）
+- **置換対象**：`qcpmicglink7325` / `qcbattmngr` / `qcbcl` / UCSI プロプラ鎖。
+- **アプローチ**：OSS GLINK（`PMIC_RTR_ADSP_APPS`）上に Linux `qcom_battmgr` + `pmic_glink_altmode` 相当を実装し、Windows Battery Miniclass（`BattC`）＋ `UcmUcsiCx` ＋ USB ホスト（`URS0`）へ接続。80% 充電制限や PD 制御も自由実装可能。
+
+### Tier 5 — Bluetooth・センサーハブ・ハプティクス・NFC・GNSS（`PLANNED`）
+- **Bluetooth（`btqca` / HCI UART）**：QUPv3 UART 上の Linux `hci_qca` 相当 → Windows `BthMini` / `SerCx2`。
+- **センサーハブ（SLPI / SSC）**：QRTR 上の QMI / SSC クライアント → Windows `SensorsCx`（加速度・ジャイロ・照度・近接 → 自動回転・自動輝度）。
+- **ハプティクス**：SPMI 経由の PM8350B HV ハプティクス（および RX SWR ハプティクス）。
+- **NFC & GNSS**：NFC は I2C NCI ドライバ、GNSS は QRTR 上の QMI `LOC` クライアント（`SensorsCx` / 位置情報）。
+
+### Tier 6 — カメラパイプライン（`PLANNED`）
+- **アプローチ**：Linux メインライン Qualcomm `camss`（CCI I2C + CSIPHY + CSID + IFE/ISP）＋ IMX766 / JN1 センサー制御 → Windows AVStream（`ks.sys`）カメラドライバ。
+
+### Tier 7 — 超大型ボス枠：Wi-Fi & 携帯モデム＋VoLTE（`PLANNED`）
+1. **Wi-Fi（WCN6750 — `ath11k` 移植）**：`sarv2-allow` パッチ済み公式 `qcwlan` の完全置換。Linux `ath11k`（QMI / CE / HT・VHT・HE / SNOC トランスポート）を Windows `NetAdapterCx` / `WiFiCx` へ移植。
+2. **携帯モデム ＋ IMS / VoLTE**：Akatsuki 流クリーンルーム実装のラスボス枠：
+   - MPSS PIL 起動 ＋ QRTR ＋ QMI（`DMS`/`NAS`/`WDS`/`UIM`/`VOICE`/`IMS`）＋ IPA ハードウェアデータパス（`qcom-ipa`）→ Windows `MBBCx` / `NetAdapterCx`。
+   - オープンソース SIP / IMS / VoLTE 通話・SMS スタックを ADSP Q6Voice / Q6APR 音声経路と統合。
+
+### Tier 8 — Akatsuki GPU / 表示の残マイルストーン（`IN PROGRESS` / `PLANNED`）
+- OS 全体での Vulkan WSI/ICD 常設 ＋ `vkd3d-proton`（D3D12 on Turnip）。
+- D3D11 FL 11_1 拡張 ＋ Turnip Sparse VMA。
+- `W-7b-2`：PoFx F1 / MDSS GDSC 完全遮断 → コールド DSI/MDP/RM692E5 フル再初期化（深い待機省電力 DRIPS）。
+- Phase 5（`M5`）：ネイティブ WDDM D3D12 UMD（`epiumd12_vk.dll` / `OpenAdapter12` + `dxil-spirv`）。
+
+---
+
+## 4. ハードウェア仕様上の対象外（`OUT OF SCOPE`）
+
+| 項目 | 理由 |
+|---|---|
+| **指紋認証** | 画面内光学センサー＋TrustZone / TEE 生体認証鍵境界のため、Windows 側での再現は技術的に不可 |
+| **コプロセッサ署名済みファームウェア本体** | `.mbn` / `.bin` / `.elf` 自体は SM7325 Secure Boot / TZ PAS により署名検証されるため、ホスト側ドライバを 100% OSS 化しつつ実行時に純正ファームを読み込む形となる |

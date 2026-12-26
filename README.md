@@ -21,6 +21,7 @@ Public documentation of Windows 11 ARM64 **22H2** on Nothing Phone (1), model **
 | [tools/README.md](tools/README.md) | **Reinstall automation & preflight kit (`spacewar-kit/`)** and phone helpers |
 | [tools/dscprobe/README.md](tools/dscprobe/README.md) | Source-only read-only display probe, build and capture procedure |
 | [docs/uboot-multiboot.md](docs/uboot-multiboot.md) | **VERIFIED:** Standalone multiboot via full U-Boot port (Android / Windows 11 / Recovery / USB live-boot) |
+| [docs/oss-roadmap.md](docs/oss-roadmap.md) | **ROADMAP:** Full Akatsuki-style open-source clean-room Windows driver replacement plan across all SM7325 subsystems |
 
 Every document has a full Japanese counterpart, linked at its top. Evidence labels in the investigation distinguish **PROVEN**, **EXCLUDED**, **INFERENCE**, **OPEN** and **PLANNED**; a successful driver start does not certify correct pixels or a stable platform.
 
@@ -47,7 +48,7 @@ Keep proprietary **`VEN_QCOM&DEV_0A36` (`qcdxkm7325`)** disabled (`ConfigFlags=1
 
 ## Longer-term vision — Akatsuki-style open-source clean-room stacks (`PLANNED`)
 
-Beyond the active Akatsuki Phase 4–5 GPU work (`W-7b` D3 display/sleep resume, 1–2 GB GPU aperture + FL 11_1, Vulkan WSI/ICD + `vkd3d-proton`, and native WDDM D3D12 UMD) and USB live-boot of postmarketOS / mainline Linux, the long-term research ambition for remaining ultra-hard proprietary Qualcomm subsystems follows the same **Akatsuki clean-room reverse-engineering & open-source replacement** model:
+Beyond the active Akatsuki Phase 4–5 GPU work (`W-7b-2` deep sleep, FL 11_1 + Sparse VMA, Vulkan WSI/ICD + `vkd3d-proton`, and native WDDM D3D12 UMD) and USB live-boot of postmarketOS / mainline Linux, the long-term research ambition is to rewrite **as many proprietary Qualcomm Windows drivers as possible** in 100% open-source clean-room code (full dependency-ordered blueprint: **[docs/oss-roadmap.md](docs/oss-roadmap.md)**):
 
 - **Cellular modem + IMS / VoLTE (`PLANNED`)**: full open-source clean-room stack (GLINK/QRTR/QMI/IPA/MBIM + IMS/VoLTE) on Windows ARM64 instead of depending on opaque Qualcomm modem blobs.
 - **Other high-difficulty proprietary stacks (`PLANNED`)**: open-source Windows replacements for **ADSP audio / codec**, **PMIC Glink battery gauge & USB-PD / UCSI**, **SLPI/ADSP sensors**, **camera pipeline**, **GNSS**, and **NFC**.
