@@ -12,7 +12,7 @@
 | 単体マルチブート（Das U-Boot） | メインライン U-Boot を `boot_<slot>` に常駐（[docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md)）：2.5 秒で ESP `/EFI/spacewar/android-boot_<slot>.img` から **Android (LineageOS)** を自動起動、音量キーで 8 項目 Silica メニュー（**Windows 11 ARM64** / **Android Recovery** / **USB Serial** / 512 MiB USB ライブブート対応 **U-Boot Fastboot** / **ABL Fastboot**） | UFS ウォームアタッチ＋OS 別ハンドオフ（`Mu-Silicium` は `HCE=1`＋`DM_FLAG_LEAVE_PD_ON`、Android はクリーン停止＋GDSC オフ）。元 `boot_<slot>` バックアップで 2 秒復元可 |
 | Windows 起動（8 コア安定） | `Mu-Silicium` `main`（`200bed8` 取り込み済み）を U-Boot メニューまたは `fastboot boot` で起動。**BugCheck 0x101 根治済み**・全 8 コア稼働 | PC なしでコールドブートから単体起動可能 |
 | 表示・GPU（Akatsuki Epinephrine） | 100% OSS ドライバ [Akatsuki](https://github.com/frost-1256/akatsuki)（`v20.0.2.190`、`Epinephrine Adreno 642L`）が `ACPI\AKAT0001` へバインド：**OS 全体 60 Hz フル GPU DWM**（`VkApps=*`、Edge/UWP/Terminal、ティアリング 0、`0x119`/`0x133` 根治）、**GMU DVFS（315↔550 MHz）**、**W-5 GPU IRQ 起床**（99.3% が 12 ms 未満）、**3 スロット非同期 UMD**、**`W-7a` ライブ温間 GPU 再起動・TDR 復帰**、**診断オフスクリーン化**（~1.72 秒・チラつき 0） | Phase 4〜5 残件：`W-7b` D3 画面消灯・スリープ復帰、GPU メモリ 1〜2 GB 拡張＋FL 11_1（`stream_output`）、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ D3D12 UMD。2 ストライク降格＋WARP 退避で安全保護 |
-| タッチ | FT3680 ドライバが通信前に BusMutex 内で GPIO52–55 の観測済み mux/OE 変更を復元 | 書き換え元は不明。長時間運用とスリープ復帰の検証は不十分 |
+| タッチ | **PROVEN（2026-12-27）**：`spacewar-ft3680`（`v24.0.0.2`）を **6 MHz QUP1 SE5 ハードウェア SPB SPI（`qcspi7325` `\_SB.SP14` / `IOCTL_SPB_FULL_DUPLEX`）＋ ハードウェア `GpioInt` 割り込み（GPIO81 / `PASSIVE_LEVEL`）** へ移行。ビットバンギング・10 ms ポーリングを撤廃し、起動時 PRAM ファーム転送の待ち時間解消・PnP 再スキャン時のピン競合も根治（`qcspi7325` が GPIO52–55 `mux=1` を正規所有） | スリープ復帰の検証は未完。ビットバンギングは自動フォールバックのみ残存 |
 | Wi-Fi | `sarv2-allow` パッチ＋`fwVersion=00816`＋DSDT v32+（WPSS `_DEP`=SSDD）＋PILC/WPSS/QcTrEE 構成（`tools/spacewar-kit/` で再現可能） | Nothing 純正ファームウェアを使用。原本ハッシュが一致するドライバ専用 |
 | Bluetooth | DSDT v21 の Serial Bus RevisionID 2→1 修正で開始・検出・ペアリング・ヘッドセット音声を確認 | 内蔵スピーカー／マイクの対応を意味しない |
 | USB ガジェット | Windows／ESP を PC に公開しオフライン保守できる | USB ホストや USB Power Delivery とは別機能 |
@@ -20,7 +20,7 @@
 | 物理ボタン | 基準構成で動作 | 全アプリの全キー割り当てを保証するものではない |
 | UFS ストレージ | 内蔵ストレージに Windows を導入して起動 | 再パーティションは端末データを変更する |
 
-再スキャン時のタッチ障害を「電源レールの崩壊」とした旧説明は、ピン再多重化の実測と自動復元の統合で置き換えられた。Wi-Fi とタッチは共存し、以前の TrEE 依存チェーンを手動で開始する操作も、実証済みの基準構成では不要になっている。[サブシステム詳細](docs/subsystems.ja.md)を参照。
+再スキャン時のタッチ障害を「電源レールの崩壊」や「謎のピン毒化」とした旧説明は完全に解明された：GPIO52–55 を `mux=1`（`qup15`）へ戻していたのは `qcspi7325`（`\_SB.SP14`）自身であり、`spacewar-ft3680` を正規のハードウェア SPB＋`GpioInt` へ移行したことでビットバンギングと競合の双方が解消した。Wi-Fi とタッチは問題なく共存する。[サブシステム詳細](docs/subsystems.ja.md)を参照。
 
 ## 作業中
 

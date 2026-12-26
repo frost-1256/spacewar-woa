@@ -34,7 +34,7 @@ Excluded: original or patched Qualcomm driver binaries, firmware bundles, Window
 
 - [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium): UEFI firmware fork used for this phone. Current baseline is **`main`** (includes BugCheck 0x101 IRM fix `200bed8` + DSDT `v35`).
 - [frost-1256/Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI): ACPI board description on **`main`** (`v35`: Bluetooth Serial Bus revision fix v21, WPSS→SSDD `_DEP` v32, Akatsuki `AKAT0001` + hidden `MMU1` v34b, ADSP `_DEP` v35 for boot-time battery reporting).
-- [frost-1256/spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680): FocalTech FT3680 touch driver with GPIO mux self-restore.
+- [frost-1256/spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680): FocalTech FT3680 touch driver using native **6 MHz QUPv3 hardware SPB SPI (`IOCTL_SPB_FULL_DUPLEX` on `\_SB.SP14`)** and native **hardware `GpioInt` IRQ (GPIO81)** (bit-bang retained only as fallback).
 - [frost-1256/akatsuki](https://github.com/frost-1256/akatsuki): 100% open-source Windows ARM64 Adreno 642L display & WDDM 2.2 GPU driver (**Epinephrine** + `epiumd_vk` + Mesa Turnip backend), replacing proprietary `qcdxkm7325` with 60 Hz full-GPU DWM composition, Direct3D 11, and Vulkan 1.3. See its consolidated [docs/ROADMAP.md](https://github.com/frost-1256/akatsuki/blob/main/docs/ROADMAP.md) and [docs/ARCHITECTURE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/ARCHITECTURE.md).
 
 ACPI fixes, the separate touch driver and driver-pack binary patches are different layers; applying the patch JSON alone does not reproduce the full board configuration.

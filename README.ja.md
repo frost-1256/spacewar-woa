@@ -34,7 +34,7 @@ Nothing Phone (1)（型番 **A063**、コードネーム **spacewar**、Snapdrag
 
 - [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium)：この端末で使う UEFI フォーク。現在の基準は **`main`**（BugCheck 0x101 根治 `200bed8` ＋ DSDT `v35` 同梱）。
 - [frost-1256/Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI)：ACPI のボード記述（**`main`**：`v35` — Bluetooth 修正 v21、WPSS→SSDD `_DEP` v32、Akatsuki 用 `AKAT0001` ＋ `MMU1` 非表示 v34b、バッテリー残量用 ADSP `_DEP` v35）。
-- [frost-1256/spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)：GPIO mux 自動復元を備えた FocalTech FT3680 タッチドライバ。
+- [frost-1256/spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)：**6 MHz QUPv3 ハードウェア SPB SPI（`\_SB.SP14` / `IOCTL_SPB_FULL_DUPLEX`）＋ ハードウェア `GpioInt` 割り込み（GPIO81）**で動作する FocalTech FT3680 タッチドライバ（ビットバンギングは自動フォールバックのみ残存）。
 - [frost-1256/akatsuki](https://github.com/frost-1256/akatsuki)：100% オープンソースの Windows ARM64 向け Adreno 642L 表示・WDDM 2.2 GPU ドライバ（**Epinephrine** ＋ `epiumd_vk` ＋ Mesa Turnip バックエンド）。公式 `qcdxkm7325` の代替として 60 Hz フル GPU DWM 合成・Direct3D 11・Vulkan 1.3 を実現。ロードマップと設計は [docs/ROADMAP.md](https://github.com/frost-1256/akatsuki/blob/main/docs/ROADMAP.md)・[docs/ARCHITECTURE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/ARCHITECTURE.md) を参照。
 
 ACPI 修正、別リポジトリのタッチドライバ、ドライバパックのバイナリパッチはそれぞれ別の層にある。パッチ JSON の適用だけではボード全体の構成を再現できない。
