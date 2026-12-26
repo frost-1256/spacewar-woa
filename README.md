@@ -47,4 +47,4 @@ Keep proprietary **`VEN_QCOM&DEV_0A36` (`qcdxkm7325`)** disabled (`ConfigFlags=1
 
 ## Longer-term ideas — not started
 
-Standalone Android/Windows/Linux multiboot via a full **Das U-Boot** port (see [docs/uboot-multiboot.md](docs/uboot-multiboot.md), **PLANNED**), support for later Windows major versions after 22H2 stabilizes, and additional open-source subsystem drivers remain future ideas. None is a supported installation route or a promised deliverable.
+Standalone Android/Windows/Linux multiboot via a full **Das U-Boot** port (see [docs/uboot-multiboot.md](docs/uboot-multiboot.md), **PLANNED**), an adb-like Windows ARM64 developer workflow (OpenSSH `sshd` + key auth, USB RNDIS/NCM single-cable link, safe reboot-to-fastboot), support for later Windows major versions after 22H2 stabilizes, and additional open-source subsystem drivers remain future ideas. None is a supported installation route or a promised deliverable.

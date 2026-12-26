@@ -47,4 +47,4 @@ ACPI 修正、別リポジトリのタッチドライバ、ドライバパック
 
 ## 将来の構想 — 未着手
 
-フル **Das U-Boot** 移植による端末単体の Android／Windows／Linux マルチブート（[docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md)、**PLANNED**）、22H2 安定後の Windows 大型バージョン対応、その他サブシステムのオープンソース化は将来の構想。現時点の対応済み導入経路でも、提供を約束した成果物でもない。
+フル **Das U-Boot** 移植による端末単体の Android／Windows／Linux マルチブート（[docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md)、**PLANNED**）、adb 風の開発ワークフロー（Windows OpenSSH Server・USB RNDIS/NCM 単一ケーブル接続・安全な fastboot 再起動）、22H2 安定後の Windows 大型バージョン対応、その他サブシステムのオープンソース化は将来の構想。現時点の対応済み導入経路でも、提供を約束した成果物でもない。
