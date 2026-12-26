@@ -67,26 +67,44 @@ function Set-RegDwordSafe {
     param([string]$Path, [string]$Name, [int]$Value)
     Step-Log "Set $Path\$Name = $Value"
     if ($DryRun) { return }
-    New-Item -Path $Path -Force | Out-Null
+    if (-not (Test-Path $Path)) {
+        New-Item -Path $Path -Force | Out-Null
+    }
     Set-ItemProperty -Path $Path -Name $Name -Value $Value -Type DWord
 }
 
-function Apply-SystemHiveBaseline {
-    param([string]$PsSysPrefix, [string]$RegSysPrefix, [string]$BcdStorePath)
+function Set-ConfigFlagsDisableBit {
+    param([string]$Path)
+    Step-Log "Set $Path\ConfigFlags |= 1"
+    if ($DryRun) { return }
+    if (-not (Test-Path $Path)) {
+        New-Item -Path $Path -Force | Out-Null
+    }
+    $cur = (Get-ItemProperty -Path $Path -Name ConfigFlags -ErrorAction SilentlyContinue).ConfigFlags
+    $next = if ($null -ne $cur) { ([int]$cur) -bor 1 } else { 1 }
+    Set-ItemProperty -Path $Path -Name ConfigFlags -Value $next -Type DWord
+}
 
-    # 1. BCD
-    $bcdBase = if ($BcdStorePath) { @('/store', $BcdStorePath) } else { @() }
-    $bcdTarget = if ($BcdStorePath) { '{default}' } else { '{current}' }
-    Step-Log "BCD ($bcdTarget): testsigning=on, nointegritychecks=on, debug=off"
-    if (-not $DryRun) {
-        & bcdedit.exe @bcdBase /set $bcdTarget testsigning on | Out-Null
-        & bcdedit.exe @bcdBase /set $bcdTarget nointegritychecks on | Out-Null
-        & bcdedit.exe @bcdBase /set $bcdTarget debug off | Out-Null
-        if ($KeepNumProc4) {
-            & bcdedit.exe @bcdBase /set $bcdTarget numproc 4 | Out-Null
-        } else {
-            # IRM-fixed UEFI (test/v34b-akat-irm-fix) cures BugCheck 0x101 on all 8 cores.
-            $null = & bcdedit.exe @bcdBase /deletevalue $bcdTarget numproc 2>&1
+function Apply-SystemHiveBaseline {
+    param([string]$PsSysPrefix, [string]$RegSysPrefix, [string]$BcdStorePath, [bool]$IsOffline)
+
+    # 1. BCD (never touch host BCD when running offline without -OfflineEspRoot!)
+    if ($IsOffline -and -not $BcdStorePath) {
+        Write-Warning 'Offline mode without -OfflineEspRoot: skipping BCD edits (will NOT touch host PC BCD).'
+    } else {
+        $bcdBase = if ($BcdStorePath) { @('/store', $BcdStorePath) } else { @() }
+        $bcdTarget = if ($BcdStorePath) { '{default}' } else { '{current}' }
+        Step-Log "BCD ($bcdTarget): testsigning=on, nointegritychecks=on, debug=off"
+        if (-not $DryRun) {
+            & bcdedit.exe @bcdBase /set $bcdTarget testsigning on | Out-Null
+            & bcdedit.exe @bcdBase /set $bcdTarget nointegritychecks on | Out-Null
+            & bcdedit.exe @bcdBase /set $bcdTarget debug off | Out-Null
+            if ($KeepNumProc4) {
+                & bcdedit.exe @bcdBase /set $bcdTarget numproc 4 | Out-Null
+            } else {
+                # IRM-fixed UEFI (Mu-Silicium main) cures BugCheck 0x101 on all 8 cores.
+                $null = & bcdedit.exe @bcdBase /deletevalue $bcdTarget numproc 2>&1
+            }
         }
     }
 
@@ -119,7 +137,7 @@ function Apply-SystemHiveBaseline {
         'Enum\ACPI\VEN_QCOM&DEV_0A36&SUBSYS_IDP07325&REV_0118\0'
     )
     foreach ($rel in $disableList) {
-        Set-RegDwordSafe "$PsSysPrefix\$rel" 'ConfigFlags' 1
+        Set-ConfigFlagsDisableBit "$PsSysPrefix\$rel"
     }
 
     # 5. Services
@@ -163,7 +181,7 @@ if ($OfflineWinRoot) {
     try {
         $sel = Get-ItemProperty 'HKLM:\SW_APP_SYS\Select'
         $csName = 'ControlSet{0:D3}' -f [int]$sel.Default
-        Apply-SystemHiveBaseline "HKLM:\SW_APP_SYS\$csName" "HKEY_LOCAL_MACHINE\SW_APP_SYS\$csName" $bcdStore
+        Apply-SystemHiveBaseline "HKLM:\SW_APP_SYS\$csName" "HKEY_LOCAL_MACHINE\SW_APP_SYS\$csName" $bcdStore $true
     } finally {
         [gc]::Collect()
         Start-Sleep -Milliseconds 300
@@ -205,7 +223,7 @@ if ($OfflineWinRoot) {
 }
 
 # Online (-Local) mode
-Apply-SystemHiveBaseline 'HKLM:\SYSTEM\CurrentControlSet' 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet' ''
+Apply-SystemHiveBaseline 'HKLM:\SYSTEM\CurrentControlSet' 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet' '' $false
 
 if ($TestCertCer) {
     if (-not (Test-Path $TestCertCer)) { throw "Cert file not found: $TestCertCer" }

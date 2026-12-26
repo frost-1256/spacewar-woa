@@ -29,23 +29,27 @@ $checkCore = {
         $results.Add([pscustomobject]@{ Status = $Status; Check = $Name; Detail = $Detail })
     }
 
-    # 1. BCD checks
-    $bcdArgs = if ($BcdStorePath) { @('/store', $BcdStorePath, '/enum', '{default}') } else { @('/enum', '{current}') }
-    $bcdOut = (& bcdedit.exe @bcdArgs 2>&1) -join "`n"
-    if ($LASTEXITCODE -ne 0) {
-        Add-Check 'BCD' 'FAIL' "bcdedit failed: $bcdOut"
+    # 1. BCD checks (never read host PC BCD when running offline without -OfflineEspRoot!)
+    if (-not $IsOnline -and -not $BcdStorePath) {
+        Add-Check 'BCD' 'WARN' 'Offline mode without -OfflineEspRoot: BCD skipped (pass -OfflineEspRoot Y:\ to check phone BCD)'
     } else {
-        $ts = $bcdOut -match 'testsigning\s+Yes'
-        $dbg = $bcdOut -match 'debug\s+Yes'
-        $np = $bcdOut -match 'numproc\s+(\d+)'
-        if ($ts) { Add-Check 'BCD testsigning' 'PASS' 'testsigning = Yes' }
-        else { Add-Check 'BCD testsigning' 'FAIL' 'testsigning is NOT Yes (test-signed drivers will fail to load)' }
+        $bcdArgs = if ($BcdStorePath) { @('/store', $BcdStorePath, '/enum', '{default}') } else { @('/enum', '{current}') }
+        $bcdOut = (& bcdedit.exe @bcdArgs 2>&1) -join "`n"
+        if ($LASTEXITCODE -ne 0) {
+            Add-Check 'BCD' 'FAIL' "bcdedit failed: $bcdOut"
+        } else {
+            $ts = $bcdOut -match 'testsigning\s+Yes'
+            $dbg = $bcdOut -match 'debug\s+Yes'
+            $np = $bcdOut -match 'numproc\s+(\d+)'
+            if ($ts) { Add-Check 'BCD testsigning' 'PASS' 'testsigning = Yes' }
+            else { Add-Check 'BCD testsigning' 'FAIL' 'testsigning is NOT Yes (test-signed drivers will fail to load)' }
 
-        if (-not $dbg) { Add-Check 'BCD debug' 'PASS' 'debug = No (no debugger wait stall)' }
-        else { Add-Check 'BCD debug' 'WARN' 'debug = Yes (may stall boot if no KD host attached)' }
+            if (-not $dbg) { Add-Check 'BCD debug' 'PASS' 'debug = No (no debugger wait stall)' }
+            else { Add-Check 'BCD debug' 'WARN' 'debug = Yes (may stall boot if no KD host attached)' }
 
-        if (-not $np) { Add-Check 'BCD numproc' 'PASS' 'all 8 cores active (requires IRM-fixed UEFI test/v34b-akat-irm-fix)' }
-        else { Add-Check 'BCD numproc' 'WARN' "numproc=$($Matches[1]) set (only needed on old pre-IRM-fix UEFI)" }
+            if (-not $np) { Add-Check 'BCD numproc' 'PASS' 'all 8 cores active (requires IRM-fixed UEFI from Mu-Silicium main)' }
+            else { Add-Check 'BCD numproc' 'WARN' "numproc=$($Matches[1]) set (only needed on old pre-IRM-fix UEFI)" }
+        }
     }
 
     # 2. Boot-disabled subsystems (ConfigFlags bit 0 = 1)
