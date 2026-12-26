@@ -3,13 +3,13 @@
 
 # 導入と安全な保守
 
-対象は Nothing Phone (1) A063 / SM7325、Windows 11 ARM64 **22H2**、**2026-12-25 時点**のフォーク構成（**BugCheck 0x101 根治済み UEFI `test/v34b-akat-irm-fix`** ＋ **Akatsuki Epinephrine** ＋ **`tools/spacewar-kit/`**）。変更前に[動作状況](../STATUS.ja.md)と[既知の問題](known-issues.ja.md)を読む。Akatsuki Epinephrine 側のビルド・強制バインド・GPU 試験まで含めた一気通貫ガイドは [akatsuki/docs/INSTALL_GUIDE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/INSTALL_GUIDE.md) も参照。
+対象は Nothing Phone (1) A063 / SM7325、Windows 11 ARM64 **22H2**、**2026-12-26 時点**のフォーク構成（**BugCheck 0x101 根治済み UEFI `Mu-Silicium` `main`** ＋ **Akatsuki Epinephrine `v20.0.2.182`** ＋ **`tools/spacewar-kit/`**）。変更前に[動作状況](../STATUS.ja.md)と[既知の問題](known-issues.ja.md)を読む。Akatsuki Epinephrine 側のビルド・強制バインド・GPU 試験まで含めた一気通貫ガイドは [akatsuki/docs/INSTALL_GUIDE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/INSTALL_GUIDE.md) も参照。
 
 ## 1. 前提条件と復旧の準備
 
 - アンロック済み A063、fastboot を使える PC、安定した USB 接続、fastboot／リカバリーへの復帰手段。
 - Android データ、元のパーティションテーブル、選んだ配置を元に戻すためのパーティションイメージのバックアップ。userdata の再分割は破壊的操作で、アンロックでもデータが消える場合がある。
-- [Mu-Silicium フォーク](https://github.com/frost-1256/Mu-Silicium)の `Mu-spacewar.img`（推奨：**`test/v34b-akat-irm-fix`** `200bed8` 以降：0x101 根治＋DSDT v34-akat 同梱）。最低でも DSDT v32（Bluetooth 修正 v21 ＋ WPSS→SSDD `_DEP`）以上を使う。
+- [Mu-Silicium フォーク](https://github.com/frost-1256/Mu-Silicium)の `Mu-spacewar.img`（推奨：**`main`**：`200bed8` の 0x101 根治＋DSDT `v34b-akat` 同梱）。最低でも DSDT v32（Bluetooth 修正 v21 ＋ WPSS→SSDD `_DEP`）以上を使う。
 - Windows 11 ARM64 22H2 イメージ、DISM／BCDBoot、別途入手した Qualcomm SM7325／A52s ドライバパック。
 - パッチ適用用 Python 3、署名ツール、変更したカーネルバイナリとカタログに使う自分のテスト署名用 ID。
 - [FT3680 タッチドライバ](https://github.com/frost-1256/spacewar-ft3680) と [Akatsuki Epinephrine](https://github.com/frost-1256/akatsuki)（表示・GPU 用）。

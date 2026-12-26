@@ -3,14 +3,14 @@
 
 # 動作状況 — Windows 11 22H2 / spacewar
 
-**2026-12-25 時点**の Nothing Phone (1) A063 / SM7325 と、[README](README.ja.md) に挙げた Mu-Silicium（`test/v34b-akat-irm-fix`）／Silicium-ACPI（`v34-akat`）／Akatsuki（`Epinephrine v150`）フォークの記録。「動作する」は現構成の実機で確認した機能を指し、スリープ復帰、長期安定性、認証、任意のドライバビルドとの互換性までは主張しない。
+**2026-12-26 時点**の Nothing Phone (1) A063 / SM7325 と、[README](README.ja.md) に挙げた Mu-Silicium（`main`、`200bed8` 取り込み済み）／Silicium-ACPI（`main`、`v34b-akat`）／Akatsuki（`Epinephrine Adreno 642L v20.0.2.182`）フォークの記録。「動作する」は現構成の実機で確認した機能を指し、スリープ復帰、長期安定性、認証、任意のドライバビルドとの互換性までは主張しない。
 
 ## 動作する基準構成
 
 | 機能 | 証拠・必要な仕組み | 範囲と限界 |
 |---|---|---|
-| Windows 起動（8 コア安定） | `fastboot boot Mu-spacewar.img`（`test/v34b-akat-irm-fix` `200bed8`）で **BugCheck 0x101 根治済み**・全 8 コア稼働（2.34 GiB GPU Paging＋Lock2 負荷で凍結 0） | UEFI は未フラッシュ。端末単体の A/B デュアルブートは未実装 |
-| 表示・GPU（Akatsuki Epinephrine） | 自作 OSS ドライバ [Akatsuki](https://github.com/frost-1256/akatsuki) v150 が `ACPI\AKAT0001` へバインドし、内蔵パネル正常表示・VSync・輝度制御・W-3c GPU Paging・W-4b ゼロコピー MDP Flip・W-5a ユーザーモード PM4 IB1 実行を実機確認 | 一般アプリの 3D（W-5b UMD / W-6 Turnip）は開発中。既定ブートは安全な表示専用モード |
+| Windows 起動（8 コア安定） | `fastboot boot Mu-spacewar.img`（`Mu-Silicium` `main`、`200bed8` 取り込み済み）で **BugCheck 0x101 根治済み**・全 8 コア稼働（2.34 GiB GPU Paging＋Lock2 負荷で凍結 0） | UEFI は未フラッシュ。端末単体の A/B デュアルブートは未実装 |
+| 表示・GPU（Akatsuki Epinephrine） | 100% OSS ドライバ [Akatsuki](https://github.com/frost-1256/akatsuki)（`v20.0.2.182`、`Epinephrine Adreno 642L`）が `ACPI\AKAT0001` へバインドし、**コールドブートからの 60 Hz フル GPU DWM 合成**（`epiumd_vk.dll` + Mesa Turnip Vulkan 1.3 + 非同期 VSync-ISR W-4b ゼロコピー MDP Flip：3 アプリ負荷 57.1 flips/s、p99 < 4 ms、エラー・BSOD 0）、独立 Vulkan 1.3 WSI（194.9 FPS）、DXVK v3.2.1（88.2 FPS）を実機確認 | Phase 3（OS 全体 `VkApps=*`・Edge/WinUI/Terminal 修正・ティアリング・D3 復帰）と Phase 4（`W-7` PEP0 電源・DVFS クロック・`vkd3d-proton`）が進行中。2 ストライク表示専用降格と WARP 自動退避で安全保護 |
 | タッチ | FT3680 ドライバが通信前に BusMutex 内で GPIO52–55 の観測済み mux/OE 変更を復元 | 書き換え元は不明。長時間運用とスリープ復帰の検証は不十分 |
 | Wi-Fi | `sarv2-allow` パッチ＋`fwVersion=00816`＋DSDT v32+（WPSS `_DEP`=SSDD）＋PILC/WPSS/QcTrEE 構成（`tools/spacewar-kit/` で再現可能） | Nothing 純正ファームウェアを使用。原本ハッシュが一致するドライバ専用 |
 | Bluetooth | DSDT v21 の Serial Bus RevisionID 2→1 修正で開始・検出・ペアリング・ヘッドセット音声を確認 | 内蔵スピーカー／マイクの対応を意味しない |
@@ -25,8 +25,8 @@
 
 | 項目 | 確定していること | 未解決点・運用方針 |
 |---|---|---|
-| 表示／GPU（Akatsuki 開発中領域） | v150 で W-1〜W-5a（ユーザーモード PM4 IB1 実行、16/16 件・エラー 0）まで到達 | W-5b（D3D11 UMD GPU 化）→ W-6（Turnip＋ir3 シェーダー）へ進行中。旧 `qcdxkm7325` の DSC ノイズは調査終了（歴史記録は `display-investigation.ja.md`） |
-| プラットフォーム安定性（0x101） | **PROVEN・根治済み（2026-12-25）**：UEFI `ErrataPatchesLib/ShellCode.h` の `w21` 破壊による `DAIF.I` リークを `x11/x12/w13` へ修正し、4 コア・8 コア実機とも 0x101 消滅 | `test/v34b-akat-irm-fix`（`200bed8`）を使用すること。旧 UEFI では再発する |
+| 表示／GPU（Akatsuki Phase 3〜4） | Phase 1〜2（`W-1`〜`W-6b-1`、`v20.0.2.182`）完了：60 Hz フル GPU DWM ＋ タスクマネージャー ＋ D3D11 3D ＋ Turnip Vulkan 1.3 WSI ＋ DXVK 実機確認済み | Phase 3（`VkApps=*` OS 全体化・Edge/WinUI/Terminal 修正・ティアリング・D3 復帰）進行中。Phase 4 で `W-7` PEP0 電源・DVFS 高速化・非同期パイプライン・`vkd3d-proton` 予定。旧 `qcdxkm7325` の DSC ノイズ記録は `display-investigation.ja.md` に保管 |
+| プラットフォーム安定性（0x101） | **PROVEN・根治済み（2026-12-25）**：UEFI `ErrataPatchesLib/ShellCode.h` の `w21` 破壊による `DAIF.I` リークを `x11/x12/w13` へ修正し、4 コア・8 コア実機とも 0x101 消滅 | `Mu-Silicium` `main`（`200bed8` 取り込み済み）を使用すること。旧 UEFI では再発する |
 
 [表示調査の全文](docs/display-investigation.ja.md)には実レジスタ比較、除外済み仮説、最新の FIFO 観測、段階的な打ち手をまとめている。[既知の問題](docs/known-issues.ja.md)では別々のクラッシュ2系統と復旧を説明する。
 
@@ -48,6 +48,4 @@ USB の依存関係説は仮説であり、ファームウェアやハードウ�
 
 ## 運用上の基準
 
-意図してデバッガを接続するとき以外はカーネルデバッグをオフにする。GPU と ADSP はブート時無効を維持する。GPU は静かな条件で短時間だけ手動有効化し、発熱と 0x101 の曝露を減らすため速やかに無効化する。**有効化後、再起動前に ConfigFlags=1 を確認し、クラッシュした場合は必要に応じてオフラインで修復する。** 補助スクリプトが最後のログまで到達しなくても、実行時有効化は永続状態を変える。
-
-GPU 無効でも重いブート初期処理中に同じプラットフォームフリーズが稀に発生している。GPU 無効起動は緩和策であり保証ではなく、ダンプがないこともフリーズ不発の証明にはならない。
+意図してデバッガを接続するとき以外はカーネルデバッグをオフにする。旧公式 GPU（`VEN_QCOM&DEV_0A36`）と ADSP（`QCOM0A1B`）はブート時無効（`ConfigFlags=1`）を維持する。現行の表示・GPU は別ノード `ACPI\AKAT0001` 上の Akatsuki / Epinephrine（`EpiWddmMode=3`、2 ストライク自動降格＋WARP 自動退避付き）で運用する。歴史的再現のため旧公式 GPU を有効化した場合は、終了後に無効化して再起動前に `ConfigFlags=1` を確認すること。

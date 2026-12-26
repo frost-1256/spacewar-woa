@@ -17,27 +17,30 @@
 Windows イメージは含まない。** ほかの層は関連リポジトリ側にある：
 `frost-1256/Mu-Silicium`（UEFI ファームウェアのフォーク）、
 `frost-1256/Silicium-ACPI`（ACPI テーブル／DSDT）、
-`frost-1256/spacewar-ft3680`（タッチドライバのソース）。
+`frost-1256/spacewar-ft3680`（タッチドライバのソース）、
+`frost-1256/akatsuki`（100% OSS の WDDM 2.2 表示・Adreno 642L GPU ドライバ **Epinephrine** ＋ `epiumd_vk` ＋ Turnip）。
 
-## 現状（2026-11-05 時点のスナップショット）
+## 現状（2026-12-26 時点のスナップショット）
 
-- **動作する土台：** ログオンまでの起動（UEFI はフラッシュせず
-  `fastboot boot` でメモリ起動）、タッチ、通常速度の Wi-Fi、Bluetooth
-  （検出・ペアリング・音声）、USB ガジェットモード、充電、物理ボタン、
-  UFS ストレージ。
-- **表示は動作していない。** グラフィックスドライバのビルド `dsc2` は
-  起動して Visionox RM692E5 パネルを駆動するが、Display Stream
-  Compression（DSC）のストリームが構造のあるノイズに化ける。表示が
-  「動く」「使える」「もう少しで直る」と読める書き方をしたり、文章を
-  その方向へ「修正」したりしないこと。
-- **GPU は意図的にブート時無効**（`ConfigFlags=1`）で、テストのときだけ
-  手動で短時間有効化する。これは安全側の基準状態であって、バグではない。
-- **独立したプラットフォーム欠陥：** BugCheck 0x101 — 2つのプロセッサが
-  相互のプロセッサ間ランデブーに入ったまま完了しなくなりうる。相手側は
-  任意のシステム活動。詳細は `docs/known-issues.ja.md`。
-- **ADSP** はブート中に開始させるとクラッシュする（開始順序の欠陥、
-  真因は特定済み）。サインイン後の実行時有効化なら動作する。バッテリー
-  系デバイスは開始するが、Windows にバッテリーはまだ報告されない。
+- **動作する土台（8 コア全開）：** デスクトップ起動（UEFI はフラッシュせず
+  `frost-1256/Mu-Silicium` `main`（`200bed8` 取り込み済み）を
+  `fastboot boot` でメモリ起動）、**Akatsuki / Epinephrine による表示＆
+  Adreno 642L GPU**（`v20.0.2.182`、`ACPI\AKAT0001` 上で 60 Hz フル GPU
+  DWM 合成・D3D11・Vulkan 1.3 WSI・DXVK）、タッチ、通常速度の Wi-Fi
+  （`tools/spacewar-kit/` で再現自動化済み）、Bluetooth（検出・ペアリング
+  ・音声）、USB ガジェットモード、充電、物理ボタン、UFS ストレージ。
+- **BugCheck 0x101 は根治済み（PROVEN、2026-12-25）：** UEFI の
+  `QcomPkg/Library/ErrataPatchesLib/ShellCode.h` が GICv3 IRM ブロード
+  キャスト経路で callee-saved の `w21` を破壊（`DAIF.I` リーク）していた。
+  `200bed8`（`x11/x12/w13` 退避修正）で根治済み、`numproc=4` は不要。
+- **旧公式 GPU（`VEN_QCOM&DEV_0A36` / `qcdxkm7325`）：** ブート時無効
+  （`ConfigFlags=1`）を維持し、運用上は `ACPI\AKAT0001` の Akatsuki /
+  Epinephrine に置き換え済み。`docs/display-investigation.ja.md` の DSC
+  ノイズ記録は歴史的証拠として保管しており、旧公式 `qcdxkm7325` が動作する
+  と書いてはならない。
+- **ADSP（`QCOM0A1B`）：** ブート開始するとクラッシュするためブート時無効
+  （`ConfigFlags=1`）を維持。バッテリー残量表示、内蔵音声、モデム、カメラ、
+  センサー、指紋認証、USB ホスト／PD は未動作。
 
 ## 証拠の規律
 
@@ -85,27 +88,17 @@ Windows イメージは含まない。** ほかの層は関連リポジトリ側
 
 ## 開いている問題（新しい作業が役に立つ場所）
 
-1. **DSC フレーミング欠陥** — 監査済みレジスタ設定の外側で、圧縮
-   ストリームの組み立てがずれている。ラダーは順番固定：(1) DSC オフ
-   無圧縮実験（解析済み・条件付き可能・未実装）、(2) フック点
-   RVA 0x10FA70 で PPS → DT=0x07 → 28ms の最終形再現、(3) テスト
-   パターン注入による切り分け、(4) 表示専用ドライバ（最後の手段、
-   月単位）。
-2. **DSI FIFO underflow 群** — Windows の採取では FIFO_STATUS の
-   高速レーン underflow 群 0x88880000 が立っている（0x99991290、
-   メインラインは 0x11111210）。この群はドライバ側で分類・消去・
-   マスクの全対象外。因果か正常範囲かは未確定。切り分け実験は：
-   有効化をまたぐ時系列採取、DSC オフビルドとの比較、消去して再発を
-   見る（clear-and-watch）。
-3. **フレーム完了の欠陥** — フレームが安定して完了しない（フレーミング
-   欠陥とは別の問題）。
-4. **ADSP の開始順序とバッテリー報告** — ADSP がブート初期から居る
-   構成を作れるか、その上でチェーンが報告するか。
-5. **USB ホスト／PD** — URS0 が列挙されない。UCSI への `_DEP` 依存は
-   仮説。
-6. **パネル側の DSC オフ値** — 実験で決めるしかない。RM692E5 の
-   DDIC データシートは公開されていない（2026-11-05 検索済み）。
-   他パネルとの類推でレジスタの意味を捏造しない。
+1. **Akatsuki / Epinephrine Phase 3〜5**（正本は `frost-1256/akatsuki` の
+   `docs/ROADMAP.md`）：OS 全体での `VkApps=*` デフォルト化と実アプリ修正
+   （Edge / WinUI 3 / Windows Terminal）、ティアリング解消、`W-7` PEP0/PoFx
+   電源モデル、GMU DVFS クロック引き上げ、非同期パイプライン化、
+   `vkd3d-proton`（D3D12）。
+2. **ADSP の開始順序・バッテリー報告・内蔵音声** — ブート初期から安全に
+   ADSP を存在させる機構と、その上でのバッテリー残量・音声経路。
+3. **USB ホスト／PD** — URS0 が列挙されない。UCSI への `_DEP` 依存は仮説。
+4. **旧公式 `qcdxkm7325` の DSC フレーミング／DSI FIFO underflow** —
+   運用上は Akatsuki / Epinephrine により代替済み。歴史記録として
+   `docs/display-investigation.ja.md` に保管。
 
 ## 不変条件 — 絶対に壊さない
 

@@ -5,7 +5,7 @@
 
 Nothing Phone (1)（型番 **A063**、コードネーム **spacewar**、Snapdragon 778G / **SM7325**）で、作者の Project Silicium フォークを使って Windows 11 ARM64 **22H2** を動かすための公開ドキュメント。
 
-**2026-12-25 時点の状況：** UEFI（`frost-1256/Mu-Silicium` ブランチ **`test/v34b-akat-irm-fix`**、`200bed8`）を `fastboot boot` で読み込む構成で、**8 コア全開**で Windows 11 22H2 が安定動作する。長年の持病だったプロセッサ間ランデブー凍結（**BugCheck 0x101**）は、UEFI の GICv3 IRM スタブ（`ErrataPatchesLib/ShellCode.h`）による `w21` 破壊（`DAIF.I` リーク）と特定し**根治済み**（`numproc=4` 制限不要）。表示と GPU は、ノイズの出た公式 `qcdxkm7325` に代わり自作オープンソース WDDM 2.3 ドライバ **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)**（v150）が内蔵パネル正常表示・VSync・輝度制御・W-3c GPU Paging・W-4b ゼロコピー MDP Flip・W-5a ユーザーモード PM4 IB1 実行まで実機到達している。タッチ、通常速度の Wi-Fi、Bluetooth、USB ガジェット、充電、ボタン、UFS ストレージが動作。再インストール時の Wi-Fi／レジストリ再現ツールとして **[tools/spacewar-kit/](tools/spacewar-kit/README.ja.md)** を追加した。音声、バッテリー残量など未動作の機能も残る。
+**2026-12-26 時点の状況：** UEFI（`frost-1256/Mu-Silicium` **`main`**、`200bed8` 取り込み済み）を `fastboot boot` で読み込む構成で、**8 コア全開**で Windows 11 22H2 が安定動作する。長年の持病だったプロセッサ間ランデブー凍結（**BugCheck 0x101**）は、UEFI の GICv3 IRM スタブ（`ErrataPatchesLib/ShellCode.h`）による `w21` 破壊（`DAIF.I` リーク）と特定し**根治済み**（`numproc=4` 制限不要）。表示と GPU は、ノイズの出た公式 `qcdxkm7325` に代わり 100% オープンソースの WDDM 2.2 ドライバ **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)**（`v20.0.2.182`、`Epinephrine Adreno 642L`）＋ **`epiumd_vk.dll`（`dxbc-spirv`）** ＋ **Mesa Turnip Vulkan 1.3** が稼働し、**コールドブートからの 60 Hz フル GPU DWM デスクトップ合成**（3 アプリ同時負荷 57.1 flips/s、p99 < 4 ms、エラー・BSOD 0）、独立 Vulkan 1.3 + Win32 WSI（194.9 FPS）、DXVK v3.2.1（88.2 FPS）まで実機達成している。タッチ、通常速度の Wi-Fi、Bluetooth、USB ガジェット、充電、ボタン、UFS ストレージが動作。再インストール時の Wi-Fi／レジストリ再現ツールとして **[tools/spacewar-kit/](tools/spacewar-kit/README.ja.md)** を提供している。音声、バッテリー残量など未動作の機能も残る。
 
 ## 読む順序
 
@@ -31,10 +31,10 @@ Nothing Phone (1)（型番 **A063**、コードネーム **spacewar**、Snapdrag
 
 ## 関連プロジェクトと役割
 
-- [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium)：この端末で使う UEFI フォーク。現在の基準は **`test/v34b-akat-irm-fix`**（`200bed8`：BugCheck 0x101 根治＋DSDT v34-akat 同梱）。
-- [frost-1256/Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI)：ACPI のボード記述。Bluetooth 修正（v21）、WPSS→SSDD `_DEP`（v32）、Akatsuki 用 `AKAT0001`＋`MMU1/IMM1` 非表示（v34-akat）を含む。
+- [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium)：この端末で使う UEFI フォーク。現在の基準は **`main`**（BugCheck 0x101 根治 `200bed8` ＋ DSDT `v34b-akat` 同梱）。
+- [frost-1256/Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI)：ACPI のボード記述（**`main`**：`v34b-akat` — Bluetooth 修正 v21、WPSS→SSDD `_DEP` v32、Akatsuki 用 `AKAT0001` ＋ `MMU1` 非表示）。
 - [frost-1256/spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)：GPIO mux 自動復元を備えた FocalTech FT3680 タッチドライバ。
-- [frost-1256/akatsuki](https://github.com/frost-1256/akatsuki)：オープンソースの Windows 向け Adreno 642L 表示・WDDM 2.3 ドライバ（**Epinephrine**）。公式 `qcdxkm7325` の代替として内蔵パネル正常表示から W-5a（ユーザーモード PM4 IB1 実行）まで到達。
+- [frost-1256/akatsuki](https://github.com/frost-1256/akatsuki)：100% オープンソースの Windows ARM64 向け Adreno 642L 表示・WDDM 2.2 GPU ドライバ（**Epinephrine** ＋ `epiumd_vk` ＋ Mesa Turnip バックエンド）。公式 `qcdxkm7325` の代替として 60 Hz フル GPU DWM 合成・Direct3D 11・Vulkan 1.3 を実現。ロードマップと設計は [docs/ROADMAP.md](https://github.com/frost-1256/akatsuki/blob/main/docs/ROADMAP.md)・[docs/ARCHITECTURE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/ARCHITECTURE.md) を参照。
 
 ACPI 修正、別リポジトリのタッチドライバ、ドライバパックのバイナリパッチはそれぞれ別の層にある。パッチ JSON の適用だけではボード全体の構成を再現できない。
 
@@ -42,7 +42,7 @@ ACPI 修正、別リポジトリのタッチドライバ、ドライバパック
 
 再パーティション前にデータとパーティション配置をバックアップする。ブートローダのアンロックと復旧経路の確保が必要な実験的移植であり、フリーズすると fastboot／EDL での復旧が必要になる場合や、ダンプが残らない場合がある。UEFI を RAM 起動しても、その前に行ったパーティション変更が元に戻るわけではない。導入ガイドは現在の `fastboot boot` 構成を対象とし、UEFI のフラッシュや Android のブート情報の消去は指示しない。
 
-**GPU を有効にするたびに**、終了後は無効化し、**再起動前に ConfigFlags=1 を確認する**。クラッシュで後片付けが中断すると ConfigFlags=0 が永続的に残り、次回ブートでも GPU が開始される。[復旧手順](docs/known-issues.ja.md)を参照。
+旧公式ドライバ **`VEN_QCOM&DEV_0A36`（`qcdxkm7325`）** はブート時無効（`ConfigFlags=1`）を維持する。歴史的検証のため旧公式 GPU を手動有効化した場合は、終了後に無効化して再起動前に `ConfigFlags=1` を確認すること（[復旧手順](docs/known-issues.ja.md)）。現行のオープンソース **Akatsuki / Epinephrine** ドライバは別ノード `ACPI\AKAT0001` にバインドし、独自の 2 ストライク自動表示専用降格機構を持つ。
 
 ## 将来の構想 — 未着手
 

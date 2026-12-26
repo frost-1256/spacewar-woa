@@ -9,7 +9,7 @@
 
 **PROVEN 根本原因（2026-12-25 解明）：** `Mu-Silicium`（`KodiakPkg.dsc.inc` の `HAS_GIC_V3_WITHOUT_IRM_FLAG_SUPPORT_ERRATA = 1`）が Windows カーネルの `nt!HalpGic3RequestInterrupt+0xEC` へ注入する GICv3 IRM=1 エミュレーションスタブ（`Silicon/Qualcomm/QcomPkg/Library/ErrataPatchesLib/ShellCode.h`）が、`x29/x30` しか退避せずに callee-saved レジスタ `x20/x21/x22` を破壊し、`w21 = 0` で戻っていた。呼び出し元 `nt!HalpInterruptSendIpi` は IRQ 解除フラグを `w21` に保持しているため、全他コア向けブロードキャスト IPI（IRM=1）のたびに `cbz w21` で `msr daifclr, #2` がスキップされ、**`DAIF.I = 1`（割り込み禁止）のまま返るバグ**だった。2 CPU が同時に `KeFlushProcessWriteBuffers` 等へ入ると相互に IPI を受け取れず必ずデッドロックする。
 
-**PROVEN 根治（`test/v34b-akat-irm-fix` コミット `200bed8`）：** `ShellCode.h`（x10/x8 両変種 18 ワード）の作業レジスタを `x22/x20/w21` → スクラッチ `x11/x12/w13` へ変更。Unicorn 実メモリエミュレーション・QEMU 11.2 GICv3 ベアメタル再現（最大 165,359 回の重複送信を通過）のうえ、実機で従来の 100% 0x101 再現条件（`epiprobe --stress` `Lock2`/`delay=0`）を 4 コア（1.31 GiB）および **8 コア全開（W-4a スキャンアウト＋2.34 GiB GPU Paging＋800 MiB Lock2 往復照合）** で 0x101 発生 0 回を確認した。`numproc=4` 制限は不要。旧 UEFI イメージを使うと再発するため、必ず `test/v34b-akat-irm-fix`（`200bed8` 以降）の `Mu-spacewar.img` を使うこと。
+**PROVEN 根治（`Mu-Silicium` `main`、`200bed8` 取り込み済み）：** `ShellCode.h`（x10/x8 両変種 18 ワード）の作業レジスタを `x22/x20/w21` → スクラッチ `x11/x12/w13` へ変更。Unicorn 実メモリエミュレーション・QEMU 11.2 GICv3 ベアメタル再現（最大 165,359 回の重複送信を通過）のうえ、実機で従来の 100% 0x101 再現条件（`epiprobe --stress` `Lock2`/`delay=0`）を 4 コア（1.31 GiB）および **8 コア全開（W-4a スキャンアウト＋2.34 GiB GPU Paging＋800 MiB Lock2 往復照合）** で 0x101 発生 0 回を確認した。`numproc=4` 制限は不要。旧 UEFI イメージを使うと再発するため、必ず `Mu-Silicium` `main`（`200bed8` 以降）の `Mu-spacewar.img` を使うこと。
 
 ### 旧 UEFI 利用時の歴史的緩和策（参考）
 

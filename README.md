@@ -5,7 +5,7 @@ English | [日本語](README.ja.md)
 
 Public documentation of Windows 11 ARM64 **22H2** on Nothing Phone (1), model **A063**, codename **spacewar**, Snapdragon 778G / **SM7325**, using the author's Project Silicium forks.
 
-**Status, 2026-12-25:** Windows 11 ARM64 22H2 runs stably on **all 8 cores** with UEFI loaded through `fastboot boot` from `frost-1256/Mu-Silicium` branch **`test/v34b-akat-irm-fix`** (`200bed8`). The chronic inter-processor rendezvous freeze (**BugCheck 0x101**) has been **root-caused and cured** (UEFI GICv3 IRM stub in `ErrataPatchesLib/ShellCode.h` clobbered callee-saved `w21`, leaking `DAIF.I`; `numproc=4` is no longer needed). For display and GPU, the clean-room open-source WDDM 2.3 driver **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** (v150) replaces noisy `qcdxkm7325` with clean built-in panel display, VSync, brightness, W-3c GPU paging, W-4b zero-copy MDP flip, and W-5a protected user-mode PM4 IB1 execution. Touch, normal-speed Wi-Fi, Bluetooth, USB gadget mode, charging, buttons, and UFS storage all work. Use **[tools/spacewar-kit/](tools/spacewar-kit/README.md)** to back up, apply, and verify (22 checks) every reinstall-critical Wi-Fi/registry setting. Audio, battery reporting, and several other phone functions remain unavailable.
+**Status, 2026-12-26:** Windows 11 ARM64 22H2 runs stably on **all 8 cores** with UEFI loaded through `fastboot boot` from `frost-1256/Mu-Silicium` **`main`** (includes IRM fix `200bed8`). The chronic inter-processor rendezvous freeze (**BugCheck 0x101**) has been **root-caused and cured** (UEFI GICv3 IRM stub in `ErrataPatchesLib/ShellCode.h` clobbered callee-saved `w21`, leaking `DAIF.I`; `numproc=4` is no longer needed). For display and GPU, the 100% open-source WDDM 2.2 driver **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** (`v20.0.2.182`, `Epinephrine Adreno 642L`) + **`epiumd_vk.dll` (`dxbc-spirv`)** + **Mesa Turnip Vulkan 1.3** replaces noisy `qcdxkm7325`, achieving **cold-boot 60 Hz full-GPU DWM desktop composition** (57.1 flips/s under 3-app load, p99 < 4 ms, 0 errors/BSODs), standalone Vulkan 1.3 + Win32 WSI (194.9 FPS), and DXVK v3.2.1 (88.2 FPS). Touch, normal-speed Wi-Fi, Bluetooth, USB gadget mode, charging, buttons, and UFS storage all work. Use **[tools/spacewar-kit/](tools/spacewar-kit/README.md)** to back up, apply, and verify (22 checks) every reinstall-critical Wi-Fi/registry setting. Audio, battery reporting, and several other phone functions remain unavailable.
 
 ## Read in this order
 
@@ -31,10 +31,10 @@ Excluded: original or patched Qualcomm driver binaries, firmware bundles, Window
 
 ## Related projects and responsibility split
 
-- [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium): UEFI firmware fork used for this phone. Current baseline is **`test/v34b-akat-irm-fix`** (`200bed8`: BugCheck 0x101 root-cause fix + DSDT v34-akat).
-- [frost-1256/Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI): ACPI board description, including Bluetooth Serial Bus revision fix (v21), WPSS→SSDD `_DEP` (v32), and Akatsuki `AKAT0001` + hidden `MMU1/IMM1` (v34-akat).
+- [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium): UEFI firmware fork used for this phone. Current baseline is **`main`** (includes BugCheck 0x101 IRM fix `200bed8` + DSDT `v34b-akat`).
+- [frost-1256/Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI): ACPI board description on **`main`** (`v34b-akat`: Bluetooth Serial Bus revision fix v21, WPSS→SSDD `_DEP` v32, Akatsuki `AKAT0001` + hidden `MMU1`).
 - [frost-1256/spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680): FocalTech FT3680 touch driver with GPIO mux self-restore.
-- [frost-1256/akatsuki](https://github.com/frost-1256/akatsuki): Open-source Windows Adreno 642L display & WDDM 2.3 GPU driver (**Epinephrine**), replacing proprietary `qcdxkm7325` from clean built-in display through W-5a user-mode PM4 IB1 execution.
+- [frost-1256/akatsuki](https://github.com/frost-1256/akatsuki): 100% open-source Windows ARM64 Adreno 642L display & WDDM 2.2 GPU driver (**Epinephrine** + `epiumd_vk` + Mesa Turnip backend), replacing proprietary `qcdxkm7325` with 60 Hz full-GPU DWM composition, Direct3D 11, and Vulkan 1.3. See its consolidated [docs/ROADMAP.md](https://github.com/frost-1256/akatsuki/blob/main/docs/ROADMAP.md) and [docs/ARCHITECTURE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/ARCHITECTURE.md).
 
 ACPI fixes, the separate touch driver and driver-pack binary patches are different layers; applying the patch JSON alone does not reproduce the full board configuration.
 
@@ -42,7 +42,7 @@ ACPI fixes, the separate touch driver and driver-pack binary patches are differe
 
 Back up device data and the partition layout before repartitioning. This is an experimental port requiring an unlocked bootloader and a known recovery route; freezes may require fastboot or EDL recovery and can leave no dump. Loading UEFI into RAM does not make earlier partition changes reversible. The installation guide preserves the current `fastboot boot` model and does not instruct flashing UEFI or erasing Android boot metadata.
 
-After **every GPU enable**, disable the device and verify **ConfigFlags=1 before reboot**. A crash can interrupt cleanup and leave ConfigFlags=0 persistently, making the next boot start the GPU again. See the [recovery procedure](docs/known-issues.md).
+Keep proprietary **`VEN_QCOM&DEV_0A36` (`qcdxkm7325`)** disabled (`ConfigFlags=1`) at boot; if you ever re-enable the legacy proprietary GPU for historical experiments, disable it and verify `ConfigFlags=1` before rebooting (see [recovery procedure](docs/known-issues.md)). The active open-source **Akatsuki / Epinephrine** driver binds separately to `ACPI\AKAT0001` with its own 2-strike automatic fallback to display-only mode.
 
 ## Longer-term ideas — not started
 

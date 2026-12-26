@@ -17,25 +17,31 @@ It contains **no driver binaries** (original or patched), no firmware, no
 certificates or keys, and no Windows images. Companion repositories hold the
 other layers: `frost-1256/Mu-Silicium` (UEFI firmware fork),
 `frost-1256/Silicium-ACPI` (ACPI tables / DSDT), `frost-1256/spacewar-ft3680`
-(touch driver source).
+(touch driver source), and `frost-1256/akatsuki` (open-source WDDM 2.2
+display & Adreno 642L GPU driver **Epinephrine** + `epiumd_vk` + Turnip).
 
-## Ground truth (snapshot 2026-11-05)
+## Ground truth (snapshot 2026-12-26)
 
-- **Working baseline:** boot to logon (UEFI loaded via `fastboot boot`, not
-  flashed), touch, Wi-Fi at normal speed, Bluetooth (discovery, pairing,
-  audio), USB gadget mode, charging, physical buttons, UFS storage.
-- **The display is NOT working.** The graphics driver build `dsc2` starts and
-  drives the Visionox RM692E5 panel, but the Display Stream Compression (DSC)
-  stream decodes as structured noise. Never write, imply, or "fix" text to
-  say the display works, is usable, or is close to working.
-- **GPU is disabled at boot on purpose** (`ConfigFlags=1`) and is enabled
-  manually only for short tests. This is a safety baseline, not a bug.
-- **Independent platform defect:** BugCheck 0x101 — two processors can enter
-  a mutual inter-processor rendezvous that never completes; the counterpart
-  is arbitrary system activity. See `docs/known-issues.md`.
-- **ADSP** crashes if started at boot (start-order defect, root cause
-  identified); runtime enable after sign-in works. Battery devices start but
-  Windows still reports no battery.
+- **Working baseline (all 8 cores):** boot to desktop (`fastboot boot` UEFI
+  from `frost-1256/Mu-Silicium` `main` (includes `200bed8`), never
+  flashed), **display & Adreno 642L GPU via Akatsuki / Epinephrine**
+  (`v20.0.2.182` on `ACPI\AKAT0001`: 60 Hz full-GPU DWM composition, D3D11,
+  Vulkan 1.3 WSI, DXVK), touch, Wi-Fi at normal speed (automated via
+  `tools/spacewar-kit/`), Bluetooth (discovery, pairing, audio), USB gadget
+  mode, charging, physical buttons, UFS storage.
+- **BugCheck 0x101 is PROVEN root-caused and cured (2026-12-25):** UEFI
+  `QcomPkg/Library/ErrataPatchesLib/ShellCode.h` clobbered callee-saved `w21`
+  on the GICv3 IRM broadcast path (`DAIF.I` leak). Fixed in `200bed8`
+  (`x11/x12/w13` scratch rename); `numproc=4` is no longer needed.
+- **Legacy proprietary GPU (`VEN_QCOM&DEV_0A36` / `qcdxkm7325`):** remains
+  intentionally disabled at boot (`ConfigFlags=1`) and superseded by
+  Akatsuki / Epinephrine on `ACPI\AKAT0001`. Its DSC noise investigation in
+  `docs/display-investigation.md` is preserved as historical evidence; do not
+  claim `qcdxkm7325` works.
+- **ADSP (`QCOM0A1B`):** still crashes if started at boot (start-order
+  defect); remains disabled at boot (`ConfigFlags=1`). Battery reporting,
+  internal audio, modem, cameras, sensors, fingerprint, and USB host/PD
+  remain unavailable.
 
 ## Evidence discipline
 
@@ -80,25 +86,16 @@ and closed**. Specifically settled (evidence in
 
 ## Open questions (where new work is useful)
 
-1. **DSC framing defect** — the compressed stream is misframed somewhere
-   outside the audited register configuration. Escalation ladder, in order:
-   (1) DSC-off uncompressed experiment (analyzed, conditionally feasible,
-   not implemented), (2) faithful-order PPS → DT=0x07 → 28 ms driver-hook
-   experiment (RVA 0x10FA70), (3) test-pattern injection bisection,
-   (4) display-only driver (last resort, months-scale).
-2. **DSI FIFO underflow group** — Windows capture has the HS-lane underflow
-   group 0x88880000 set in FIFO_STATUS (0x99991290 vs mainline 0x11111210);
-   the group is unclassified/uncleared/unmasked in the driver. Neither cause
-   nor normal — undecided. Discriminators: time-course capture across an
-   enable; comparison under a DSC-off build; clear-and-watch.
-3. **Frame completion** — frames do not reliably complete (separate from the
-   framing defect).
-4. **ADSP start order / battery reporting** — a mechanism for ADSP present
-   from early boot, then whether the battery chain reports.
-5. **USB host / PD** — URS0 not enumerated; `_DEP`-on-UCSI is a hypothesis.
-6. **Panel-side DSC-off values** — empirical only. No public RM692E5 DDIC
-   datasheet exists (searched 2026-11-05); do not invent register meanings
-   by analogy to other panels.
+1. **Akatsuki / Epinephrine Phase 3–5** (tracked in `frost-1256/akatsuki`
+   `docs/ROADMAP.md`): system-wide `VkApps=*` default & app fixes (Edge,
+   WinUI 3, Windows Terminal), tearing elimination, `W-7` PEP0/PoFx power
+   model, GMU DVFS clocks, async pipelining, `vkd3d-proton` (D3D12).
+2. **ADSP start order / battery reporting / internal audio** — a mechanism
+   for ADSP present cleanly from early boot, then battery gauge and audio.
+3. **USB host / PD** — URS0 not enumerated; `_DEP`-on-UCSI is a hypothesis.
+4. **Legacy `qcdxkm7325` DSC framing / DSI FIFO underflow** — superseded
+   operationally by Akatsuki / Epinephrine; kept in
+   `docs/display-investigation.md` for historical reference only.
 
 ## Invariants — never break these
 

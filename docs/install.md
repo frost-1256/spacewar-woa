@@ -3,13 +3,13 @@ English | [日本語](install.ja.md)
 
 # Installation and safe servicing
 
-Target: Nothing Phone (1) A063 / SM7325, Windows 11 ARM64 **22H2**, fork configuration as of **2026-12-25** (**BugCheck 0x101-fixed UEFI `test/v34b-akat-irm-fix`** + **Akatsuki Epinephrine** + **`tools/spacewar-kit/`**). Read [status](../STATUS.md) and [known issues](known-issues.md) before changing the device. See also [akatsuki/docs/INSTALL_GUIDE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/INSTALL_GUIDE.md) for the end-to-end Akatsuki driver build/bind runbook.
+Target: Nothing Phone (1) A063 / SM7325, Windows 11 ARM64 **22H2**, fork configuration as of **2026-12-26** (**BugCheck 0x101-fixed UEFI `Mu-Silicium` `main`** + **Akatsuki Epinephrine `v20.0.2.182`** + **`tools/spacewar-kit/`**). Read [status](../STATUS.md) and [known issues](known-issues.md) before changing the device. See also [akatsuki/docs/INSTALL_GUIDE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/INSTALL_GUIDE.md) for the end-to-end Akatsuki driver build/bind runbook.
 
 ## 1. Prerequisites and recovery preparation
 
 - An unlocked A063, a PC with fastboot, a reliable USB connection, and a way back to fastboot/recovery.
 - Backups of Android data, the original partition table and any partition images needed to restore your chosen layout. Repartitioning userdata is destructive; unlocking may also erase data.
-- `Mu-spacewar.img` from [the Mu-Silicium fork](https://github.com/frost-1256/Mu-Silicium) (recommended: **`test/v34b-akat-irm-fix`** `200bed8` or newer, which cures BugCheck 0x101 and bundles DSDT v34-akat). At minimum use DSDT v32+ (Bluetooth Serial Bus fix v21 + WPSS→SSDD `_DEP`).
+- `Mu-spacewar.img` from [the Mu-Silicium fork](https://github.com/frost-1256/Mu-Silicium) (recommended: **`main`**, which includes IRM fix `200bed8` and bundles DSDT `v34b-akat`). At minimum use DSDT v32+ (Bluetooth Serial Bus fix v21 + WPSS→SSDD `_DEP`).
 - A Windows 11 ARM64 22H2 image, Windows servicing tools (DISM and BCDBoot), and the Qualcomm SM7325/A52s driver pack obtained separately.
 - Python 3 for the patch applicator; signing tools and your own private test-signing identity for modified kernel binaries and catalogs.
 - The [FT3680 touch driver](https://github.com/frost-1256/spacewar-ft3680) and [Akatsuki Epinephrine](https://github.com/frost-1256/akatsuki) (display/GPU).
