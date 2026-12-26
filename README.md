@@ -20,6 +20,7 @@ Public documentation of Windows 11 ARM64 **22H2** on Nothing Phone (1), model **
 | [patches/README.md](patches/README.md) | Verified patch tables, cumulative variants and package changes |
 | [tools/README.md](tools/README.md) | **Reinstall automation & preflight kit (`spacewar-kit/`)** and phone helpers |
 | [tools/dscprobe/README.md](tools/dscprobe/README.md) | Source-only read-only display probe, build and capture procedure |
+| [docs/uboot-multiboot.md](docs/uboot-multiboot.md) | **PLANNED:** Standalone multiboot plan via full U-Boot port (Windows / Android / Linux) |
 
 Every document has a full Japanese counterpart, linked at its top. Evidence labels in the investigation distinguish **PROVEN**, **EXCLUDED**, **INFERENCE**, **OPEN** and **PLANNED**; a successful driver start does not certify correct pixels or a stable platform.
 
@@ -46,4 +47,4 @@ Keep proprietary **`VEN_QCOM&DEV_0A36` (`qcdxkm7325`)** disabled (`ConfigFlags=1
 
 ## Longer-term ideas — not started
 
-Standalone Android/Windows dual boot through A/B slots, support for later Windows major versions after 22H2 stabilizes, and a clean-room open-source reimplementation of Qualcomm drivers are future ideas. None is a supported installation route or a promised deliverable.
+Standalone Android/Windows/Linux multiboot via a full **Das U-Boot** port (see [docs/uboot-multiboot.md](docs/uboot-multiboot.md), **PLANNED**), support for later Windows major versions after 22H2 stabilizes, and additional open-source subsystem drivers remain future ideas. None is a supported installation route or a promised deliverable.

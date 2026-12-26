@@ -20,6 +20,7 @@ Nothing Phone (1)（型番 **A063**、コードネーム **spacewar**、Snapdrag
 | [patches/README.ja.md](patches/README.ja.md) | 検証済みパッチ表、累積変種、パッケージの変更 |
 | [tools/README.ja.md](tools/README.ja.md) | **再インストール自動化・診断ツール（`spacewar-kit/`）**と電話側補助スクリプト |
 | [tools/dscprobe/README.ja.md](tools/dscprobe/README.ja.md) | 読み取り専用表示プローブのソース、ビルド、採取手順 |
+| [docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md) | **PLANNED**：フル U-Boot 移植による端末単体マルチブート計画（Windows / Android / Linux） |
 
 各文書には全文に対応する英語版があり、冒頭から切り替えられる。調査文書では **PROVEN（確定）**、**EXCLUDED（除外）**、**INFERENCE（推論）**、**OPEN（未確定）**、**PLANNED（計画）**を区別する。ドライバの開始成功だけでは、正しい画素の出力やプラットフォームの安定性は保証されない。
 
@@ -46,4 +47,4 @@ ACPI 修正、別リポジトリのタッチドライバ、ドライバパック
 
 ## 将来の構想 — 未着手
 
-A/B スロットによる端末単体の Android／Windows デュアルブート、22H2 安定後の Windows 大型バージョン対応、Qualcomm ドライバのクリーンルームによるオープンソース再実装は将来の構想。現時点の対応済み導入経路でも、提供を約束した成果物でもない。
+フル **Das U-Boot** 移植による端末単体の Android／Windows／Linux マルチブート（[docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md)、**PLANNED**）、22H2 安定後の Windows 大型バージョン対応、その他サブシステムのオープンソース化は将来の構想。現時点の対応済み導入経路でも、提供を約束した成果物でもない。
