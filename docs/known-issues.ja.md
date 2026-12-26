@@ -73,9 +73,7 @@ ADSP のブート開始も有効にした場合は、実際に列挙された AD
 
 **2026-11-07 の PROVEN：同じ競合は WPSS でも起き、ACPI の依存関係で解消する。** RPEN／GLNK／SSDD の鎖が揃った新規インストールで、ブートがときどき 0x0A（Arg1=0、Arg2=2）になり、**同じ qcsubsys の呼び出し位置 0x4B214** で image+0x76568 を待っていた。専用ダンプ（§4）では、WDF ワークアイテムから WPSS（QCOM0AE2）の `INITIALIZE_QMI_SERVICES` 状態ハンドラを通るスタックだった。DSDT の WPSS には SSDD への `_DEP` が無く、SSDD がミューテックスを登録・初期化する前に WPSS が QMI 初期化へ進みえた。`Device (WPSS)` に `Name (_DEP, Package (One) { \_SB.SSDD })` を加えると、繰り返しブートでクラッシュが消え、Wi-Fi・タッチ・Bluetooth も動いた。RPEN ドライバ（`qcrpen`、QCOM06E1）が無ければこのクラッシュは出ないが、GLNK（`_DEP` は IPCC と RPEN）が列挙されず、SSDD も現れず、Wi-Fi アダプタは出ない。GLNK の `_DEP` から RPEN を外すと SSDD は開始したが、アダプタは出なかった（代替策としては **EXCLUDED**）。
 
-**OPEN：** SSDD への同じ `_DEP` で、ADSP をブート中に安全に開始できるか。検証するまで ADSP はブート無効を保つ。
-
-実行時 ADSP 開始は、バッテリー、内蔵音声、センサーの動作を示さない。PMIC／電池チェーンは ADSP なしのブートで形成され、全デバイスが開始しても `Win32_Battery` は空のまま。これらは実行時停止・再開始を拒否した。ブート初期から正しい順序で ADSP が存在すれば変わるかは未検証。[サブシステム詳細](subsystems.ja.md)を参照。
+**PROVEN・解決済み（2026-12-27、DSDT `v35`）：** `Silicium-ACPI` `main`（`v35`）で `Device (ADSP)` に `Name (_DEP, Package (0x08) { \_SB.PEP0, \_SB.PILC, \_SB.GLNK, \_SB.IPC0, \_SB.RPEN, \_SB.SSDD, \_SB.TFTP, \_SB.PDSR })`（未導入の `ARPC` は除外）を追加したことで、ADSP のブート時 `0x0A` クラッシュは解消した。さらに他社署名のドナー `qcadsp7325.mbn` ではなく Nothing Phone (1) 純正 `modem.img` の `adsp.mdt`＋`adsp.b00..b36` を再結合した `spacewar_adsp.mbn` と `battmgr.jsn`（`msm/adsp/charger_pd`、PDSR 登録）を配置し、`ADSP\Interfaces` から未導入の `FASTRPC` 待ちを外して `{PIL_TZ, GLINK}` のみにしたところ、コールドブートから ADSP が正常起動し、`Win32_Battery`／`BatteryStatus`／タスクバーのバッテリー残量％・充電アイコン（`5944465_NOTHING_UPI_4500MAH_AVERAGED_MASTERSLAVE_JUL5TH2022`）が自動表示されることを実機確認した。旧 DSDT（`v34b` 以前）を使う場合は引き続き ADSP をブート無効（`ConfigFlags=1`）に保つこと。[サブシステム詳細](subsystems.ja.md)を参照。
 
 ## 4. ダンプと証拠の保存
 

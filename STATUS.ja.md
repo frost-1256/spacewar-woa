@@ -3,7 +3,7 @@
 
 # 動作状況 — Windows 11 22H2 / spacewar
 
-**2026-12-26 時点**の Nothing Phone (1) A063 / SM7325 と、[README](README.ja.md) に挙げた単体常駐 Das U-Boot マルチブート／Mu-Silicium（`main`、`200bed8` 取り込み済み）／Silicium-ACPI（`main`、`v34b-akat`）／Akatsuki（`Epinephrine Adreno 642L v20.0.2.190`）フォークの記録。「動作する」は現構成の実機で確認した機能を指し、スリープ復帰、長期安定性、認証、任意のドライバビルドとの互換性までは主張しない。
+**2026-12-27 時点**の Nothing Phone (1) A063 / SM7325 と、[README](README.ja.md) に挙げた単体常駐 Das U-Boot マルチブート／Mu-Silicium（`main`、`200bed8` ＋ DSDT `v35` 取り込み済み）／Silicium-ACPI（`main`、`v35`）／Akatsuki（`Epinephrine Adreno 642L v20.0.2.190`）フォークの記録。「動作する」は現構成の実機で確認した機能を指し、スリープ復帰、長期安定性、認証、任意のドライバビルドとの互換性までは主張しない。
 
 ## 動作する基準構成
 
@@ -16,7 +16,7 @@
 | Wi-Fi | `sarv2-allow` パッチ＋`fwVersion=00816`＋DSDT v32+（WPSS `_DEP`=SSDD）＋PILC/WPSS/QcTrEE 構成（`tools/spacewar-kit/` で再現可能） | Nothing 純正ファームウェアを使用。原本ハッシュが一致するドライバ専用 |
 | Bluetooth | DSDT v21 の Serial Bus RevisionID 2→1 修正で開始・検出・ペアリング・ヘッドセット音声を確認 | 内蔵スピーカー／マイクの対応を意味しない |
 | USB ガジェット | Windows／ESP を PC に公開しオフライン保守できる | USB ホストや USB Power Delivery とは別機能 |
-| 充電 | 充電動作を確認 | Windows の容量・残量表示は未動作 |
+| 充電・バッテリー残量 | **PROVEN（2026-12-27）**：DSDT `v35`（`ADSP._DEP` に `PEP0/PILC/GLNK/IPC0/RPEN/SSDD/TFTP/PDSR`）＋純正 `modem.img` から再結合した `spacewar_adsp.mbn`・`battmgr.jsn`（`charger_pd`）＋`ADSP\Interfaces` `{PIL_TZ, GLINK}` により、コールドブートから `Win32_Battery`（`5944465_NOTHING_UPI_4500MAH_AVERAGED_MASTERSLAVE_JUL5TH2022`）・残量 %・電圧・充電電力・タスクバー充電アイコンが自動表示 | Nothing 純正 ADSP ファーム＋Qualcomm PMIC Glink / Battery Miniclass を使用。長期目標として Akatsuki 流の完全 OSS 化は維持 |
 | 物理ボタン | 基準構成で動作 | 全アプリの全キー割り当てを保証するものではない |
 | UFS ストレージ | 内蔵ストレージに Windows を導入して起動 | 再パーティションは端末データを変更する |
 
@@ -35,7 +35,7 @@
 
 | 機能 | 現状・長期方針 |
 |---|---|
-| バッテリー残量 | チェーンは開始するが Windows に電池が報告されない。長期目標（`PLANNED`）：Akatsuki 流の完全 OSS PMIC Glink / 残量ドライバ構築 |
+| バッテリー残量（クリーンルーム OSS 化） | **純正 ADSP ＋ Qualcomm 鎖で実機動作済み（2026-12-27）**。長期目標（`PLANNED`）：Akatsuki 流の完全 OSS PMIC Glink / 残量ドライバ構築 |
 | 内蔵音声／マイク | 利用不可（ADSP 開始のみでは経路・コーデック未成立）。長期目標（`PLANNED`）：Akatsuki 流の完全 OSS ADSP 音声／コーデックスタック構築 |
 | 携帯モデム・VoLTE | 利用不可。長期目標（`PLANNED`）：GLINK / QRTR / QMI / IPA / MBIM から IMS / **VoLTE** まで網羅する Akatsuki 流の完全 OSS クリーンルームモデムスタック構築 |
 | GNSS | 利用不可。長期目標（`PLANNED`）：クリーンルーム OSS スタック化 |
@@ -49,4 +49,4 @@ USB の依存関係説は仮説であり、ファームウェアやハードウ�
 
 ## 運用上の基準
 
-意図してデバッガを接続するとき以外はカーネルデバッグをオフにする。旧公式 GPU（`VEN_QCOM&DEV_0A36`）と ADSP（`QCOM0A1B`）はブート時無効（`ConfigFlags=1`）を維持する。現行の表示・GPU は別ノード `ACPI\AKAT0001` 上の Akatsuki / Epinephrine（`EpiWddmMode=3`、2 ストライク自動降格＋WARP 自動退避付き）で運用する。歴史的再現のため旧公式 GPU を有効化した場合は、終了後に無効化して再起動前に `ConfigFlags=1` を確認すること。
+意図してデバッガを接続するとき以外はカーネルデバッグをオフにする。旧公式 GPU（`VEN_QCOM&DEV_0A36`）はブート時無効（`ConfigFlags=1`）を維持する。DSDT `v35`（`ADSP._DEP` 追加済み）では ADSP（`QCOM0A1B`）はバッテリー自動表示のためブート時有効（`ConfigFlags=0`）で安全に起動する（旧 DSDT `v34b` 以前では引き続き `ConfigFlags=1` を維持すること）。現行の表示・GPU は別ノード `ACPI\AKAT0001` 上の Akatsuki / Epinephrine（`EpiWddmMode=3`、2 ストライク自動降格＋WARP 自動退避付き）で運用する。歴史的再現のため旧公式 GPU を有効化した場合は、終了後に無効化して再起動前に `ConfigFlags=1` を確認すること。

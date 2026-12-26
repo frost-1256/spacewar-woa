@@ -3,7 +3,7 @@ English | [日本語](STATUS.ja.md)
 
 # Device status — Windows 11 22H2 / spacewar
 
-Snapshot: **2026-12-26**, Nothing Phone (1) A063 / SM7325, with standalone flashed Das U-Boot multiboot, Mu-Silicium (`main`, includes `200bed8`), Silicium-ACPI (`main`, `v34b-akat`), and Akatsuki (`Epinephrine Adreno 642L v20.0.2.190`) linked in [README](README.md). “Works” records demonstrated functionality on the current device; it does not assert sleep/resume, endurance, certification or compatibility with arbitrary driver builds.
+Snapshot: **2026-12-27**, Nothing Phone (1) A063 / SM7325, with standalone flashed Das U-Boot multiboot, Mu-Silicium (`main`, includes `200bed8` + DSDT `v35`), Silicium-ACPI (`main`, `v35`), and Akatsuki (`Epinephrine Adreno 642L v20.0.2.190`) linked in [README](README.md). “Works” records demonstrated functionality on the current device; it does not assert sleep/resume, endurance, certification or compatibility with arbitrary driver builds.
 
 ## Working baseline
 
@@ -16,7 +16,7 @@ Snapshot: **2026-12-26**, Nothing Phone (1) A063 / SM7325, with standalone flash
 | Wi-Fi | `sarv2-allow` patch + `fwVersion=00816` + DSDT v32+ (WPSS `_DEP`=SSDD) + PILC/WPSS/QcTrEE config (automated via `tools/spacewar-kit/`) | Uses Nothing firmware; patch is tied to the recorded original hash |
 | Bluetooth | Start, discovery, pairing and headset audio demonstrated with DSDT v21 Serial Bus RevisionID 2→1 fix | Bluetooth audio success does not imply internal speaker/microphone support |
 | USB gadget | Windows/ESP storage exposed to a PC for offline servicing | Separate from USB host and USB Power Delivery |
-| Charging | Charging demonstrated | Windows battery capacity/percentage reporting remains absent |
+| Charging & battery gauge | **PROVEN (2026-12-27):** Automatic cold-boot battery percentage, voltage, charge rate, and charging icon via DSDT `v35` (`ADSP._DEP` on `PEP0/PILC/GLNK/IPC0/RPEN/SSDD/TFTP/PDSR`), reassembled Nothing stock `spacewar_adsp.mbn` + `battmgr.jsn` (`charger_pd`), and `ADSP\Interfaces` `{PIL_TZ, GLINK}` (`5944465_NOTHING_UPI_4500MAH_AVERAGED_MASTERSLAVE_JUL5TH2022`, `Win32_Battery` + `BatteryStatus` live) | Uses reassembled Nothing stock ADSP firmware + Qualcomm PMIC Glink / Battery Miniclass; long-term goal remains an Akatsuki-style open-source replacement |
 | Physical buttons | Working in baseline | No claim that every application maps every key |
 | UFS storage | Windows installed and booted from internal storage | Partitioning still changes device data |
 
@@ -35,7 +35,7 @@ The complete [display investigation](docs/display-investigation.md) includes the
 
 | Function | Known state / long-term direction |
 |---|---|
-| Battery gauge | Chain starts but Windows reports no battery; long-term target (`PLANNED`): Akatsuki-style open-source PMIC Glink / fuel-gauge driver |
+| Battery gauge (clean-room OSS) | **Works via stock ADSP + Qualcomm chain (2026-12-27)**; long-term target (`PLANNED`): Akatsuki-style open-source PMIC Glink / fuel-gauge driver |
 | Internal audio / microphone | Unavailable; ADSP runtime start alone does not establish routing/codecs; long-term target (`PLANNED`): Akatsuki-style open-source ADSP audio / codec stack |
 | Cellular modem & VoLTE | Unavailable; long-term target (`PLANNED`): full Akatsuki-style clean-room open-source modem stack (GLINK/QRTR/QMI/IPA/MBIM + IMS/VoLTE) |
 | GNSS | Unavailable; long-term target (`PLANNED`): clean-room open-source stack |
@@ -49,4 +49,4 @@ The USB dependency explanation is a hypothesis, rather than a confirmed firmware
 
 ## Operational baseline
 
-Keep kernel debugging off unless a debugger is deliberately attached. Keep legacy proprietary GPU (`VEN_QCOM&DEV_0A36`) and ADSP (`QCOM0A1B`) disabled for boot (`ConfigFlags=1`). Active display/GPU runs on the separate `ACPI\AKAT0001` node via Akatsuki / Epinephrine (`EpiWddmMode=3`, protected by 2-strike automatic fallback to display-only mode and automatic WARP fallback). If the legacy proprietary GPU is ever enabled for historical reproduction, disable it and verify `ConfigFlags=1` before rebooting.
+Keep kernel debugging off unless a debugger is deliberately attached. Keep legacy proprietary GPU (`VEN_QCOM&DEV_0A36`) disabled for boot (`ConfigFlags=1`). With DSDT `v35` (`ADSP._DEP`), ADSP (`QCOM0A1B`) now boots safely (`ConfigFlags=0`) for automatic battery reporting (on older DSDTs ≤ `v34b`, keep ADSP `ConfigFlags=1`). Active display/GPU runs on the separate `ACPI\AKAT0001` node via Akatsuki / Epinephrine (`EpiWddmMode=3`, protected by 2-strike automatic fallback to display-only mode and automatic WARP fallback). If the legacy proprietary GPU is ever enabled for historical reproduction, disable it and verify `ConfigFlags=1` before rebooting.
