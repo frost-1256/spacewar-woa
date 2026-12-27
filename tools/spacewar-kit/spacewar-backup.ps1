@@ -7,7 +7,7 @@
 # Never exports user passwords, SAM secrets, private keys, or proprietary driver binaries.
 #
 # Usage (from PC over WinRM):
-#   powershell -ExecutionPolicy Bypass -File spacewar-backup.ps1 -ComputerName 192.168.1.171 -CredentialXml "$env:USERPROFILE\phone_cred.xml" -OutDir "C:\backups\spacewar-20261225"
+#   powershell -ExecutionPolicy Bypass -File spacewar-backup.ps1 -ComputerName <PHONE_IP> -CredentialXml "$env:USERPROFILE\phone_cred.xml" -OutDir "C:\backups\spacewar-latest"
 # Usage (offline from PC with phone Windows mounted at R: and ESP at Y:):
 #   powershell -ExecutionPolicy Bypass -File spacewar-backup.ps1 -OfflineWinRoot R:\ -OfflineEspRoot Y:\ -OutDir "C:\backups\spacewar-20261225"
 # Usage (directly on the phone in an Administrator PowerShell):

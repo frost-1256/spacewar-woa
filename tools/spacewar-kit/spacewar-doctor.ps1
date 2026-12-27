@@ -4,7 +4,7 @@
 # PILC/WPSS Wi-Fi chain, WCN6750 fwVersion=00816, SleepStudyDisabled, SAM PwdLastSet, Epinephrine).
 #
 # Usage (online via WinRM):
-#   powershell -ExecutionPolicy Bypass -File spacewar-doctor.ps1 -ComputerName 192.168.1.171 -CredentialXml "$env:USERPROFILE\phone_cred.xml"
+#   powershell -ExecutionPolicy Bypass -File spacewar-doctor.ps1 -ComputerName <PHONE_IP> -CredentialXml "$env:USERPROFILE\phone_cred.xml"
 # Usage (offline from PC with phone Windows mounted at R: and ESP at Y:):
 #   powershell -ExecutionPolicy Bypass -File spacewar-doctor.ps1 -OfflineWinRoot R:\ -OfflineEspRoot Y:\
 # Usage (locally on the phone):
