@@ -57,3 +57,10 @@ Nothing Phone (1)（`spacewar` / SM7325）にメインライン **Das U-Boot**�
   3. 問題なければ `boot_<slot>` のみ書き込み：`fastboot flash boot_<slot> u-boot-spacewar.img`（`vendor_boot_<slot>`・`dtbo_<slot>`・非アクティブスロットは無変更）。
 - **純正への復元**：音量下＋電源長押しで Qualcomm ABL Fastboot に入る（または U-Boot の **ABL Fastboot** を選択）→ `fastboot flash boot_<slot> boot_<slot>_orig.img` で即復元可能。
 - **Android / KernelSU 更新時**：ESP 上の `/EFI/spacewar/android-boot_<slot>.img` を差し替えるだけで反映されます。LineageOS OTA で反対スロットへ切り替わった場合もそのまま純正起動するため安全です。
+
+## A/B `slot-successful` ビットの注意点（重要）
+
+- `fastboot flash boot_<slot>` や `fastboot set_active <slot>` を実行すると、Qualcomm ABL が GPT パーティション属性の **`slot-successful:<slot>`** を `no`（`slot-retry-count = 7`）へリセットします。
+- `slot-successful` が `no` の間は起動ごとに `slot-retry-count` が減算されるため、Windows のみ 7 回起動（または起動失敗）すると `slot-unbootable = yes` になって ABL Fastboot ループに入ります。
+- **現状の対策**：対象スロットで一度だけ Android を通常起動して `update_verifier` / `bootctl` に `slot-successful = yes` を立てさせる（ループ時は `fastboot set_active <slot>` で復旧）。
+- **今後の改善予定（`u-boot-spacewar`）**：U-Boot 側（または Windows 側ツール）から GPT `boot_<slot>` 属性の `successful` ビット（bit 54）を自動で立てられるようにし、Android を起動しなくても `slot-retry-count` 切れが起きないようにする。

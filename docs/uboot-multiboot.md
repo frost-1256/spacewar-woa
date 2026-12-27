@@ -57,3 +57,10 @@ Power On -> ABL (active slot) -> boot_<slot> [u-boot-spacewar.img (640 KB)]
   3. Flash only `boot_<slot>`: `fastboot flash boot_<slot> u-boot-spacewar.img` (leave `vendor_boot_<slot>`, `dtbo_<slot>`, and the inactive slot untouched).
 - **Restore to stock**: Hold Volume Down + Power to enter Qualcomm ABL Fastboot (or select **ABL Fastboot** in U-Boot) and run `fastboot flash boot_<slot> boot_<slot>_orig.img`.
 - **Android / KernelSU updates**: Update `/EFI/spacewar/android-boot_<slot>.img` on ESP. If a LineageOS OTA switches to the inactive slot, ABL boots the updated slot cleanly without bricking.
+
+## A/B `slot-successful` Bit Caveat (Important)
+
+- Running `fastboot flash boot_<slot>` or `fastboot set_active <slot>` resets Qualcomm ABL's GPT attribute **`slot-successful:<slot>`** to `no` and sets `slot-retry-count:<slot>` to `7`.
+- While `slot-successful` is `no`, ABL decrements `slot-retry-count` on every boot; after 7 Windows-only boots (or failed boots), `slot-unbootable:<slot>` becomes `yes` and the phone loops into ABL Fastboot.
+- **Workaround**: Boot Android once on the active slot (so `update_verifier` / `bootctl` sets `slot-successful:<slot> = yes`), or recover from Fastboot via `fastboot set_active <slot>`.
+- **Planned improvement (`u-boot-spacewar`)**: Automatically set the GPT `boot_<slot>` `successful` attribute bit (bit 54) from U-Boot (or a Windows-side helper) so repeated Windows-only boots never exhaust `slot-retry-count` even without booting Android.
