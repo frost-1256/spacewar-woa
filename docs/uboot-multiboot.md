@@ -60,7 +60,20 @@ Power On -> ABL (active slot) -> boot_<slot> [u-boot-spacewar.img (640 KB)]
 
 ## A/B `slot-successful` Bit Caveat (Important)
 
-- Running `fastboot flash boot_<slot>` or `fastboot set_active <slot>` resets Qualcomm ABL's GPT attribute **`slot-successful:<slot>`** to `no` and sets `slot-retry-count:<slot>` to `7`.
-- While `slot-successful` is `no`, ABL decrements `slot-retry-count` on every boot; after 7 Windows-only boots (or failed boots), `slot-unbootable:<slot>` becomes `yes` and the phone loops into ABL Fastboot.
-- **Workaround**: Boot Android once on the active slot (so `update_verifier` / `bootctl` sets `slot-successful:<slot> = yes`), or recover from Fastboot via `fastboot set_active <slot>`.
-- **Planned improvement (`u-boot-spacewar`)**: Automatically set the GPT `boot_<slot>` `successful` attribute bit (bit 54) from U-Boot (or a Windows-side helper) so repeated Windows-only boots never exhaust `slot-retry-count` even without booting Android.
+- Running `fastboot flash boot_<slot>` or `fastboot set_active <slot>` initializes the Qualcomm ABL GPT partition attributes on `boot_<slot>` (entry offset `0x36`, bits 48–55) as:
+  - **Bit 48–49 (Priority)**: `3`
+  - **Bit 50 (Active)**: `1`
+  - **Bit 51–53 (Tries Remaining)**: `7`
+  - **Bit 54 (Successful)**: `0`
+  - **Bit 55 (Unbootable)**: `0`
+- While Bit 54 (`Successful`) is `0`, ABL decrements `Tries Remaining` on every boot; after 7 Windows-only boots (or failed boots), ABL sets **Bit 55 (`Unbootable = 1`)** and drops into ABL Fastboot (or falls back to the other slot).
+- **Workarounds**:
+  1. **Boot Android once** on the active slot so Android's `bootctrl` HAL / `update_verifier` sets Bit 54 = `1` (recover from Fastboot first via `fastboot set_active <slot>` if needed).
+  2. **Set Bit 54 directly with `sgdisk`** (from rooted Android or recovery — automatically recalculates both primary & backup GPT CRC32 checksums):
+     ```bash
+     ls -l /dev/block/by-name/boot_b           # find the UFS LUN (typically /dev/block/sde)
+     sgdisk --print /dev/block/sde             # find partition number N of boot_b
+     sgdisk --attributes=N:set:54 --attributes=N:clear:55 /dev/block/sde
+     ```
+     *(If ever editing raw GPT entry offset `0x36` directly, OR `0x40` / clear `0x80` AND recalculate CRC32 for the partition entry array plus both primary and backup GPT headers, or ABL will treat the GPT as corrupt.)*
+- **Planned improvement (`u-boot-spacewar`)**: Automatically set GPT Bit 54 (`Successful`) & clear Bit 55 (`Unbootable`) with proper primary/backup GPT CRC32 update directly from U-Boot (or a Windows-side helper) so repeated Windows-only boots never exhaust `slot-retry-count`.

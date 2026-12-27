@@ -60,7 +60,20 @@ Nothing Phone (1)（`spacewar` / SM7325）にメインライン **Das U-Boot**�
 
 ## A/B `slot-successful` ビットの注意点（重要）
 
-- `fastboot flash boot_<slot>` や `fastboot set_active <slot>` を実行すると、Qualcomm ABL が GPT パーティション属性の **`slot-successful:<slot>`** を `no`（`slot-retry-count = 7`）へリセットします。
-- `slot-successful` が `no` の間は起動ごとに `slot-retry-count` が減算されるため、Windows のみ 7 回起動（または起動失敗）すると `slot-unbootable = yes` になって ABL Fastboot ループに入ります。
-- **現状の対策**：対象スロットで一度だけ Android を通常起動して `update_verifier` / `bootctl` に `slot-successful = yes` を立てさせる（ループ時は `fastboot set_active <slot>` で復旧）。
-- **今後の改善予定（`u-boot-spacewar`）**：U-Boot 側（または Windows 側ツール）から GPT `boot_<slot>` 属性の `successful` ビット（bit 54）を自動で立てられるようにし、Android を起動しなくても `slot-retry-count` 切れが起きないようにする。
+- `fastboot flash boot_<slot>` や `fastboot set_active <slot>` を実行すると、Qualcomm ABL は `boot_<slot>` の GPT パーティション属性（エントリオフセット `0x36`、Bit 48–55）を以下のように初期化します：
+  - **Bit 48–49（Priority）**: `3`
+  - **Bit 50（Active）**: `1`
+  - **Bit 51–53（Tries Remaining）**: `7`
+  - **Bit 54（Successful）**: `0`
+  - **Bit 55（Unbootable）**: `0`
+- Bit 54（`Successful`）が `0` の間は起動ごとに `Tries Remaining` が減算され、Windows のみ 7 回起動（または起動失敗）すると **Bit 55（`Unbootable = 1`）** が立って ABL Fastboot ループ（または反対スロットへのフォールバック）に入ります。
+- **現状の対処法**：
+  1. **対象スロットで一度だけ Android を通常起動**し、`bootctrl` HAL / `update_verifier` に Bit 54 = `1` を立てさせる（ループ済みなら先に `fastboot set_active <slot>` で復旧）。
+  2. **root 済み Android やリカバリから `sgdisk` で直接 Bit 54 を立てる**（プライマリ／バックアップ GPT の CRC32 も自動再計算される）：
+     ```bash
+     ls -l /dev/block/by-name/boot_b           # 対象 UFS LUN を確認（SM7325 では多くが /dev/block/sde）
+     sgdisk --print /dev/block/sde             # boot_b のパーティション番号 N を確認
+     sgdisk --attributes=N:set:54 --attributes=N:clear:55 /dev/block/sde
+     ```
+     *（`dd` 等でオフセット `0x36` を直接編集する場合は、`0x40` を OR・`0x80` をクリアしたうえでパーティション配列とプライマリ／バックアップ両 GPT ヘッダの CRC32 を再計算しないと ABL に GPT 破損扱いされる。）*
+- **今後の改善予定（`u-boot-spacewar`）**：U-Boot 側（または Windows 側ツール）から GPT 属性の Bit 54（`Successful`）セット＆Bit 55 クリア（プライマリ／バックアップ CRC32 再計算込み）を自動実行できるようにし、Android を起動しなくても `slot-retry-count` 切れが起きないようにする。
