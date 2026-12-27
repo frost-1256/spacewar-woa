@@ -101,3 +101,9 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 | **指紋認証** | 画面内光学センサー＋TrustZone / TEE 生体認証鍵境界のため、Windows 側での再現は技術的に不可 |
 | **コプロセッサ署名済みファームウェア本体** | `.mbn` / `.bin` / `.elf` 自体は SM7325 Secure Boot / TZ PAS により署名検証されるため、ホスト側ドライバを 100% OSS 化しつつ実行時に純正ファームを読み込む形となる |
 | **USB-C DisplayPort Alt-Mode / USB 3.x** | ハードウェア仕様上の制限：Nothing Phone (1) の USB-C 端子は物理的に USB 2.0 のみ配線（SuperSpeed / DP レーンなし） |
+
+---
+
+## 5. 番外編・サイドアイデア
+
+- **Android 版 `EpiGlyphStudio`（LineageOS + KernelSU）**：`spacewar-glyph` の Windows 非依存 C++17 コア（`audio_analysis.hxx` / `engine.hxx` / `settings.hxx`）を NDK で流用し、Android の `/sys/class/leds/aw210xx_led` と音声キャプチャに繋いで同じ `HYPER SPLIT`・Raw 16ch・シーケンサー・無音時バッテリー表示を動かす。

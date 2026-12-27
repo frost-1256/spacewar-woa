@@ -101,3 +101,9 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 | **Fingerprint sensor** | Optical under-display sensor bound to TrustZone / TEE biometric attestation keys; cannot be replicated on Windows |
 | **Remote coprocessor firmware binaries** | Signed `.mbn` / `.bin` / `.elf` images verified by SM7325 hardware Secure Boot / TZ PAS; host drivers remain 100% OSS while loading stock firmware at runtime |
 | **USB-C DisplayPort Alt-Mode / USB 3.x** | Hardware limitation: Nothing Phone (1) wires USB-C as USB 2.0 only (no SuperSpeed / DP lanes) |
+
+---
+
+## 5. Bonus / Side Ideas
+
+- **Android port of `EpiGlyphStudio` (LineageOS + KernelSU):** Reuse `spacewar-glyph`'s platform-independent C++17 core (`audio_analysis.hxx` / `engine.hxx` / `settings.hxx`) via NDK wired to `/sys/class/leds/aw210xx_led` and Android audio capture for the same `HYPER SPLIT`, Raw 16ch, Sequencer, and silent battery fallback on Android.
