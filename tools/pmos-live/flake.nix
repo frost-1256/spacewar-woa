@@ -20,6 +20,7 @@
             packages = with pkgs; [
               android-tools
               bash
+              cacert
               coreutils
               cpio
               curl
@@ -34,12 +35,14 @@
             ];
 
             shellHook = ''
+              # Survive sudo -E (which strips PATH and SSL_CERT_FILE via secure_path/env_reset)
+              export PMOS_NIX_PATH="$PATH"
+              export PMOS_CA_BUNDLE="${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+              ${pkgs.lib.optionalString (system == "x86_64-linux") ''
+              export PMOS_QEMU_AARCH64="${pkgs.pkgsStatic.qemu-user}/bin/qemu-aarch64"
+              ''}
               echo "spacewar postmarketOS RAM live-boot shell ready."
               echo "Run: sudo -E ./build-pmos-live.sh"
-              if [ "$(uname -m)" = "x86_64" ] && ! ls /proc/sys/fs/binfmt_misc/*aarch64* >/dev/null 2>&1; then
-                echo "NOTE: aarch64 binfmt_misc not detected. On NixOS, enable:"
-                echo "  boot.binfmt.emulatedSystems = [ \"aarch64-linux\" ];"
-              fi
             '';
           };
         });

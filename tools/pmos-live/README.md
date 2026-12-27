@@ -8,20 +8,12 @@ Builds a self-contained **postmarketOS `v26.12` (Phosh GUI)** Android Boot Image
 
 ## Build with Nix (NixOS / Linux)
 
-On `x86_64-linux` NixOS, enable `aarch64` emulation once in `configuration.nix`:
-
-```nix
-boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
-```
-
-Then build:
-
 ```bash
 cd tools/pmos-live
 nix develop --command sudo -E ./build-pmos-live.sh
 ```
 
-Output: `out/pmos-spacewar-phosh-live.img` (kept out of git).
+On `x86_64-linux`, the script automatically registers a temporary `binfmt_misc` `aarch64` handler (using `pkgsStatic.qemu-user`) and cleans it up on exit, so no `configuration.nix` change is required. Output is written to `out/pmos-spacewar-phosh-live.img` (kept out of git).
 
 Optional environment variables:
 - `PMOS_UI=postmarketos-ui-plasma-mobile` (default: `postmarketos-ui-phosh`)

@@ -6,9 +6,32 @@
 # modifying internal UFS storage.
 set -euo pipefail
 
+# Restore Nix devShell PATH if sudo -E stripped it, and ensure FHS paths exist for chroot triggers
+export PATH="${PMOS_NIX_PATH:+$PMOS_NIX_PATH:}$PATH:/usr/sbin:/usr/bin:/sbin:/bin"
+
 if [ "$(id -u)" -ne 0 ]; then
   echo "Run as root (needed for chroot & rootfs ownership): sudo -E $0" >&2
   exit 1
+fi
+
+# Resolve TLS CA bundle for Alpine apk.static (NixOS does not use /etc/ssl/certs/ca-certificates.crt)
+CA_BUNDLE=""
+for cand in \
+  "${PMOS_CA_BUNDLE:-}" \
+  "${SSL_CERT_FILE:-}" \
+  "${NIX_SSL_CERT_FILE:-}" \
+  /etc/ssl/certs/ca-certificates.crt \
+  /etc/ssl/certs/ca-bundle.crt \
+  /etc/pki/tls/certs/ca-bundle.crt; do
+  if [ -n "$cand" ] && [ -r "$cand" ]; then
+    CA_BUNDLE="$cand"
+    break
+  fi
+done
+if [ -n "$CA_BUNDLE" ]; then
+  export SSL_CERT_FILE="$CA_BUNDLE"
+  export CURL_CA_BUNDLE="$CA_BUNDLE"
+  echo "Using CA bundle: $CA_BUNDLE"
 fi
 
 PMOS_BRANCH="${PMOS_BRANCH:-v26.12}"
@@ -24,7 +47,15 @@ OUT_IMG="$OUT_DIR/pmos-spacewar-phosh-live.img"
 ROOTFS="$WORK/rootfs"
 INITFS="$WORK/initfs"
 HOST_ARCH="$(uname -m)"
+TEMP_BINFMT=""
 mkdir -p "$WORK" "$OUT_DIR"
+
+cleanup() {
+  if [ -n "$TEMP_BINFMT" ] && [ -w "$TEMP_BINFMT" ]; then
+    echo -1 > "$TEMP_BINFMT" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
 
 echo "=== [1/7] Fetching apk.static ($HOST_ARCH) & busybox.static (aarch64) ==="
 cd "$WORK"
@@ -72,20 +103,45 @@ ln -s usr/lib "$ROOTFS/lib"
 
 QEMU_IN_ROOTFS=""
 if [ "$HOST_ARCH" != "aarch64" ]; then
-  # Check if binfmt_misc has aarch64 with fix-binary (F) flag (standard on NixOS)
-  NEED_COPY=1
+  # Mount binfmt_misc if needed
+  if [ ! -e /proc/sys/fs/binfmt_misc/register ] && [ -d /proc/sys/fs/binfmt_misc ]; then
+    mount -t binfmt_misc none /proc/sys/fs/binfmt_misc 2>/dev/null || true
+  fi
+
+  HAS_FIXBIN=0
+  HAS_ANY=0
   for f in /proc/sys/fs/binfmt_misc/*aarch64*; do
     [ -f "$f" ] || continue
+    HAS_ANY=1
     if grep -q '^flags:.*F' "$f" 2>/dev/null; then
-      NEED_COPY=0
-      echo "Using binfmt_misc fix-binary handler: $(basename "$f")"
+      HAS_FIXBIN=1
+      echo "Using existing binfmt_misc fix-binary handler: $(basename "$f")"
       break
     fi
   done
-  if [ "$NEED_COPY" -eq 1 ]; then
-    QBIN="$(command -v qemu-aarch64-static || command -v qemu-aarch64 || true)"
-    if [ -z "$QBIN" ]; then
-      echo "ERROR: need aarch64 binfmt_misc (NixOS: boot.binfmt.emulatedSystems = [ \"aarch64-linux\" ]) or qemu-aarch64-static" >&2
+
+  if [ "$HAS_ANY" -eq 0 ]; then
+    QBIN="${PMOS_QEMU_AARCH64:-$(command -v qemu-aarch64-static || command -v qemu-aarch64 || true)}"
+    if [ -z "$QBIN" ] || [ ! -x "$QBIN" ]; then
+      echo "ERROR: qemu-aarch64 not found and no aarch64 binfmt_misc registered" >&2
+      exit 1
+    fi
+    if [ -w /proc/sys/fs/binfmt_misc/register ]; then
+      echo "Temporarily registering binfmt_misc aarch64 handler ($QBIN)..."
+      printf ':pmos-qemu-aarch64:M::\\x7fELF\\x02\\x01\\x01\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\xb7\\x00:\\xff\\xff\\xff\\xff\\xff\\xff\\xff\\x00\\xff\\xff\\xff\\xff\\xff\\xff\\xff\\xff\\xfe\\xff\\xff\\xff:%s:OCF\n' "$QBIN" \
+        > /proc/sys/fs/binfmt_misc/register
+      TEMP_BINFMT="/proc/sys/fs/binfmt_misc/pmos-qemu-aarch64"
+      HAS_FIXBIN=1
+    else
+      echo "ERROR: cannot write /proc/sys/fs/binfmt_misc/register; enable boot.binfmt.emulatedSystems = [ \"aarch64-linux\" ];" >&2
+      exit 1
+    fi
+  fi
+
+  if [ "$HAS_FIXBIN" -eq 0 ]; then
+    QBIN="${PMOS_QEMU_AARCH64:-$(command -v qemu-aarch64-static || command -v qemu-aarch64 || true)}"
+    if [ -z "$QBIN" ] || [ ! -x "$QBIN" ]; then
+      echo "ERROR: binfmt_misc lacks F flag and qemu-aarch64-static not found" >&2
       exit 1
     fi
     cp "$QBIN" "$ROOTFS/usr/bin/qemu-aarch64-static"
@@ -99,6 +155,7 @@ https://dl-cdn.alpinelinux.org/alpine/$ALPINE_BRANCH/main
 https://dl-cdn.alpinelinux.org/alpine/$ALPINE_BRANCH/community
 EOF
 
+# Note: postmarketos-mkinitfs trigger may return non-zero inside chroot (we build our own live initramfs)
 "$WORK/apk.static" \
   --arch aarch64 \
   --root "$ROOTFS" \
@@ -120,6 +177,11 @@ EOF
   mesa-gles \
   gnome-console \
   openssh || true
+
+if [ ! -d "$ROOTFS/usr/lib/modules" ] || [ ! -f "$ROOTFS/boot/vmlinuz" ]; then
+  echo "ERROR: apk package bootstrap failed (missing kernel/modules in $ROOTFS). CA_BUNDLE=${CA_BUNDLE:-unset}" >&2
+  exit 1
+fi
 
 KVER="$(ls "$ROOTFS/usr/lib/modules" | head -n1)"
 echo "Kernel version: $KVER"
@@ -179,6 +241,7 @@ EOF
 chmod +x "$ROOTFS/etc/local.d/10-usb-net.start"
 
 chroot "$ROOTFS" /bin/sh -e -s "$LIVE_USER" "$LIVE_PIN" <<'CHROOT'
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 USER_NAME="$1"
 USER_PIN="$2"
 if ! id "$USER_NAME" >/dev/null 2>&1; then

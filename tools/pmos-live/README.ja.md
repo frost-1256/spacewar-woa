@@ -8,20 +8,12 @@
 
 ## Nix（NixOS / Linux）で生成
 
-`x86_64-linux` の NixOS では、`configuration.nix` に以下を 1 行追加しておきます：
-
-```nix
-boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
-```
-
-ビルド実行：
-
 ```bash
 cd tools/pmos-live
 nix develop --command sudo -E ./build-pmos-live.sh
 ```
 
-出力：`out/pmos-spacewar-phosh-live.img`（git 管理外）。
+`x86_64-linux` では、スクリプトが `pkgsStatic.qemu-user` を使って `binfmt_misc` の `aarch64` ハンドラを一時登録・終了時自動解除するため、`configuration.nix` の変更は不要です。出力先は `out/pmos-spacewar-phosh-live.img`（git 管理外）。
 
 環境変数でカスタマイズ可能：
 - `PMOS_UI=postmarketos-ui-plasma-mobile`（既定：`postmarketos-ui-phosh`）
