@@ -23,20 +23,26 @@ Windows イメージは含まない。** ほかの層は関連リポジトリ側
 
 ## 現状（2026-12-27 時点のスナップショット）
 
-- **動作する土台（8 コア全開）：** 常駐 Das U-Boot マルチブートまたは
-  `fastboot boot` による UEFI 起動（`frost-1256/Mu-Silicium` `main`、
-  `200bed8` ＋ DSDT `v36` 同梱）、**Akatsuki / Epinephrine による表示＆
-  Adreno 642L GPU**（`v20.0.2.192`、`ACPI\AKAT0001` 上で 60 Hz フル GPU
-  DWM・GMU DVFS・W-5 GPU IRQ・`W-7a` 温間再起動/TDR・`W-7b-1` 0 nit OLED
-  消灯復帰・2 GB アパーチャ・`epid3dtest` 38/38 FULL PASS）、**タッチ**
-  （`spacewar-ft3680 v24.0.0.4`、6 MHz ハードウェア SPB SPI ＋ `GpioInt`
-  IRQ ＋ 画面連動スリープ復帰）、**内蔵ステレオスピーカー**（`spacewar-audio`
-  / `TFA9873 Audio` `v1.0.0.4`、GLINK → Q6APR → `PRIMARY_MI2S_RX` SD1 →
-  デュアル TFA9873 の独自 OSS PortCls WaveRT＋純整数 3 段動的スピーカー保護
-  DSP）、**バッテリー残量＆充電表示**（DSDT `v35+` `ADSP._DEP` ＋ 純正 `spacewar_adsp.mbn` ＋
-  `battmgr.jsn`）、通常速度の Wi-Fi（`tools/spacewar-kit/` で自動化）、
-  Bluetooth（検出・ペアリング・音声）、USB ガジェットモード、物理ボタン、
-  UFS ストレージ。
+- **動作する土台（8 コア全開）：** 常駐 Das U-Boot マルチブート
+  （Android LineageOS 24.0 ＋ Windows 11 ARM64 双方 2026-12-27 実機確認：
+  `AGGRE1` `GCC_UFS_PHY_GDSC` 修正・QTEE Keymaster `os_version=0x220001AA`
+  一致・`slot_success` GPT Bit 54 コマンド）または `fastboot boot` による
+  UEFI 起動（`frost-1256/Mu-Silicium` `main` ＋実機確認済み `v36 RELEASE`
+  サイレント BGRT UEFI、`200bed8` ＋ DSDT `v36` 同梱）、**Akatsuki /
+  Epinephrine による表示＆Adreno 642L GPU**（`v20.0.2.194`、`ACPI\AKAT0001`
+  上で 60/90/120 Hz フル GPU DWM・`EpiDsiBoost=2` 687 Mbps/lane DSI・
+  120 Hz スリープ復帰・GMU DVFS・W-5 GPU IRQ・`W-7a` 温間再起動/TDR・
+  `W-7b-1` 0 nit OLED 消灯復帰・2 GB アパーチャ・`epid3dtest` 38/38 FULL
+  PASS）、**タッチ**（`spacewar-ft3680 v24.0.0.4`、6 MHz ハードウェア SPB
+  SPI ＋ `GpioInt` IRQ ＋ 画面連動スリープ復帰）、**内蔵ステレオスピーカー＋
+  WCD9385 内蔵マイク（`AMIC5`）同時フルデュプレックス**（`spacewar-audio`
+  / `EpiAudio.sys`、リバースエンジニアリングに基づく独自 OSS PortCls
+  WaveRT、GLINK → Q6APR → デュアル TFA9873＋WCD9385 SoundWire TX、`v1.1.0.0`
+  フルデュプレックス実機確認済み、`v1.1.0.1` モノラル `PlanFrames`/`micscan`
+  ビルド済み・実機確認待ち）、**バッテリー残量＆充電表示**（DSDT `v35+`
+  `ADSP._DEP` ＋ 純正 `spacewar_adsp.mbn` ＋ `battmgr.jsn`）、通常速度の
+  Wi-Fi（`tools/spacewar-kit/` で自動化）、Bluetooth（検出・ペアリング・
+  音声）、USB ガジェットモード、物理ボタン、UFS ストレージ。
 - **BugCheck 0x101 は根治済み（PROVEN、2026-12-25）：** UEFI の
   `QcomPkg/Library/ErrataPatchesLib/ShellCode.h` が GICv3 IRM ブロード
   キャスト経路で callee-saved の `w21` を破壊（`DAIF.I` リーク）していた。
@@ -101,13 +107,15 @@ Windows イメージは含まない。** ほかの層は関連リポジトリ側
 ## 開いている問題（新しい作業が役に立つ場所）
 
 1. **Akatsuki / Epinephrine Phase 4〜5**（正本は `frost-1256/akatsuki` の
-   `docs/ROADMAP.md`）：RM692E5 60/90/120 Hz 動的リフレッシュレート、
-   `W-7b-2` PEP0/PoFx F1 MDSS GDSC 電源遮断、Sparse VMA＋FL 11_1、
-   Vulkan WSI/ICD 常設＋`vkd3d-proton`、ネイティブ D3D12 UMD。
-2. **独自 OSS 音声＆周辺機器**（`docs/oss-roadmap.ja.md`）：
-   Stage A-4 内蔵マイク（WCD938x SoundWire TX 経由 `AMIC1`＋`AMIC5`）＋
-   USB-C アナログヘッドセット、以降の SoC バス・IPC/PIL・OSS バッテリー/UCSI・
-   センサー・カメラ・モデム＋VoLTE。
+   `docs/ROADMAP.md`）：ディスク永続化 `VkPipelineCache`（サインイン直後の
+   `SlowPipeline`/`SlowSubmit`、`docs/known-issues.ja.md` §6）、`W-7b-2`
+   PEP0/PoFx F1 MDSS GDSC 電源遮断、Sparse VMA＋FL 11_1、Vulkan WSI/ICD
+   常設＋`vkd3d-proton`、ネイティブ D3D12 UMD。
+2. **独自 OSS 音声＆周辺機器**（`docs/oss-roadmap.ja.md`）：`spacewar-audio`
+   `v1.1.0.1`（モノラル `PlanFrames` 修正＋`AMIC1`/`AMIC3`/`AMIC5` 比較
+   `micscan`）の実機検証、`AMIC1` 無音調査、USB-C アナログヘッドセット、
+   以降の SoC バス・IPC/PIL・OSS バッテリー/UCSI・センサー・カメラ・モデム＋
+   VoLTE。
 3. **USB ホスト／PD** — URS0 が列挙されない。UCSI への `_DEP` 依存は仮説。
 4. **旧公式 `qcdxkm7325` の DSC フレーミング／DSI FIFO underflow** —
    運用上は Akatsuki / Epinephrine により代替済み。歴史記録として

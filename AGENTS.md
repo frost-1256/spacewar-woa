@@ -24,16 +24,22 @@ display & Adreno 642L GPU driver **Epinephrine** + `epiumd_vk` + Turnip).
 ## Ground truth (snapshot 2026-12-27)
 
 - **Working baseline (all 8 cores):** standalone multiboot via flashed Das
-  U-Boot or `fastboot boot` UEFI (`frost-1256/Mu-Silicium` `main`, includes
-  `200bed8` + DSDT `v36`), **display & Adreno 642L GPU via Akatsuki /
-  Epinephrine** (`v20.0.2.192` on `ACPI\AKAT0001`: 60 Hz full-GPU DWM,
-  GMU DVFS, W-5 GPU IRQ, `W-7a` warm restart/TDR, `W-7b-1` 0-nit OLED
-  sleep/wake, 2 GB aperture, `epid3dtest` 38/38 FULL PASS), **touch**
-  (`spacewar-ft3680 v24.0.0.4` over native 6 MHz SPB SPI + `GpioInt` IRQ +
-  display-state sleep/wake), **internal stereo speakers** (`spacewar-audio` /
-  `TFA9873 Audio` `v1.0.0.4` independent OSS PortCls WaveRT over GLINK → Q6APR →
-  `PRIMARY_MI2S_RX` SD1 → dual TFA9873, with 3-stage pure-integer dynamic
-  speaker protection DSP), **battery gauge & charging**
+  U-Boot (Android LineageOS 24.0 + Windows 11 ARM64 both live-verified
+  2026-12-27: `AGGRE1` `GCC_UFS_PHY_GDSC` handoff fix, QTEE Keymaster
+  `os_version=0x220001AA` header match, and `slot_success` GPT Bit 54 command)
+  or `fastboot boot` UEFI (`frost-1256/Mu-Silicium` `main` + verified
+  `v36 RELEASE` silent BGRT UEFI, includes `200bed8` + DSDT `v36`),
+  **display & Adreno 642L GPU via Akatsuki / Epinephrine** (`v20.0.2.194` on
+  `ACPI\AKAT0001`: 60/90/120 Hz full-GPU DWM with `EpiDsiBoost=2`
+  687 Mbps/lane DSI link & 120 Hz sleep/wake, GMU DVFS, W-5 GPU IRQ, `W-7a`
+  warm restart/TDR, `W-7b-1` 0-nit OLED sleep/wake, 2 GB aperture,
+  `epid3dtest` 38/38 FULL PASS), **touch** (`spacewar-ft3680 v24.0.0.4` over
+  native 6 MHz SPB SPI + `GpioInt` IRQ + display-state sleep/wake),
+  **internal stereo speakers + WCD9385 internal mic (`AMIC5`) full-duplex**
+  (`spacewar-audio` / `EpiAudio.sys` independent OSS PortCls WaveRT based on
+  reverse engineering over GLINK → Q6APR → dual TFA9873 + WCD9385 SoundWire
+  TX; `v1.1.0.0` full-duplex verified live, `v1.1.0.1` mono `PlanFrames`/
+  `micscan` built & pending live test), **battery gauge & charging**
   (DSDT `v35+` `ADSP._DEP` + stock `spacewar_adsp.mbn` + `battmgr.jsn`),
   Wi-Fi at normal speed (automated via `tools/spacewar-kit/`), Bluetooth
   (discovery, pairing, audio), USB gadget mode, physical buttons, UFS storage.
@@ -99,13 +105,15 @@ and closed**. Specifically settled (evidence in
 ## Open questions (where new work is useful)
 
 1. **Akatsuki / Epinephrine Phase 4–5** (tracked in `frost-1256/akatsuki`
-   `docs/ROADMAP.md`): 60/90/120 Hz RM692E5 dynamic refresh rate, `W-7b-2`
+   `docs/ROADMAP.md`): persistent on-disk `VkPipelineCache` (post-sign-in
+   `SlowPipeline`/`SlowSubmit`, see `docs/known-issues.md` §6), `W-7b-2`
    PEP0/PoFx F1 MDSS GDSC power collapse, Sparse VMA + FL 11_1, system-wide
    Vulkan WSI/ICD + `vkd3d-proton`, native D3D12 UMD.
-2. **Independent OSS audio & peripherals** (`docs/oss-roadmap.md`): Stage A-4
-   internal microphones (`AMIC1`+`AMIC5` via WCD938x SoundWire TX) + USB-C
-   analog headset, then SoC buses, IPC/PIL, OSS battery/UCSI, sensors, camera,
-   and modem + VoLTE.
+2. **Independent OSS audio & peripherals** (`docs/oss-roadmap.md`): verify
+   `spacewar-audio` `v1.1.0.1` (`PlanFrames` mono fix + `micscan` across
+   `AMIC1`/`AMIC3`/`AMIC5`), investigate `AMIC1` silence, add USB-C analog
+   headset, then SoC buses, IPC/PIL, OSS battery/UCSI, sensors, camera, and
+   modem + VoLTE.
 3. **USB host / PD** — URS0 not enumerated; `_DEP`-on-UCSI is a hypothesis.
 4. **Legacy `qcdxkm7325` DSC framing / DSI FIFO underflow** — superseded
    operationally by Akatsuki / Epinephrine; kept in

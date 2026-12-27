@@ -23,11 +23,11 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 
 | Layer / Subsystem | Repository | Current Proven Status |
 |---|---|---|
-| **Multiboot Bootloader** | `u-boot-spacewar` | Mainline Das U-Boot flashed to `boot_<slot>`, UFS warm-attach, Android/Windows/Recovery/Fastboot menu, 512 MiB USB live-boot |
-| **UEFI & ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 8-core stable boot (`0x101` cured), DSDT `v36` |
-| **Display & WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.192`: 60 Hz full-GPU DWM, `epiumd_vk` (`dxbc-spirv`) + Mesa Turnip Vulkan 1.3, GMU DVFS, W-5 GPU IRQ, `W-7a` warm restart/TDR, `W-7b-1` 0-nit OLED sleep/wake, 2 GB GPU aperture, `epid3dtest` 38/38 PASS |
+| **Multiboot Bootloader** | `u-boot-spacewar` | Mainline Das U-Boot flashed to `boot_<slot>`, UFS warm-attach, verified Android LineageOS 24.0 + Windows 11 dual-boot (`AGGRE1` GDSC fix + QTEE Keymaster `os_version` match + `slot_success` GPT Bit 54), Recovery/Fastboot menu, 512 MiB USB live-boot |
+| **UEFI & ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 8-core stable boot (`0x101` cured), DSDT `v36`, verified `v36 RELEASE` silent boot with Silicium ACPI BGRT logo |
+| **Display & WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.194`: OS-wide **60 / 90 / 120 Hz** full-GPU DWM (`687 Mbps/lane` DSI boost, 120 Hz sleep/wake), `epiumd_vk` (`dxbc-spirv`) + Mesa Turnip Vulkan 1.3, GMU DVFS, W-5 GPU IRQ, `W-7a` warm restart/TDR, `W-7b-1` 0-nit OLED sleep/wake, 2 GB GPU aperture, `epid3dtest` 38/38 PASS |
 | **Touchscreen** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.4`: 6 MHz native SPB SPI + `GpioInt` IRQ + display-state sleep & ~225 ms wake |
-| **Internal Stereo Speakers** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) (**TFA9873 Audio**) | `v1.0.0.4`: From-scratch PortCls WaveRT driver (`EpiAudio.sys`) over GLINK (`apr_audio_svc`) → Q6APR (`Q6Core`/`Q6AFE` `PRIMARY_MI2S_RX` `SD1`/`Q6ASM` `PA\|1<<32`/`Q6ADM`) → dual **TFA9873** (`0x34`/`0x35`, TLMM open-drain I2C + GPIO101 reset); 48 kHz 16/32-bit stereo WASAPI, OS volume/mute, lazy amp power-down, 3-stage pure-integer dynamic speaker protection DSP (5.6 us/period on SM7325), 0 underruns, 0 SMMU faults |
+| **Internal Audio (Speakers + Mic)** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) (`EpiAudio.sys`) | Independent PortCls WaveRT driver based on reverse engineering over GLINK (`apr_audio_svc`) → Q6APR → dual **TFA9873** stereo speakers (3-stage pure-integer dynamic speaker protection DSP, 5.6 us/period) **+ WCD9385 internal mic (`AMIC5`) & simultaneous full-duplex** (`v1.1.0.0` verified live; `v1.1.0.1` mono `PlanFrames`/`micscan` built & pending live test) |
 
 ---
 
@@ -35,14 +35,15 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 
 Building from the bottom up removes proprietary dependencies layer by layer so each subsystem unlocks the next.
 
-### Tier 1 — Internal Audio & Microphone (`Stage 1 PROVEN` / `Stage 2 PLANNED`)
+### Tier 1 — Internal Audio & Microphone (`Stage 1 & Full-Duplex Mic PROVEN` / `Multi-Mic & Headset IN PROGRESS / PLANNED`)
 - **Replaces:** `qcadcm7325` (incompatible GPR vs stock APR ADSP), `qcaucd7325`, `qcaudminiport7325`, `qcslimbus7325`, missing TFA9873 amp driver.
 - **Stage 1 (Stereo Speakers — `PROVEN`, 2026-12-27, `spacewar-audio`):**
   - **Transport & DSP:** Independent Q6APR (`apr_audio_svc` over `\Device\GLINK`) implementing `Q6Core`, `Q6AFE` (`PRIMARY_MI2S_RX` `0x1000` on `SD1` GPIO99, 48 kHz S32_LE, 3.072 MHz), `Q6ADM` (V5/V8), and `Q6ASM` (`PA | 1<<32` contiguous ring verified on SMMU CB22 Stage-1 bypass).
   - **Smart Amps:** Independent dual NXP/Goodix **TFA9873** (`rev 0x0B73`) register driver (`0x34` upper/left slot 0, `0x35` lower/right slot 1 over open-drain TLMM GPIO8/9 I2C + GPIO101 active-HIGH reset; no proprietary DSP firmware required).
-  - **Windows Audio:** PortCls WaveRT + Topology driver (`EpiAudio.sys` `v1.0.0.4`, **`Speakers (TFA9873 Audio)`**, `ROOT\EPIAUDIO` / future `ACPI\AKAT0002`, WASAPI, OS volume/mute, lazy power-down, 3-stage pure-integer dynamic speaker protection DSP).
-- **Stage 2 (Internal Microphones & USB-C Analog Headset — `PLANNED`):**
-  - Analog `AMIC1` + `AMIC5` via **WCD938x** SoundWire TX (`0x03230000`, Reset GPIO83) + Bolero TX macro → `TX_CDC_DMA_TX_3` and **FSA4480** USB-C analog switch (`0x42` on I2C1 `0x00984000`) + WCD938x RX → Windows WaveRT capture & headset endpoints.
+  - **Windows Audio:** PortCls WaveRT + Topology driver (`EpiAudio.sys`, `ROOT\EPIAUDIO` / future `ACPI\AKAT0002`, WASAPI, OS volume/mute, lazy power-down, 3-stage pure-integer dynamic speaker protection DSP).
+- **Stage 2 (Internal Microphones `PROVEN on AMIC5` / `v1.1.0.1 IN PROGRESS`, USB-C Analog Headset `PLANNED`):**
+  - **WCD9385** SoundWire TX (`0x03230000`, Reset GPIO83) + Bolero TX macro → `TX_CDC_DMA_TX_3` sharing the ref-counted GLINK/APR hub with speakers: `AMIC5` capture & simultaneous full-duplex verified live (`v1.1.0.0`); `v1.1.0.1` (exact mono `PlanFrames`, `AMIC5` default, `AMIC3` + `micscan`) built & host-tested pending live verification (`AMIC1` silence `OPEN`).
+  - **FSA4480** USB-C analog switch (`0x42` on I2C1 `0x00984000`) + WCD938x RX headset endpoint (`PLANNED`).
 
 ### Tier 2 — SoC Low-Level Bus & Pin Drivers (`PLANNED`)
 Small, self-contained MMIO drivers whose hardware programming models are fully documented in mainline Linux; replacing these eliminates Qualcomm's proprietary bus drivers for Touch, Audio, BT, NFC, and PMIC:
@@ -82,7 +83,8 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
    - Open-source SIP / IMS / VoLTE voice & SMS stack integrated with ADSP Q6Voice / Q6APR audio path.
 
 ### Tier 8 — Remaining Akatsuki GPU / Display Goals (`IN PROGRESS` / `PLANNED`)
-- **60 / 90 / 120 Hz dynamic refresh rate** (RM692E5 DSI CMD mode shares identical PHY/DSC/porches across all three rates; switches via 3 short DCS writes `FE 40` → `BD 00/06/07` → `FE 00` + MDSS INTF1 TE/VSync + VidPn modes).
+- **DONE (`PROVEN`, 2026-12-27, `v20.0.2.194`):** **60 / 90 / 120 Hz dynamic refresh rate** (`EpiDsiBoost=2` 687 Mbps/lane DSI link, `7.59 ms` TX frame time, 120 Hz sleep/wake verified).
+- Persistent on-disk **`VkPipelineCache`** in `epiumd_vk.dll` + multi-process concurrent `SlowSubmit` profiling (see `docs/known-issues.md` §6).
 - System-wide Vulkan WSI/ICD + `vkd3d-proton` (D3D12 over Turnip).
 - D3D11 FL 11_1 + Turnip Sparse VMA.
 - `W-7b-2`: PoFx F1 / MDSS GDSC power collapse + full cold DSI/MDP/RM692E5 re-init (deep standby DRIPS).

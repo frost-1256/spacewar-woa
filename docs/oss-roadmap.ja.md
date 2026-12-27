@@ -23,11 +23,11 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 
 | 層・サブシステム | リポジトリ | 実機確定ステータス |
 |---|---|---|
-| **単体マルチブート** | `u-boot-spacewar` | メインライン Das U-Boot を `boot_<slot>` に常駐、UFS ウォームアタッチ、Android / Windows / Recovery / Fastboot メニュー、512 MiB USB ライブブート |
-| **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア安定起動（BugCheck `0x101` 根治）、DSDT `v36` |
-| **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.192`：OS 全体 60 Hz フル GPU DWM、`epiumd_vk`（`dxbc-spirv`）＋ Mesa Turnip Vulkan 1.3、GMU 動的 DVFS、W-5 GPU IRQ、`W-7a` 温間再起動/TDR、`W-7b-1` 真の 0 nit OLED 消灯復帰、2 GB アパーチャ、`epid3dtest` 38/38 FULL PASS |
+| **単体マルチブート** | `u-boot-spacewar` | メインライン Das U-Boot を `boot_<slot>` に常駐、UFS ウォームアタッチ、Android LineageOS 24.0＋Windows 11 デュアルブート実機検証（`AGGRE1` GDSC 修正・QTEE Keymaster `os_version` 一致・`slot_success` GPT Bit 54）、Recovery / Fastboot メニュー、512 MiB USB ライブブート |
+| **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア安定起動（BugCheck `0x101` 根治）、DSDT `v36`、実機確認済み `v36 RELEASE` サイレント起動＋Silicium ACPI BGRT ロゴ |
+| **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.194`：OS 全体 **60 / 90 / 120 Hz** フル GPU DWM（`687 Mbps/lane` DSI ブースト・120 Hz スリープ復帰）、`epiumd_vk`（`dxbc-spirv`）＋ Mesa Turnip Vulkan 1.3、GMU 動的 DVFS、W-5 GPU IRQ、`W-7a` 温間再起動/TDR、`W-7b-1` 真の 0 nit OLED 消灯復帰、2 GB アパーチャ、`epid3dtest` 38/38 FULL PASS |
 | **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.4`：6 MHz ハードウェア SPB SPI ＋ `GpioInt` 割り込み ＋ 画面連動スリープ／~225 ms 即復帰 |
-| **内蔵ステレオスピーカー** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio)（**TFA9873 Audio**） | `v1.0.0.4`：独自実装 PortCls WaveRT ドライバ（`EpiAudio.sys`）— GLINK（`apr_audio_svc`）→ Q6APR（`Q6Core`/`Q6AFE` `PRIMARY_MI2S_RX` `SD1`/`Q6ASM` `PA\|1<<32`/`Q6ADM`）→ デュアル **TFA9873**（`0x34`/`0x35`、TLMM オープンドレイン I2C＋GPIO101 リセット）、48 kHz 16/32-bit ステレオ WASAPI、OS 音量／ミュート、待機時自動電源オフ、純整数 3 段動的スピーカー保護 DSP（SM7325 実機 5.6 μs/period）、アンダーラン 0、SMMU フォールト 0 |
+| **内蔵オーディオ（スピーカー＆マイク）** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio)（`EpiAudio.sys`） | リバースエンジニアリングに基づく独自 OSS PortCls WaveRT ドライバ — GLINK（`apr_audio_svc`）→ Q6APR → デュアル **TFA9873** ステレオスピーカー（純整数 3 段動的スピーカー保護 DSP・5.6 μs/period）**＋ WCD9385 内蔵マイク（`AMIC5`）＆同時フルデュプレックス**（`v1.1.0.0` 実機検証済み、`v1.1.0.1` モノラル `PlanFrames`/`micscan` ビルド済み・実機確認待ち） |
 
 ---
 
@@ -35,14 +35,15 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 
 下の土台から順に書き直すことで、プロプラドライバ依存をドミノ倒しで取り除ける構成になっている。
 
-### Tier 1 — 内蔵オーディオ / マイク（`第 1 段階 PROVEN` / `第 2 段階 PLANNED`）
+### Tier 1 — 内蔵オーディオ / マイク（`第 1 段階＆フルデュプレックスマイク PROVEN` / `マルチマイク＆ヘッドセット IN PROGRESS・PLANNED`）
 - **置換対象**：`qcadcm7325`（純正 APR ADSP と非互換の GPR ドライバ）/ `qcaucd7325` / `qcaudminiport7325` / `qcslimbus7325` ＋ 未実装の TFA9873 アンプドライバ。
 - **第 1 段階（ステレオスピーカー・`PROVEN`、2026-12-27、`spacewar-audio`）**：
   - **トランスポート & DSP**：独自実装 Q6APR（`\Device\GLINK` / `apr_audio_svc` 経由）で `Q6Core` / `Q6AFE`（`PRIMARY_MI2S_RX` `0x1000`・`SD1` GPIO99・48 kHz S32_LE・3.072 MHz）/ `Q6ADM`（V5/V8）/ `Q6ASM`（SMMU CB22 Stage-1 bypass 上の `PA | 1<<32` 連続リング）を実機検証済み。
   - **スマートアンプ**：NXP/Goodix **TFA9873 ×2**（`rev 0x0B73`、`0x34` 上・左 slot 0、`0x35` 下・右 slot 1、TLMM GPIO8/9 オープンドレイン I2C ＋ GPIO101 active-HIGH リセット）の独自レジスタ制御ドライバ（プロプラ DSP ファーム不要）。
-  - **Windows 音声基盤**：PortCls WaveRT ＋ Topology ドライバ（`EpiAudio.sys` `v1.0.0.4`、**`Speakers (TFA9873 Audio)`**、`ROOT\EPIAUDIO` / 将来 `ACPI\AKAT0002`、WASAPI・OS 音量／ミュート・待機時自動電源オフ・純整数 3 段動的スピーカー保護 DSP）。
-- **第 2 段階（内蔵マイク & USB-C アナログヘッドセット・`PLANNED`）**：
-  - **WCD938x** SoundWire TX（`0x03230000`、Reset GPIO83）＋ Bolero TX マクロ経由のアナログ `AMIC1`＋`AMIC5` → `TX_CDC_DMA_TX_3`、および **FSA4480** USB-C アナログスイッチ（I2C1 `0x00984000` 上の `0x42`）＋ WCD938x RX → Windows WaveRT 録音・ヘッドセットエンドポイント。
+  - **Windows 音声基盤**：PortCls WaveRT ＋ Topology ドライバ（`EpiAudio.sys`、`ROOT\EPIAUDIO` / 将来 `ACPI\AKAT0002`、WASAPI・OS 音量／ミュート・待機時自動電源オフ・純整数 3 段動的スピーカー保護 DSP）。
+- **第 2 段階（内蔵マイク `AMIC5 PROVEN` / `v1.1.0.1 IN PROGRESS`、USB-C アナログヘッドセット `PLANNED`）**：
+  - **WCD9385** SoundWire TX（`0x03230000`、Reset GPIO83）＋ Bolero TX マクロ → `TX_CDC_DMA_TX_3` をスピーカーと同一の参照カウント GLINK/APR ハブ上で駆動：`AMIC5` 録音＆同時フルデュプレックスを `v1.1.0.0` で実機確認済み。`v1.1.0.1`（厳密モノラル `PlanFrames`、`AMIC5` 既定化、`AMIC3`＋`micscan`）はビルド・ホストテスト済みで実機検証待ち（`AMIC1` 無音は `OPEN`）。
+  - **FSA4480** USB-C アナログスイッチ（I2C1 `0x00984000` 上の `0x42`）＋ WCD938x RX ヘッドセットエンドポイント（`PLANNED`）。
 
 ### Tier 2 — SoC 基本バス＆ピン制御層（`PLANNED`）
 Linux メインラインに完全なレジスタ仕様がある小〜中規模 MMIO ドライバ群。ここを OSS 化するとタッチ・音声・BT・NFC・PMIC から Qualcomm プロプラバスドライバを追い出せる：
@@ -82,7 +83,8 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
    - オープンソース SIP / IMS / VoLTE 通話・SMS スタックを ADSP Q6Voice / Q6APR 音声経路と統合。
 
 ### Tier 8 — Akatsuki GPU / 表示の残マイルストーン（`IN PROGRESS` / `PLANNED`）
-- **60 / 90 / 120 Hz 動的リフレッシュレート対応**（RM692E5 DSI CMD モードは 3 モードとも PHY/DSC/ポーチ完全同一、3 発の DCS コマンド `FE 40` → `BD 00/06/07` → `FE 00` ＋ MDSS INTF1 TE/VSync ＋ VidPn モード切替で実現可能）。
+- **完了（`PROVEN`、2026-12-27、`v20.0.2.194`）**：**60 / 90 / 120 Hz 動的リフレッシュレート対応**（`EpiDsiBoost=2` 687 Mbps/lane DSI リンク、実測フレーム転送 `7.59 ms`、120 Hz スリープ復帰確認済み）。
+- `epiumd_vk.dll` のディスク永続化 **`VkPipelineCache`** およびマルチプロセス同時 `SlowSubmit` 改善（`docs/known-issues.ja.md` §6）。
 - OS 全体での Vulkan WSI/ICD 常設 ＋ `vkd3d-proton`（D3D12 on Turnip）。
 - D3D11 FL 11_1 拡張 ＋ Turnip Sparse VMA。
 - `W-7b-2`：PoFx F1 / MDSS GDSC 完全遮断 → コールド DSI/MDP/RM692E5 フル再初期化（深い待機省電力 DRIPS）。

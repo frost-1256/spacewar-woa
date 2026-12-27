@@ -3,7 +3,7 @@
 
 # 既知の問題、クラッシュの仕組み、復旧
 
-**2026-11-07 時点**の spacewar / Windows 11 22H2 基準構成を対象にする。プラットフォームの **0x101** フリーズと ADSP の **0x0A** 開始順クラッシュは別の障害。ノイズ表示、ドライバ開始失敗、システム無応答も別の観測として、何が起きたかを記録する。
+**2026-12-27 時点**の spacewar / Windows 11 22H2 基準構成を対象にする。プラットフォームの **0x101** フリーズと ADSP の **0x0A** 開始順クラッシュは別の障害（いずれも現行 UEFI / DSDT で解消済み）。ノイズ表示、ドライバ開始失敗、システム無応答も別の観測として、何が起きたかを記録する。
 
 ## 1. BugCheck 0x101：プロセッサ間の相互ランデブー（**2026-12-25 根本原因特定・根治済み**）
 
@@ -100,5 +100,12 @@ HKLM\SYSTEM\ControlSet001\Control\CrashControl
 - ブート中のタッチ用生電源投票を追加しない。過去に現役の電源管理と競合し SOC_CRITICAL_DEVICE_REMOVED になった。確立した mux 自動復元を使う。
 - Android の `/dev/mem` から表示 MMIO を総当たりしない。サイレントリセット2回で中止済み。アドレスがマップ済みでも給電・クロック有効とは限らない。
 - GPU の無効化／再有効化がパネル全電源断を行うとは未証明。コントローラ／FIFO reset、PHY 準備、パネル init／PPS、物理 reset／電源は別範囲で、skip flag と callback にも依存する。
+
+## 6. サインイン直後の一時的な UI 引っかかり（Epinephrine / `epiumd_vk`）
+
+起動・サインイン直後の数分間（`MsMpEng` / `StartMenuExperienceHost` / `SearchHost` / `TabTip` などが一斉起動している間）、設定アプリ（WinUI / XAML）やメモ帳が一時的に固まる・デスクトップの青い選択枠（DWM 合成レイヤ）が一時的に表示されない現象が起きることがある。バックグラウンド負荷が落ち着くと自然に解消する。
+
+- **観測ログ（2026-12-27、Epinephrine `v20.0.2.194`）**：TDR・SMMU Fault・`DEVICE_LOST`・WARP フォールバックはいずれも **0 件**。一方で `C:\ProgramData\Epinephrine\umd_vk.log` に **`dwm.exe [vk] SlowPipeline`（228 ms）**（ディスクキャッシュ未実装のため起動ごとの初回描画で Turnip のシェーダコンパイルが走る）および **`dwm.exe`（103 ms）＋`Explorer.EXE`（92 ms）の同一時刻 `SlowSubmit`**（単一 GPU リングのマルチプロセス競合）が記録された。
+- **今後の対策候補（Akatsuki Phase 4）**：`epiumd_vk.dll` への **`VkPipelineCache` ディスク永続化**、および複数プロセス同時 Submit 競合の待ち時間改善。
 
 [導入ガイド](install.ja.md)に安全な基準構成を、[表示調査](display-investigation.ja.md)にデコーダ全復旧と FIFO 因果関係が未確定な理由を記す。

@@ -3,7 +3,7 @@ English | [日本語](known-issues.ja.md)
 
 # Known issues, crash mechanisms and recovery
 
-Applies to the **2026-11-07** spacewar / Windows 11 22H2 baseline. The platform **0x101** freeze and the ADSP **0x0A** start-order crash are distinct defects. A display showing noise, a driver failing start and a system becoming unresponsive are also distinct observations; record which happened.
+Applies to the **2026-12-27** spacewar / Windows 11 22H2 baseline. The platform **0x101** freeze and the ADSP **0x0A** start-order crash are distinct defects (both now resolved on current UEFI/DSDT). A display showing noise, a driver failing start and a system becoming unresponsive are also distinct observations; record which happened.
 
 ## 1. BugCheck 0x101: mutual processor rendezvous (**ROOT-CAUSED & CURED, 2026-12-25**)
 
@@ -100,5 +100,12 @@ Preserve available probe output and logs before another capture overwrites them.
 - Do not add raw touch power votes during boot: an earlier experiment collided with active platform power management and caused SOC_CRITICAL_DEVICE_REMOVED. Use the established touch mux self-restore.
 - Do not sweep Android display MMIO via `/dev/mem`: two silent resets ended that route. Mapped addresses do not guarantee powered/clocked hardware.
 - Disabling/re-enabling the GPU is not proven to fully power-cycle the panel. Controller/FIFO reset, PHY preparation, panel init/PPS and physical reset/rails are separate scopes; skip flags and callbacks affect what actually runs.
+
+## 6. Transient post-sign-in UI stall (Epinephrine / `epiumd_vk`)
+
+During the first few minutes after boot/sign-in (while `MsMpEng`, `StartMenuExperienceHost`, `SearchHost`, `TabTip`, etc. start concurrently), WinUI/XAML apps such as Settings or Notepad may briefly freeze and the desktop translucent blue selection marquee (DWM composited layer) may temporarily fail to appear. Normal responsiveness returns once startup activity settles.
+
+- **Observed telemetry (2026-12-27, Epinephrine `v20.0.2.194`):** 0 TDRs, 0 SMMU faults, 0 `DEVICE_LOST`, and 0 WARP fallbacks. `C:\ProgramData\Epinephrine\umd_vk.log` recorded **`dwm.exe [vk] SlowPipeline` (228 ms)** (first-draw Turnip shader compilation with no persistent on-disk pipeline cache yet) and simultaneous **`SlowSubmit` stalls in `dwm.exe` (103 ms) and `Explorer.EXE` (92 ms)** at the same timestamp (multi-process contention on the single GPU ring).
+- **Planned follow-ups (Akatsuki Phase 4):** persistent on-disk **`VkPipelineCache`** in `epiumd_vk.dll` and profiling multi-process concurrent GPU submission stalls.
 
 The [install guide](install.md) gives the safe baseline; the [display record](display-investigation.md) explains why full decoder recovery and FIFO causality remain open.
