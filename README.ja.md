@@ -27,6 +27,7 @@
 | [docs/install.ja.md](docs/install.ja.md) | 導入手順、署名、初回起動 |
 | [docs/uboot-multiboot.ja.md](docs/uboot-multiboot.ja.md) | 単体 U-Boot デュアルブートの導入と復旧 |
 | [docs/subsystems.ja.md](docs/subsystems.ja.md) | サブシステム別の技術メモ |
+| [docs/specs/README.ja.md](docs/specs/README.ja.md) | **SM7325 / `spacewar` ハードウェア＆プロトコル完全詳細仕様**（マスターマップ＋全 7 分野） |
 | [docs/known-issues.ja.md](docs/known-issues.ja.md) | 既知の問題、過去のクラッシュ原因、復旧手順 |
 | [docs/oss-roadmap.ja.md](docs/oss-roadmap.ja.md) | 長期の独自 OSS ドライバ化ロードマップ |
 | [docs/display-investigation.ja.md](docs/display-investigation.ja.md) | 旧公式 `qcdxkm7325` 表示調査アーカイブ |

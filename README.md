@@ -27,6 +27,7 @@ Documentation, patch specs, and tooling for running **Windows 11 ARM64 (22H2)** 
 | [docs/install.md](docs/install.md) | Installation, signing, and first boot |
 | [docs/uboot-multiboot.md](docs/uboot-multiboot.md) | Standalone U-Boot dual-boot setup and recovery |
 | [docs/subsystems.md](docs/subsystems.md) | Per-subsystem technical notes |
+| [docs/specs/README.md](docs/specs/README.md) | **Complete SM7325 / `spacewar` hardware & protocol specifications** (master maps + 7 deep-dive specs) |
 | [docs/known-issues.md](docs/known-issues.md) | Known issues, past crash root causes, and recovery |
 | [docs/oss-roadmap.md](docs/oss-roadmap.md) | Long-term open-source driver roadmap |
 | [docs/display-investigation.md](docs/display-investigation.md) | Historical `qcdxkm7325` display investigation archive |
