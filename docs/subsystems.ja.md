@@ -61,6 +61,17 @@
 - **ハードウェア：** Qualcomm **PM8350B HV Haptics** 170 Hz X 軸 LRA（`HAP_CFG` `0x3F0` APID 161 EE0、`HAP_PTN` `0x3F1` APID 162 EE0、読み取り専用 `HAP_BOOST` `0x3F2` APID 40 EE3・`HW_CTRL_FOLLOW=0xE0`）を SPMI PMIC Arbiter v5（`0x50020000`）経由で直接駆動。フェイルクローズ所有権・ID 検証、`Vrms=1270 mV` 連続上限／`3600 mV` プリセット上限、リーキーバケット熱保護、二重ウォッチドッグを搭載。
 - **機能：** 画面タップ・キーボード打鍵フィードバック（ソフトキーボード二重振動抑止付き）、WASAPI ループバック音楽キック連動（最大 30 回/秒・熱ステップダウン付き、`EpiGlyphStudio` と同時稼働）、テスターパッド、トレイ常駐＆自動起動。
 
-## 10. その他
+## 10. デバイスマネージャ未割り当てノード整理（DSDT クリーンアップ用メモ）
+
+現在の DSDT（`v36`）でデバイスマネージャに不明／無効として残る 42 件の正体一覧（実機 `2026-12-28` 確認）：
+
+| グループ | 件数 | 主な ACPI ID（DSDT 名） | 扱い |
+|---|---|---|---|
+| **モデム＆診断一式** | 24 | `QCOM0A1C` (`AMSS`), `QCOM04B4..04BF` / `06D4` (モデム熱 12), `0A6A` (`IPA`), `0A95` (`RMNT`), `0AA2` (`CCID`), `0AD6` (`NRCX`), `0A07/0A08/0A15/0A70`, `06DE/0A12/0A13` (Diag) | モデム未着手のため未使用。非表示にするなら DSDT `_STA=0` |
+| **OSS 置換済み／意図的無効** | 9 | `QCOM0A10` ×5 (`qci2c`), `ADSP\0A0F` (`qcslimbus`), `ADSP\0A22` (`qcadcm`), `QCOM0A5C` (`ARPC`), `QCOM0A1E` (`QSM`) | 音声・Glyph・センサーを独自 OSS 化済み。DSDT `_STA=0` で非表示可（ADSP 子 2 件除く） |
+| **デバッグ／スタブ** | 6 | `QCOM0A56` (`QDSS`), `QCOM0A79` (`QWPP`), `QCOM1120..1122` (`PRT0..2`), `ACPI\SSDE` | ドライバ不要。DSDT `_STA=0` で非表示可 |
+| **未着手機能** | 3 | `QCOM0A6C` (`GPS` / GNSS), `QCOM0AB0` (`NSP0` / CDSP NPU), `QCOM06E5` (`SBTD` / ThermalMgr) | 今後の検証対象（`qcgnss7325.inf` / `qcSubsysThermalMgr.inf` あり） |
+
+## 11. その他
 
 UFS、物理ボタン、充電、USB-PD、USB ホスト OTG、バッテリー残量、スピーカー、`AMIC3`/`AMIC5` マイク、Glyph LED、ADSP 全 5 センサー、および LRA ハプティクスは動作確認済み。USB-C アナログヘッドセット、携帯モデム、GNSS、NFC、カメラ、指紋は未動作または計画中（[oss-roadmap.ja.md](oss-roadmap.ja.md)）。

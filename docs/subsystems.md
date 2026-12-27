@@ -61,6 +61,17 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`, Windows 11 ARM
 - **Hardware:** Qualcomm **PM8350B HV Haptics** 170 Hz X-axis LRA (`HAP_CFG` `0x3F0` APID 161 EE0, `HAP_PTN` `0x3F1` APID 162 EE0, read-only `HAP_BOOST` `0x3F2` APID 40 EE3 with `HW_CTRL_FOLLOW=0xE0`) driven directly over SPMI PMIC Arbiter v5 (`0x50020000`) with fail-closed ownership/ID checks, `Vrms=1270 mV` continuous / `3600 mV` crisp preset caps, leaky-bucket thermal guard, and dual watchdogs.
 - **Features:** Global touch-tap & keyboard-typing feedback (with touch-keyboard dedup), WASAPI loopback music kick sync (up to 30 hits/s with thermal step-down, coexists with `EpiGlyphStudio`), tester pads, and tray/autostart.
 
-## 10. Other Subsystems
+## 10. Device Manager Unbound Nodes (DSDT Cleanup Reference)
+
+Live classification of the 42 unbound / disabled Device Manager entries on DSDT `v36` (`2026-12-28`):
+
+| Group | Count | Key ACPI IDs (DSDT name) | Disposition |
+|---|---|---|---|
+| **Cellular modem & diag** | 24 | `QCOM0A1C` (`AMSS`), `QCOM04B4..04BF` / `06D4` (12 modem thermal), `0A6A` (`IPA`), `0A95` (`RMNT`), `0AA2` (`CCID`), `0AD6` (`NRCX`), `0A07/0A08/0A15/0A70`, `06DE/0A12/0A13` (Diag) | Unused until modem bring-up; hide via DSDT `_STA=0` if desired |
+| **Replaced by OSS / intentionally disabled** | 9 | `QCOM0A10` ×5 (`qci2c`), `ADSP\0A0F` (`qcslimbus`), `ADSP\0A22` (`qcadcm`), `QCOM0A5C` (`ARPC`), `QCOM0A1E` (`QSM`) | Superseded by `spacewar-audio` / `spacewar-glyph` / `spacewar-sensors`; ACPI nodes can be hidden via `_STA=0` |
+| **Debug / stubs** | 6 | `QCOM0A56` (`QDSS`), `QCOM0A79` (`QWPP`), `QCOM1120..1122` (`PRT0..2`), `ACPI\SSDE` | No driver needed; safe to hide via `_STA=0` |
+| **Pending features** | 3 | `QCOM0A6C` (`GPS` / GNSS), `QCOM0AB0` (`NSP0` / CDSP NPU), `QCOM06E5` (`SBTD` / ThermalMgr) | Future bring-up targets (`qcgnss7325.inf` / `qcSubsysThermalMgr.inf` exist) |
+
+## 11. Other Subsystems
 
 UFS, physical buttons, charging, USB-PD, USB host OTG, battery gauge, speakers, `AMIC3`/`AMIC5` mics, Glyph LEDs, all 5 ADSP sensors, and LRA haptics work. USB-C analog headset, cellular modem, GNSS, NFC, cameras, and fingerprint remain unavailable or planned (see [oss-roadmap.md](oss-roadmap.md)).
