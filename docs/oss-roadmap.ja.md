@@ -25,9 +25,11 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 |---|---|---|
 | **単体マルチブート** | `u-boot-spacewar` | 単体 Das U-Boot（`boot_<slot>`）で Android＆Windows 11・Recovery/Fastboot・USB ライブブート |
 | **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア・サイレント BGRT UEFI ＋ DSDT `v36` |
-| **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | 60/90/120 Hz DWM、D3D11 FL 11_0、Vulkan 1.3（Turnip）、`VkPipelineCache` 永続化、GMU DVFS、2 GB アパーチャ、TDR、OLED 消灯復帰 |
+| **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.196`：60/90/120 Hz DWM、D3D11 FL 11_0、Vulkan 1.3（Turnip）、`VkPipelineCache` 永続化、フリーズ監査 KMD/UMD 強化、GMU DVFS、2 GB アパーチャ、TDR、OLED 消灯復帰 |
 | **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | 6 MHz ハードウェア SPB SPI ＋ `GpioInt` IRQ ＋ 画面連動スリープ復帰 |
 | **内蔵オーディオ（スピーカー＆マイク）** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | 独自 OSS PortCls WaveRT（`v1.1.0.1`）：デュアル TFA9873 スピーカー＋WCD9385 デュアルマイク（`AMIC3`＋`AMIC5`）モノラル／ステレオ＆フルデュプレックス |
+| **Glyph LED** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) | 独自 OSS AW21018 KMDF/VHF `LampArray`（`v1.0.0.3`、Windows 11 動的ライティング）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・音楽ビジュアライザー） |
+| **センサー（ADSP SSC）** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | 独自 OSS FastRPC `apps_std` ファイルサーバー（`EpiSensorRpc`）＋ UMDF2 `SensorsCx`（`EpiSensors v1.0.0.1`）：加速度・ジャイロ・地磁気・照度・近接＆360° 自動回転 |
 
 ---
 
@@ -64,12 +66,12 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 - **Qi ワイヤレス充電＆リバース充電**：ADSP `charger_pd` / ワイヤレス充電 IC 制御による 15 W Qi 充電および 5 W リバースワイヤレス充電（バッテリーシェア）対応。
 - **熱管理（`TSENS` / `LMh` / `PMIC`）**：SoC 温度センサーおよび端末・バッテリー熱ゾーンを Windows Thermal Framework へ公開し、高負荷・充電時の安全なサーマル制御を実現。
 
-### Tier 5 — Bluetooth・センサーハブ・ハプティクス・NFC・GNSS（`PLANNED`）
-- **Bluetooth（`btqca` / HCI UART）**：QUPv3 UART 上の Linux `hci_qca` 相当 → Windows `BthMini` / `SerCx2`。
-- **センサーハブ（SLPI / SSC）**：QRTR 上の QMI / SSC クライアント → Windows `SensorsCx`（加速度・ジャイロ・照度・近接 → 自動回転・自動輝度）。
-- **ハプティクス**：SPMI 経由の PM8350B HV ハプティクス（`qcom,hv-haptics@f000`）および RX SoundWire ハプティクス（`pm8350b-swr-haptics`）。
-- **Glyph LED（Nothing Phone (1) 背面 LED アレイ）**：Awinic `aw210xx` I2C LED ドライバ（`0x20`、`GPIO18` イネーブル、12-bit 輝度制御）→ Windows 標準 `LampArray` HID（動的ライティング）や通知・充電ゲージ演出。
-- **NFC & GNSS**：NFC は I2C NCI ドライバ、GNSS は QRTR 上の QMI `LOC` クライアント（`SensorsCx` / 位置情報）。
+### Tier 5 — Bluetooth・センサー・Glyph LED・ハプティクス・NFC・GNSS（`センサー＆Glyph PROVEN` / `その他 PLANNED`）
+- **Glyph LED（`PROVEN`、2026-12-27、[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.3`）**：Awinic AW21018（`0x20`、GPIO4/5 I2C＋GPIO18 EN）→ Windows VHF `LampArray`（動的ライティング）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・バッテリーゲージ・帯域別 AGC 音楽ビジュアライザー）。
+- **センサーハブ（`PROVEN`、2026-12-27、[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) `v1.0.0.1`）**：独自 OSS FastRPC `apps_std` ファイルサーバー（`EpiSensorRpc`）＋ QMI/SSC protobuf UMDF2 `SensorsCx`（`EpiSensors`）で加速度・ジャイロ・地磁気・照度・近接（360° 自動回転・自動輝度）を公開。
+- **Bluetooth（`btqca` / HCI UART、`PLANNED`）**：QUPv3 UART 上の Linux `hci_qca` 相当 → Windows `BthMini` / `SerCx2`。
+- **ハプティクス（`PLANNED`）**：SPMI 経由の PM8350B HV ハプティクス（`qcom,hv-haptics@f000`）および RX SoundWire ハプティクス（`pm8350b-swr-haptics`）。
+- **NFC & GNSS（`PLANNED`）**：NFC は I2C NCI ドライバ、GNSS は QRTR 上の QMI `LOC` クライアント（`SensorsCx` / 位置情報）。
 
 ### Tier 6 — カメラパイプライン・フラッシュ・ハードウェア動画デコード／エンコード（`PLANNED`）
 - **カメラ（`camss` ＋センサー＋ OIS/AF ＋フラッシュ）**：Linux メインライン Qualcomm `camss`（CCI I2C + CSIPHY + CSID + IFE/ISP）＋背面 IMX766（50 MP OIS）/ JN1（50 MP 超広角）/ 前面 IMX471（16 MP）＋ VCM AF/OIS アクチュエータ＋ `qcom,pm8350c-flash-led` フラッシュ／ライト → Windows AVStream（`ks.sys`）カメラドライバ。

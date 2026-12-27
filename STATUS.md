@@ -10,9 +10,11 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`. “Working” 
 |---|---|---|
 | **Multiboot (Das U-Boot)** | Android (LineageOS 24.0) + Windows 11 + Recovery from `boot_<slot>` | Standalone boot without a PC; stock `boot_<slot>` restores cleanly ([guide](docs/uboot-multiboot.md)) |
 | **UEFI / CPU** | All 8 cores, silent `v36 RELEASE` UEFI with Silicium BGRT logo | Use `Mu-Silicium` `main` (`200bed8` or newer) |
-| **Display & GPU** | Open-source **Akatsuki / Epinephrine** (`v20.0.2.195`): 60/90/120 Hz DWM, D3D11 FL 11_0, Vulkan 1.3 (Turnip), persistent `VkPipelineCache`, GMU DVFS, 2 GB aperture, TDR, brightness, 0-nit OLED sleep/wake | `SlowSubmit` stalls eliminated (`v20.0.2.195`, avg W-2b 0.19 ms); protected by automatic WARP / display-only fallback |
+| **Display & GPU** | Open-source **Akatsuki / Epinephrine** (`v20.0.2.196`): 60/90/120 Hz DWM, D3D11 FL 11_0, Vulkan 1.3 (Turnip), persistent `VkPipelineCache`, GMU DVFS, 2 GB aperture, TDR, brightness, 0-nit OLED sleep/wake | `SlowSubmit` stalls eliminated (`v20.0.2.195`) + freeze-audit KMD/UMD hardening (`v20.0.2.196`); automatic WARP / display-only fallback |
 | **Touch** | `spacewar-ft3680 v24.0.0.4` over hardware SPI + `GpioInt` IRQ with display-state sleep/wake | Bit-bang kept as fallback; coexists cleanly with Wi-Fi |
 | **Speakers & Mic** | Independent OSS `spacewar-audio` (`v1.1.0.1`): dual TFA9873 stereo speakers (with protection DSP) + WCD9385 dual-mic (`AMIC3` + `AMIC5`) mono/stereo & full-duplex | Exact mono exclusive 4096-frame & shared capture verified; `AMIC1` silent (`OPEN`, [details](docs/subsystems.md)) |
+| **Glyph LEDs** | Independent OSS [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) (`v1.0.0.3`): AW21018 rear LEDs (`0x20`), Windows 11 Dynamic Lighting (`LampArray`, 15 zones) + `EpiGlyphStudio` (Raw 16ch, Sequencer, Music Visualizer) | Retail `GlobalCurrent=0xA0`, per-channel stock current cap, shared-bus pin-ownership guard |
+| **Sensors** | Independent OSS [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) (`EpiSensorRpc` + `EpiSensors v1.0.0.1`): ADSP SSC FastRPC file server + UMDF2 `SensorsCx` (accel, gyro, mag, ambient light, proximity) | Full 360° Windows auto-rotation & ambient light / proximity verified live; magnetometer uncalibrated |
 | **Battery & Charging** | Cold-boot battery %, voltage, charge rate, and taskbar icon | Uses stock ADSP + Qualcomm PMIC Glink (OSS replacement `PLANNED`) |
 | **Wi-Fi** | Normal speed via `sarv2-allow` + `fwVersion=00816` + DSDT `v32+` | Automated via [spacewar-kit](tools/spacewar-kit/README.md); tied to original driver hash |
 | **Bluetooth** | Discovery, pairing, and headset audio | Separate from internal speaker/mic driver |
@@ -27,7 +29,7 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`. “Working” 
 
 ## Not Working / Out of Scope
 
-- **Not working (`PLANNED` as OSS):** USB-C analog headset, USB host / PD (`URS0`), cellular modem & VoLTE, GNSS, NFC, cameras, sensors ([oss-roadmap.md](docs/oss-roadmap.md)).
+- **Not working (`PLANNED` as OSS):** USB-C analog headset, USB host / PD (`URS0`), haptics, cellular modem & VoLTE, GNSS, NFC, cameras ([oss-roadmap.md](docs/oss-roadmap.md)).
 - **Out of scope:** Under-display optical fingerprint (TrustZone/TEE biometric key boundary).
 
 ## Operational Baseline

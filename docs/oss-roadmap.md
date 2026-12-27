@@ -25,9 +25,11 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 |---|---|---|
 | **Multiboot Bootloader** | `u-boot-spacewar` | Standalone Das U-Boot (`boot_<slot>`) for Android & Windows 11, Recovery/Fastboot, USB live-boot |
 | **UEFI & ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 8-core silent BGRT UEFI + DSDT `v36` |
-| **Display & WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | 60/90/120 Hz DWM, D3D11 FL 11_0, Vulkan 1.3 (Turnip), persistent `VkPipelineCache`, GMU DVFS, 2 GB aperture, TDR, OLED sleep/wake |
+| **Display & WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.196`: 60/90/120 Hz DWM, D3D11 FL 11_0, Vulkan 1.3 (Turnip), persistent `VkPipelineCache`, freeze-audit KMD/UMD hardening, GMU DVFS, 2 GB aperture, TDR, OLED sleep/wake |
 | **Touchscreen** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | Native 6 MHz SPB SPI + `GpioInt` IRQ + display-state sleep/wake |
 | **Internal Audio (Speakers + Mic)** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | Independent PortCls WaveRT driver (`v1.1.0.1`): dual TFA9873 speakers + WCD9385 dual-mic (`AMIC3` + `AMIC5`) mono/stereo & full-duplex |
+| **Glyph LEDs** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) | Independent AW21018 KMDF/VHF `LampArray` driver (`v1.0.0.3`, Windows 11 Dynamic Lighting) + `EpiGlyphStudio` (Raw 16ch, Sequencer, Music Visualizer) |
+| **Sensors (ADSP SSC)** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | Independent FastRPC `apps_std` file server (`EpiSensorRpc`) + UMDF2 `SensorsCx` (`EpiSensors v1.0.0.1`): accel, gyro, mag, ALS, proximity & 360° auto-rotation |
 
 ---
 
@@ -64,12 +66,12 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 - **Qi Wireless & Reverse Wireless Charging:** 15 W Qi wireless charging & 5 W reverse wireless charging (Battery Share) control via ADSP `charger_pd` / wireless charger IC telemetry.
 - **Thermal & Cooling (`TSENS` / `LMh` / `PMIC`):** SoC temperature sensors and battery/skin thermal zones exposed cleanly to Windows Thermal Framework for safe sustained gaming/charging.
 
-### Tier 5 — Bluetooth, Sensors, Haptics & Remaining Peripherals (`PLANNED`)
-- **Bluetooth (`btqca` / HCI UART):** Mainline `hci_qca` over QUPv3 UART → Windows Bluetooth HCI (`BthMini` / `SerCx2`).
-- **Sensors (SLPI / SSC / ADSP Sensor Hub):** QMI / SSC protobuf client over QRTR → Windows `SensorsCx` (accelerometer, gyro, ambient light, proximity → auto-rotation & auto-brightness).
-- **Haptics:** PM8350B HV Haptics over SPMI (`qcom,hv-haptics@f000`) and/or RX SoundWire haptics (`pm8350b-swr-haptics`).
-- **Glyph LEDs (Nothing Phone (1) rear LED array):** Awinic `aw210xx` I2C LED driver (`0x20`, `GPIO18` enable, 12-bit per-LED brightness) → Windows `LampArray` HID (Dynamic Lighting) / custom notification & charging-meter control.
-- **NFC & GNSS:** I2C NCI driver for NFC; QMI `LOC` client over QRTR for GNSS (`SensorsCx` / Geolocation).
+### Tier 5 — Bluetooth, Sensors, Glyph LEDs, Haptics & Remaining Peripherals (`Sensors & Glyph PROVEN` / `Others PLANNED`)
+- **Glyph LEDs (`PROVEN`, 2026-12-27, [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.3`):** Awinic AW21018 (`0x20`, GPIO4/5 I2C + GPIO18 EN) → Windows VHF `LampArray` (Dynamic Lighting) + `EpiGlyphStudio` (Raw 16ch, Sequencer, Battery gauge, per-band AGC Music Visualizer).
+- **Sensors (`PROVEN`, 2026-12-27, [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) `v1.0.0.1`):** Independent FastRPC `apps_std` file server (`EpiSensorRpc`) + QMI/SSC protobuf UMDF2 `SensorsCx` (`EpiSensors`) exposing accel, gyro, mag, ambient light, and proximity (360° auto-rotation & auto-brightness).
+- **Bluetooth (`btqca` / HCI UART, `PLANNED`):** Mainline `hci_qca` over QUPv3 UART → Windows Bluetooth HCI (`BthMini` / `SerCx2`).
+- **Haptics (`PLANNED`):** PM8350B HV Haptics over SPMI (`qcom,hv-haptics@f000`) and/or RX SoundWire haptics (`pm8350b-swr-haptics`).
+- **NFC & GNSS (`PLANNED`):** I2C NCI driver for NFC; QMI `LOC` client over QRTR for GNSS (`SensorsCx` / Geolocation).
 
 ### Tier 6 — Camera Pipeline, Flash & Hardware Video Codec (`PLANNED`)
 - **Cameras (`camss` + sensors + OIS/AF + Flash):** Mainline Qualcomm `camss` (CCI I2C + CSIPHY + CSID + IFE/ISP) + rear IMX766 (50 MP OIS) / JN1 (50 MP ultrawide) / front IMX471 (16 MP) sensors + VCM autofocus/OIS actuators + `qcom,pm8350c-flash-led` torch/flash → Windows AVStream (`ks.sys`) camera driver.

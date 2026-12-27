@@ -42,6 +42,18 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`, Windows 11 ARM
 - **Working:** USB gadget mode exposes Windows/ESP for offline servicing (shut down phone Windows first).
 - **Not working:** USB host (`URS0` not enumerated) and USB-PD negotiation. Missing UCSI `_DEP` is the leading hypothesis (**unproven**).
 
-## 7. Other Subsystems
+## 7. Glyph LEDs (`spacewar-glyph`, `PROVEN`)
 
-UFS, physical buttons, charging, battery gauge, speakers, and `AMIC3`/`AMIC5` mics work. USB-C analog headset, cellular modem, GNSS, NFC, cameras, sensors, and fingerprint remain unavailable or planned (see [oss-roadmap.md](oss-roadmap.md)).
+- **Driver & Studio:** [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) (`v1.0.0.3`, `ROOT\EPIGLYPH`, zero DSDT edits).
+- **Hardware:** Awinic **AW21018** (`0x20`, chip ID `0x02`) over open-drain TLMM GPIO4/5 I2C + GPIO18 enable (15 white zones + `ch16` red recording LED), retail `GlobalCurrent=0xA0` with per-channel `GCCR*SL` stock-current protection cap and fail-closed pin-ownership guard on every clock edge.
+- **Windows integration:** Native Virtual HID Framework (**VHF**) `LampArray` for Windows 11 Dynamic Lighting (Gamma 2.2) plus direct IOCTL (`\\.\EpiGlyph`) and native ARM64 Direct2D **`EpiGlyphStudio`** (Raw 16ch PWM+DC scaling, Step Sequencer, Battery gauge, and per-band AGC Hyper Music Visualizer).
+
+## 8. Sensors (`spacewar-sensors`, `PROVEN`)
+
+- **Stack:** [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) — independent OSS two-driver stack without `qcSensors.dll` or Qualcomm FastRPC:
+  1. **`EpiSensorRpc.sys` (`ROOT\EPISENSORRPC`):** Serves staged `/vendor/etc/sensors` + `/mnt/vendor/persist/sensors` + virtual `/sys/devices/soc0/*` over `\Device\GLINK` (`fastrpcglink-apps-dsp`, APPS SMMU SID `0x1803` → CB38 bypass) via `adsp_default_listener` / `apps_std`.
+  2. **`EpiSensors.dll` (`v1.0.0.1`, `ROOT\EPISENSORS`, UMDF2 `SensorsCx0102`):** Connects directly to ADSP `SNS_CLIENT_SVC (0x190)` over `\\.\IPC` and exposes all 5 physical sensors (`ICM4x6xx` accel/gyro, `MMC56x3x` uncalibrated mag, `Sensortek STK32660` ambient light & proximity) to Windows WinRT and `SensorService` (full 360° auto-rotation & ambient light verified live).
+
+## 9. Other Subsystems
+
+UFS, physical buttons, charging, battery gauge, speakers, `AMIC3`/`AMIC5` mics, Glyph LEDs, and all 5 ADSP sensors work. USB-C analog headset, haptics, cellular modem, GNSS, NFC, cameras, and fingerprint remain unavailable or planned (see [oss-roadmap.md](oss-roadmap.md)).

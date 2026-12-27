@@ -42,6 +42,18 @@
 - **動作：** USB ガジェットモードで Windows / ESP を PC へ公開しオフライン保守可能（先に電話の Windows を終了すること）。
 - **未動作：** USB ホスト（`URS0` 未列挙）と USB-PD ネゴシエーション。UCSI への `_DEP` 不足が最有力仮説（**未確定**）。
 
-## 7. その他
+## 7. Glyph LED（`spacewar-glyph`、`PROVEN`）
 
-UFS、物理ボタン、充電、バッテリー残量、スピーカー、`AMIC3`/`AMIC5` マイクは動作確認済み。USB-C アナログヘッドセット、携帯モデム、GNSS、NFC、カメラ、センサー、指紋は未動作または計画中（[oss-roadmap.ja.md](oss-roadmap.ja.md)）。
+- **ドライバ＆アプリ：** [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)（`v1.0.0.3`、`ROOT\EPIGLYPH`、DSDT 無変更）。
+- **ハードウェア：** Awinic **AW21018**（`0x20`、チップ ID `0x02`）を TLMM GPIO4/5 オープンドレイン I2C＋GPIO18 イネーブルで制御（白色 15 ゾーン＋`ch16` 赤色録画 LED）。純正輝度 `GlobalCurrent=0xA0`、チャンネル別 `GCCR*SL` 上限保護、および全エッジでのピン所有権チェック（共有バス保護）を搭載。
+- **Windows 連携：** Virtual HID Framework（**VHF**）による Windows 11 動的ライティング（`LampArray`・Gamma 2.2）と、直接 IOCTL（`\\.\EpiGlyph`）＋ ARM64 ネイティブ Direct2D アプリ **`EpiGlyphStudio`**（Raw 16ch PWM+DC 制御・シーケンサー・バッテリーゲージ・帯域別 AGC 音楽ビジュアライザー）。
+
+## 8. センサー（`spacewar-sensors`、`PROVEN`）
+
+- **構成：** [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) — `qcSensors.dll` や Qualcomm FastRPC を使わない独自 OSS 2 段スタック：
+  1. **`EpiSensorRpc.sys`（`ROOT\EPISENSORRPC`）：** `\Device\GLINK`（`fastrpcglink-apps-dsp`、APPS SMMU SID `0x1803` → CB38 bypass）上で `adsp_default_listener` / `apps_std` を実装し、`/vendor/etc/sensors`・`/mnt/vendor/persist/sensors`・仮想 `/sys/devices/soc0/*` を ADSP `sensor_pd` へ配信。
+  2. **`EpiSensors.dll`（`v1.0.0.1`、`ROOT\EPISENSORS`、UMDF2 `SensorsCx0102`）：** `\\.\IPC` 経由で ADSP `SNS_CLIENT_SVC (0x190)` へ直接接続し、全 5 物理センサー（`ICM4x6xx` 加速度／ジャイロ、`MMC56x3x` 未キャリブレーション地磁気、`Sensortek STK32660` 照度／近接）を Windows WinRT および `SensorService` へ公開（360° 自動回転・照度・近接を実機確認済み）。
+
+## 9. その他
+
+UFS、物理ボタン、充電、バッテリー残量、スピーカー、`AMIC3`/`AMIC5` マイク、Glyph LED、および ADSP 全 5 センサーは動作確認済み。USB-C アナログヘッドセット、ハプティクス、携帯モデム、GNSS、NFC、カメラ、指紋は未動作または計画中（[oss-roadmap.ja.md](oss-roadmap.ja.md)）。
