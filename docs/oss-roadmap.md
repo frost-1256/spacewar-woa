@@ -3,7 +3,7 @@ English | [日本語](oss-roadmap.ja.md)
 
 # Full Independent Open-Source Driver Roadmap — spacewar (SM7325)
 
-Snapshot: **2026-12-27**, Nothing Phone (1) A063 / SM7325 (`spacewar`).
+Snapshot: **2026-12-28**, Nothing Phone (1) A063 / SM7325 (`spacewar`).
 
 This document records the long-term architectural roadmap whose ultimate goal is to bring up **virtually every hardware feature on the Nothing Phone (1)** on Windows 11 ARM64 — writing **independent open-source drivers based on reverse engineering** and mainline Linux (`sm7325` / `kodiak` / `sc7280`) hardware descriptions wherever needed, stopping only at true hardware/TrustZone walls (such as under-display optical fingerprint TEE attestation).
 
@@ -31,6 +31,7 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 | **Glyph LEDs** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) | Independent AW21018 KMDF/VHF `LampArray` driver (`v1.0.0.3`, Windows 11 Dynamic Lighting) + `EpiGlyphStudio` (Raw 16ch, Sequencer, Music Visualizer) |
 | **Sensors (ADSP SSC)** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | Independent FastRPC `apps_std` file server (`EpiSensorRpc`) + UMDF2 `SensorsCx` (`EpiSensors v1.0.0.1`): accel, gyro, mag, ALS, proximity & 360° auto-rotation |
 | **Haptics (PM8350B LRA)** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | Independent SPMI Arbiter v5 KMDF driver (`EpiHaptics v1.0.0.3`) + `EpiHapticsStudio` (`v1.0.0.2`): 170 Hz LRA touch/typing feedback & music kick sync |
+| **USB-C PD / OTG & Charging** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | Independent KMDF driver (`EpiPort v1.0.0.4`) + `EpiPortStudio` (`v1.0.0.1`): UCSI PD contract, automatic OTG role switch (`UrsCx`), 50–100% charge limit, bypass charging, 24h graphs |
 
 ---
 
@@ -61,11 +62,9 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 3. **PIL / PAS Subsystem Loader** — mainline `qcom_q6v5_pas` equivalent (TrustZone PAS SMC authentication + ELF segment loader + SSR crash recovery, reusing Akatsuki's SMC infrastructure).
 4. **QRTR (Qualcomm IPC Router)** — mainline `net/qrtr` equivalent (required for QMI services: Modem, Sensors, Thermal, GNSS).
 
-### Tier 4 — Power, Battery Gauge, USB-PD / UCSI, Wireless Charging & Thermal (`PLANNED`)
-- **Replaces:** `qcpmicglink7325`, `qcbattmngr`, `qcbcl`, proprietary UCSI plumbing.
-- **Battery, USB-PD & OTG:** Mainline `qcom_battmgr` + `pmic_glink_altmode` over OSS GLINK (`PMIC_RTR_ADSP_APPS`) → Windows Battery Miniclass (`BattC`) + Windows UCSI Class Extension (`UcmUcsiCx`, USB-PD 3.0 / PPS fast charging status & role switching) + USB Host / OTG (`URS0`) enablement, plus custom charge-limit (e.g. 80%) and PD diagnostics.
-- **Qi Wireless & Reverse Wireless Charging:** 15 W Qi wireless charging & 5 W reverse wireless charging (Battery Share) control via ADSP `charger_pd` / wireless charger IC telemetry.
-- **Thermal & Cooling (`TSENS` / `LMh` / `PMIC`):** SoC temperature sensors and battery/skin thermal zones exposed cleanly to Windows Thermal Framework for safe sustained gaming/charging.
+### Tier 4 — Power, Battery Gauge, USB-PD / UCSI, Wireless Charging & Thermal (`EpiPort Control PROVEN` / `Full BattC & Thermal PLANNED`)
+- **Control & OTG (`PROVEN`, 2026-12-28, [spacewar-port](https://github.com/frost-1256/spacewar-port) `v1.0.0.4` + `EpiPortStudio v1.0.0.1`):** Independent KMDF driver over `qcpmicglink` + `UrsCx` providing UCSI PD contract telemetry, automatic USB-C OTG role switching, 50–100% charge limit, hardware bypass charging, 15%/3550 mV safety floor, and 24h battery/power graphs.
+- **Full proprietary replacement (`PLANNED`):** Replace `qcpmicglink7325` / `qcbattminiclass` / `qcbcl` directly over OSS GLINK (`BattC` + `UcmUcsiCx`), plus 15 W Qi / 5 W reverse wireless charging and Windows Thermal Framework (`TSENS` / `LMh`).
 
 ### Tier 5 — Bluetooth, Sensors, Glyph LEDs, Haptics & Remaining Peripherals (`Sensors, Glyph & Haptics PROVEN` / `Others PLANNED`)
 - **Glyph LEDs (`PROVEN`, 2026-12-27, [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.3`):** Awinic AW21018 (`0x20`, GPIO4/5 I2C + GPIO18 EN) → Windows VHF `LampArray` (Dynamic Lighting) + `EpiGlyphStudio` (Raw 16ch, Sequencer, Battery gauge, per-band AGC Music Visualizer).

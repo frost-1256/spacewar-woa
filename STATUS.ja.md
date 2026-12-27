@@ -2,7 +2,7 @@
 
 # 動作状況 — Windows 11 22H2 / spacewar
 
-スナップショット：**2026-12-27** — Nothing Phone (1) `A063` / `SM7325`。「動作」は現構成の実機確認を指し、認証や長期耐久性を保証するものではありません。
+スナップショット：**2026-12-28** — Nothing Phone (1) `A063` / `SM7325`。「動作」は現構成の実機確認を指し、認証や長期耐久性を保証するものではありません。
 
 ## 動作する機能
 
@@ -16,10 +16,10 @@
 | **Glyph LED** | 独自 OSS [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)（`v1.0.0.3`）：背面 AW21018（`0x20`）、Windows 11 動的ライティング（`LampArray` 15 ゾーン）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・音楽ビジュアライザー） | 純正輝度 `GlobalCurrent=0xA0`、チャンネル別電流上限保護、共有バスピン監視あり |
 | **センサー** | 独自 OSS [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)（`EpiSensorRpc`＋`EpiSensors v1.0.0.1`）：ADSP SSC FastRPC ファイルサーバー＋UMDF2 `SensorsCx`（加速度・ジャイロ・地磁気・照度・近接） | Windows 360° 自動回転・照度・近接を実機確認済み（地磁気のみ未キャリブレーション） |
 | **ハプティクス（LRA）** | 独自 OSS [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)（`EpiHaptics v1.0.0.3`＋`EpiHapticsStudio v1.0.0.2`）：SPMI Arbiter v5 経由の PM8350B HV Haptics（170 Hz X 軸 LRA） | 画面タップ・打鍵振動、最大 30 回/秒の音楽キック連動（熱ステップダウン付き）、`Vrms`・ウォッチドッグ保護 |
-| **バッテリー＆充電** | コールドブートから残量 %・電圧・充電電力・タスクバー表示＋USB-PD 急速充電（`qcusbcucsi`＋`UrsSynopsys`） | 純正 ADSP＋Qualcomm PMIC Glink / UCSI 使用（OSS 化 `PLANNED`）。休止状態は無効（`powercfg /h off`）を維持 |
+| **バッテリー・充電・USB-C** | 独自 OSS [spacewar-port](https://github.com/frost-1256/spacewar-port)（`EpiPort v1.0.0.4`＋`EpiPortStudio v1.0.0.1`）＋ `UrsSynopsys` / `USBXHCI`：電力・24時間推移グラフ、USB-PD 契約表示、50〜100% 充電上限、ハードウェア給電パススルー、USB-C OTG 自動ロール切替 | 15% / 3550 mV 下限保護付き。休止状態は無効（`powercfg /h off`）を維持。端子は物理 USB 2.0 のみ（DP Alt-Mode なし） |
 | **Wi-Fi** | `sarv2-allow` ＋ `fwVersion=00816` ＋ DSDT `v32+` で通常速度稼働 | [spacewar-kit](tools/spacewar-kit/README.ja.md) で自動化可能。原本ハッシュ一致が前提 |
 | **Bluetooth** | 検出・ペアリング・ヘッドセット音声が動作 | 内蔵スピーカー／マイクとは別経路 |
-| **USB ホスト（OTG）・PD・ガジェット** | USB-C ホスト／OTG（`qcusbcucsi`＋`UrsSynopsys`＋`QcXhciFilter`/`USBXHCI`、`OsDefaultRoleSwitchMode=1`）、USB-PD 急速充電、U-Boot USB ガジェット保守 | 外付け USB キーボード＋VBUS 給電を実機確認済み。端子はハードウェア上 USB 2.0 のみ（DP Alt-Mode なし） |
+| **UFS・物理ボタン** | 内蔵 UFS 起動・音量／電源ボタン | タッチキーボード自動表示のため `HID\CONVERTEDDEVICE&COL01` のみ無効化推奨（`spacewar-apply.ps1 -DisableVirtualButtonKeyboard`） |
 
 ## 作業中
 

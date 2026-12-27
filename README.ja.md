@@ -16,7 +16,7 @@
 | **Glyph LED** | 動作 | 独自 OSS **[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)**：15 ゾーン `LampArray`（動的ライティング）＋ `EpiGlyphStudio`（音楽連動・無音時バッテリー表示・トレイ自動起動） |
 | **センサー** | 動作 | 独自 OSS **[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)**：WinRT 6 センサー（加速度・ジャイロ・磁気・照度・近接・姿勢）＋ 360° 自動回転 |
 | **ハプティクス** | 動作 | 独自 OSS **[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)**：PM8350B 170 Hz LRA ＋ `EpiHapticsStudio`（タップ／打鍵・最大 30 hits/s 音楽連動） |
-| **バッテリー・USB-C** | 動作 | 残量 %・充電状態、USB-PD 急速充電、USB-C OTG ホスト（`USBXHCI`＋5V VBUS）、Wi-Fi、Bluetooth、ボタン、UFS |
+| **バッテリー・USB-C** | 動作 | 独自 OSS **[spacewar-port](https://github.com/frost-1256/spacewar-port)**（`EpiPort`＋`EpiPortStudio`）：リアルタイム電力＆24時間推移グラフ、USB-PD 契約表示、80% 充電上限、給電パススルー、USB-C OTG 自動切替。Wi-Fi、Bluetooth、ボタン、UFS |
 | **未動作** | — | 表示の深い待機／休止状態（Hibernate は OFF 推奨）、USB-C アナログヘッドセット、携帯モデム、カメラ、GNSS、NFC。**指紋認証は対象外** |
 
 ## ドキュメント
@@ -44,6 +44,7 @@
 - [frost-1256/spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) — 独自 OSS Glyph LED ドライバ（`LampArray`）＆ `EpiGlyphStudio`
 - [frost-1256/spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) — 独自 OSS FastRPC（`EpiSensorRpc`）＆ UMDF（`EpiSensors`）センサー群
 - [frost-1256/spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) — 独自 OSS PM8350B LRA ハプティクスドライバ＆ `EpiHapticsStudio`
+- [frost-1256/spacewar-port](https://github.com/frost-1256/spacewar-port) — 独自 OSS USB-C PD / OTG 自動切替・80% 充電上限・給電パススルードライバ＆ `EpiPortStudio`
 
 ## 範囲と注意
 

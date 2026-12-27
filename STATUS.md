@@ -2,7 +2,7 @@ English | [日本語](STATUS.ja.md)
 
 # Device Status — Windows 11 22H2 / spacewar
 
-Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`. “Working” means demonstrated on real hardware; it does not imply certification or long-term endurance guarantees.
+Snapshot: **2026-12-28** — Nothing Phone (1) `A063` / `SM7325`. “Working” means demonstrated on real hardware; it does not imply certification or long-term endurance guarantees.
 
 ## Working
 
@@ -16,11 +16,10 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`. “Working” 
 | **Glyph LEDs** | Independent OSS [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) (`v1.0.0.3`): AW21018 rear LEDs (`0x20`), Windows 11 Dynamic Lighting (`LampArray`, 15 zones) + `EpiGlyphStudio` (Raw 16ch, Sequencer, Music Visualizer) | Retail `GlobalCurrent=0xA0`, per-channel stock current cap, shared-bus pin-ownership guard |
 | **Sensors** | Independent OSS [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) (`EpiSensorRpc` + `EpiSensors v1.0.0.1`): ADSP SSC FastRPC file server + UMDF2 `SensorsCx` (accel, gyro, mag, ambient light, proximity) | Full 360° Windows auto-rotation & ambient light / proximity verified live; magnetometer uncalibrated |
 | **Haptics (LRA)** | Independent OSS [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) (`EpiHaptics v1.0.0.3` + `EpiHapticsStudio v1.0.0.2`): PM8350B HV Haptics (170 Hz X-axis LRA) over SPMI Arbiter v5 | Touch/typing haptic feedback, up to 30 hits/s music kick sync with thermal step-down, `Vrms`/watchdog protection |
-| **Battery & Charging** | Cold-boot battery %, voltage, charge rate, taskbar icon, and USB-PD charging (`qcusbcucsi` + `UrsSynopsys`) | Uses stock ADSP + Qualcomm PMIC Glink / UCSI (OSS replacement `PLANNED`); keep Hibernate disabled (`powercfg /h off`) |
+| **Battery, Charging & USB-C** | Independent OSS [spacewar-port](https://github.com/frost-1256/spacewar-port) (`EpiPort v1.0.0.4` + `EpiPortStudio v1.0.0.1`) over ADSP PMIC GLINK / UCSI + `UrsSynopsys` / `USBXHCI`: live telemetry, 24h graphs, USB-PD contract, 50–100% charge limit, hardware bypass charging, automatic USB-C OTG role switch | Hardware 15% / 3550 mV safety floor; keep Hibernate disabled (`powercfg /h off`); USB-C is hardware USB 2.0 only (no DP Alt-Mode) |
 | **Wi-Fi** | Normal speed via `sarv2-allow` + `fwVersion=00816` + DSDT `v32+` | Automated via [spacewar-kit](tools/spacewar-kit/README.md); tied to original driver hash |
 | **Bluetooth** | Discovery, pairing, and headset audio | Separate from internal speaker/mic driver |
-| **UFS & Physical Buttons** | Internal UFS boot and physical volume/power buttons | — |
-| **USB Host (OTG), PD & Gadget** | USB-C host/OTG (`qcusbcucsi` + `UrsSynopsys` + `QcXhciFilter` / `USBXHCI`, `OsDefaultRoleSwitchMode=1`), USB-PD fast charging, plus U-Boot USB gadget servicing | External USB keyboard & VBUS verified live; USB-C is hardware USB 2.0 only (no DP Alt-Mode) |
+| **UFS & Physical Buttons** | Internal UFS boot and physical volume/power buttons | Disable `HID\CONVERTEDDEVICE&COL01` only (`spacewar-apply.ps1 -DisableVirtualButtonKeyboard`) so Windows 11 auto touch keyboard pops up |
 
 ## In Progress
 

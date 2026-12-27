@@ -10,7 +10,7 @@
 - Windows 11 ARM64 **22H2** イメージ（`install.wim` / `.esd`）と展開ツール（`dism`, `bcdboot`）。
 - **SM7325（Kodiak）ベースドライバパック：** [woa-a52s/windows_silicon_qcom_kodiak](https://github.com/woa-a52s/windows_silicon_qcom_kodiak)（[patches/patches.json](../patches/patches.json) とハッシュ一致）。
 - **UEFI：** [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) の `Mu-spacewar.img` / `Mu-spacewar.bin`（`main` または `v36 RELEASE` サイレント BGRT ビルド・DSDT `v36` 同梱）。
-- **OSS ドライバ：** [akatsuki](https://github.com/frost-1256/akatsuki)（表示・GPU）、[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)（タッチ）、[spacewar-audio](https://github.com/frost-1256/spacewar-audio)（スピーカー＆マイク）、および任意の [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)（Glyph LED）、[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)（6 センサー＋360° 自動回転）、[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)（LRA バイブ）。
+- **OSS ドライバ：** [akatsuki](https://github.com/frost-1256/akatsuki)（表示・GPU）、[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)（タッチ）、[spacewar-audio](https://github.com/frost-1256/spacewar-audio)（スピーカー＆マイク）、および任意の [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)（Glyph LED）、[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)（6 センサー＋360° 自動回転）、[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)（LRA バイブ）、[spacewar-port](https://github.com/frost-1256/spacewar-port)（USB-C PD/OTG・80% 上限・給電パススルー）。
 - Python 3（`apply_patches.py` 用）、WDK 署名ツール（`inf2cat`, `signtool`）、自分のテスト署名証明書。
 - 既存環境からの再インストール時は、先に [tools/spacewar-kit/](../tools/spacewar-kit/README.ja.md) で重要レジストリを退避しておく。
 
@@ -90,11 +90,11 @@ powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-doctor.ps1 
    powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-apply.ps1 -Local `
      -TestCertCer "C:\certs\spacewar_test.cer" -EpinephrineInf "C:\epinephrine\Epinephrine.inf"
    ```
-2. **任意の OSS ドライバ導入：** 各リポジトリの README に従い [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)・[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)・[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) を導入します（センサーには ADSP 稼働が必要）。
+2. **任意の OSS ドライバ導入：** 各リポジトリの README に従い [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)・[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)・[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)・[spacewar-port](https://github.com/frost-1256/spacewar-port) を導入します（センサー・充電制御には ADSP 稼働が必要）。
 3. **確認チェックリスト（`spacewar-doctor.ps1`）：**
    - 全 8 コア稼働、カーネルデバッグ OFF、休止状態 OFF、旧公式 `qcdxkm7325` が無効（`ConfigFlags=1`）。
    - **Epinephrine** で表示稼働（60/90/120 Hz・輝度調整・OLED 消灯復帰）。
-   - タッチ、Wi-Fi、Bluetooth、スピーカー／マイク、バッテリー残量 %、導入済み OSS ドライバ（`EpiGlyph` / `EpiSensors` / `EpiHaptics`）が動作。
+   - タッチ、Wi-Fi、Bluetooth、スピーカー／マイク、バッテリー残量 %、導入済み OSS ドライバ（`EpiGlyph` / `EpiSensors` / `EpiHaptics` / `EpiPort`）が動作。
    - USB ガジェットモードで `WIN` と `ESP` にオフラインアクセスできる。
 
 ## 7. 安全な保守とトラブルシューティング

@@ -3,7 +3,7 @@
 
 # 完全オープンソース・独自ドライバ化ロードマップ — spacewar (SM7325)
 
-スナップショット：**2026-12-27**、Nothing Phone (1) A063 / SM7325（`spacewar`）。
+スナップショット：**2026-12-28**、Nothing Phone (1) A063 / SM7325（`spacewar`）。
 
 本文書の最終目標は、TrustZone / TEE 等の越えられないハードウェア障壁（画面内光学指紋認証の生体鍵境界など）を除き、**Nothing Phone (1) のほぼすべてのハードウェア機能を Windows 11 ARM64 上で動作させること**である。**[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** と同じ手法（Linux メインライン `sm7325` / `kodiak` / `sc7280` のハードウェア記述・レジスタ仕様・リバースエンジニアリングによるプロトコル解析）を用い、必要なドライバを可能な限りすべてリバースエンジニアリングに基づく独自の OSS 実装で書き直す全体ロードマップを記録する。
 
@@ -31,6 +31,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 | **Glyph LED** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) | 独自 OSS AW21018 KMDF/VHF `LampArray`（`v1.0.0.3`、Windows 11 動的ライティング）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・音楽ビジュアライザー） |
 | **センサー（ADSP SSC）** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | 独自 OSS FastRPC `apps_std` ファイルサーバー（`EpiSensorRpc`）＋ UMDF2 `SensorsCx`（`EpiSensors v1.0.0.1`）：加速度・ジャイロ・地磁気・照度・近接＆360° 自動回転 |
 | **ハプティクス（PM8350B LRA）** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | 独自 OSS SPMI Arbiter v5 KMDF ドライバ（`EpiHaptics v1.0.0.3`）＋ `EpiHapticsStudio`（`v1.0.0.2`）：170 Hz LRA タップ／打鍵振動＆音楽キック連動 |
+| **USB-C PD / OTG・充電制御** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | 独自 OSS KMDF ドライバ（`EpiPort v1.0.0.4`）＋ `EpiPortStudio`（`v1.0.0.1`）：UCSI PD 契約表示・OTG 自動切替（`UrsCx`）・50〜100% 充電上限・給電パススルー・24時間推移グラフ |
 
 ---
 
@@ -61,11 +62,9 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 3. **PIL / PAS サブシステムローダ**：Linux `qcom_q6v5_pas` 相当（Akatsuki の SMC 基盤を流用した TZ PAS 認証・ELF ローダ・SSR 復旧）。
 4. **QRTR（Qualcomm IPC Router）**：Linux `net/qrtr` 相当（Modem / Sensors / Thermal / GNSS の QMI 通信基盤）。
 
-### Tier 4 — 電源・バッテリー残量・USB-PD / UCSI・ワイヤレス充電・熱制御（`PLANNED`）
-- **置換対象**：`qcpmicglink7325` / `qcbattmngr` / `qcbcl` / UCSI プロプラ鎖。
-- **バッテリー・USB-PD・OTG ホスト**：OSS GLINK（`PMIC_RTR_ADSP_APPS`）上に Linux `qcom_battmgr` + `pmic_glink_altmode` 相当を実装し、Windows Battery Miniclass（`BattC`）＋ `UcmUcsiCx`（USB-PD 3.0 / PPS 急速充電状態・ロール切替）＋ USB ホスト / OTG（`URS0`）へ接続。80% 充電制限や PD 診断も実装可能。
-- **Qi ワイヤレス充電＆リバース充電**：ADSP `charger_pd` / ワイヤレス充電 IC 制御による 15 W Qi 充電および 5 W リバースワイヤレス充電（バッテリーシェア）対応。
-- **熱管理（`TSENS` / `LMh` / `PMIC`）**：SoC 温度センサーおよび端末・バッテリー熱ゾーンを Windows Thermal Framework へ公開し、高負荷・充電時の安全なサーマル制御を実現。
+### Tier 4 — 電源・バッテリー残量・USB-PD / UCSI・ワイヤレス充電・熱制御（`EpiPort 制御層 PROVEN` / `BattC 完全置換・熱管理 PLANNED`）
+- **充電制御＆USB-C OTG（`PROVEN`、2026-12-28、[spacewar-port](https://github.com/frost-1256/spacewar-port) `v1.0.0.4`＋`EpiPortStudio v1.0.0.1`）**：`qcpmicglink`＋`UrsCx` 上の独自 OSS KMDF ドライバにより、UCSI PD 契約表示・USB-C OTG 自動切替・50〜100% 充電上限・ハードウェア給電パススルー・15%/3550 mV 下限保護・24時間グラフを実現。
+- **完全 OSS 置換（`PLANNED`）**：OSS GLINK 上での `qcpmicglink7325` / `qcbattminiclass` / `qcbcl` 置換（`BattC`＋`UcmUcsiCx`）、15 W Qi / 5 W リバース充電、Windows Thermal Framework（`TSENS` / `LMh`）。
 
 ### Tier 5 — Bluetooth・センサー・Glyph LED・ハプティクス・NFC・GNSS（`センサー＆Glyph＆ハプティクス PROVEN` / `その他 PLANNED`）
 - **Glyph LED（`PROVEN`、2026-12-27、[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.3`）**：Awinic AW21018（`0x20`、GPIO4/5 I2C＋GPIO18 EN）→ Windows VHF `LampArray`（動的ライティング）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・バッテリーゲージ・帯域別 AGC 音楽ビジュアライザー）。

@@ -10,7 +10,7 @@ Guide for **Windows 11 ARM64 (22H2)** on **Nothing Phone (1)** (`A063` / `spacew
 - Windows 11 ARM64 **22H2** image (`install.wim` / `.esd`) and Windows servicing tools (`dism`, `bcdboot`).
 - **Base SM7325 (Kodiak) driver pack:** [woa-a52s/windows_silicon_qcom_kodiak](https://github.com/woa-a52s/windows_silicon_qcom_kodiak) (verified against [patches/patches.json](../patches/patches.json)).
 - **UEFI:** `Mu-spacewar.img` / `Mu-spacewar.bin` from [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) (`main` or `v36 RELEASE` silent BGRT build; includes DSDT `v36`).
-- **Open-source drivers:** [akatsuki](https://github.com/frost-1256/akatsuki) (display & GPU), [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) (touch), [spacewar-audio](https://github.com/frost-1256/spacewar-audio) (speakers & mic), and optional [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) (Glyph LEDs), [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) (6 sensors + 360° rotation), and [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) (LRA vibration).
+- **Open-source drivers:** [akatsuki](https://github.com/frost-1256/akatsuki) (display & GPU), [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) (touch), [spacewar-audio](https://github.com/frost-1256/spacewar-audio) (speakers & mic), and optional [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) (Glyph LEDs), [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) (6 sensors + 360° rotation), [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) (LRA vibration), and [spacewar-port](https://github.com/frost-1256/spacewar-port) (USB-C PD/OTG, charge limit & bypass).
 - Python 3 (for `apply_patches.py`), WDK catalog/signing tools (`inf2cat`, `signtool`), and your own private test-signing certificate.
 - If reinstalling over an existing setup, snapshot critical registry keys first with [tools/spacewar-kit/](../tools/spacewar-kit/README.md).
 
@@ -90,11 +90,11 @@ Import your **public** test certificate (`.cer`, never the private key) into the
    powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-apply.ps1 -Local `
      -TestCertCer "C:\certs\spacewar_test.cer" -EpinephrineInf "C:\epinephrine\Epinephrine.inf"
    ```
-2. **Install optional OSS drivers:** Install [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph), [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors), and [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) following each repository's README (requires ADSP active for sensors).
+2. **Install optional OSS drivers:** Install [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph), [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors), [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics), and [spacewar-port](https://github.com/frost-1256/spacewar-port) following each repository's README (requires ADSP active for sensors & charging control).
 3. **Verify baseline (`spacewar-doctor.ps1`):**
    - All 8 CPU cores active, kernel debugging OFF, Hibernate OFF, legacy `qcdxkm7325` disabled (`ConfigFlags=1`).
    - Display running on **Epinephrine** (60/90/120 Hz, brightness, OLED sleep/wake).
-   - Touch, Wi-Fi, Bluetooth, speakers/mic, battery %, and any installed OSS drivers (`EpiGlyph`, `EpiSensors`, `EpiHaptics`) working.
+   - Touch, Wi-Fi, Bluetooth, speakers/mic, battery %, and any installed OSS drivers (`EpiGlyph`, `EpiSensors`, `EpiHaptics`, `EpiPort`) working.
    - USB gadget mode can expose `WIN` and `ESP` for offline recovery.
 
 ## 7. Safe Servicing & Troubleshooting

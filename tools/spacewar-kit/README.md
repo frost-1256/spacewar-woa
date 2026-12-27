@@ -12,7 +12,7 @@ Never exports or stores user passwords, private keys, certificates, or proprieta
 |---|---|---|
 | `spacewar-backup.ps1` | Exports the critical registry keys lost across `dism /Export-Driver` (`QcTrEE\Parameters`, `PILC (QCOM06E0)`, `WPSS (QCOM0AE2)`, `SSDD (QCOM0A20)`, `WCN6750` Net class) plus BCD and PnP driver inventory | WinRM / Local / Offline (Gadget) |
 | `spacewar-apply.ps1` | Applies BCD (`testsigning`, `debug=off`, full 8 cores), boot-disabled subsystems (plus `-EnableAdsp` for DSDT `v35+`), `qci2c`/`cnghwassist`/`QcTrEE`, Wi-Fi (`PILC`/`WPSS`/`SSDD`/`fwVersion=00816`), `SleepStudyDisabled=1`, `HibernateEnabled=0` (+ critical battery = Shutdown), `ConvertibleSlateMode=0`, optional `-EnableUsbOtg`, optional `-DisableVirtualButtonKeyboard` (`COL01`), SAM `PwdLastSet` repair, and guarded Akatsuki Epinephrine first-time bind (`-DryRun` supported) | Offline (Gadget `R:\`+`Y:\`) / Local |
-| `spacewar-doctor.ps1` | Read-only verifier (`PASS / WARN / FAIL`) covering reinstall traps, ADSP, Hibernate, tablet mode, `COL01`, and online PnP checks (8-core CPU, Epinephrine, FT3680 Touch, Bluetooth, Wi-Fi, USB-C UCSI/URS/xHCI, Battery, and optional OSS drivers `EpiAudio` / `EpiGlyph` / `EpiSensorRpc` / `EpiSensors` / `EpiHaptics`) | Offline / WinRM / Local |
+| `spacewar-doctor.ps1` | Read-only verifier (`PASS / WARN / FAIL`) covering reinstall traps, ADSP, Hibernate, tablet mode, `COL01`, and online PnP checks (8-core CPU, Epinephrine, FT3680 Touch, Bluetooth, Wi-Fi, USB-C UCSI/URS/xHCI, Battery, and optional OSS drivers `EpiAudio` / `EpiGlyph` / `EpiSensorRpc` / `EpiSensors` / `EpiHaptics` / `EpiPort`) | Offline / WinRM / Local |
 
 ## Typical Reinstall Workflow
 
