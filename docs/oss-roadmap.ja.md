@@ -30,6 +30,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 | **内蔵オーディオ（スピーカー＆マイク）** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | 独自 OSS PortCls WaveRT（`v1.1.0.1`）：デュアル TFA9873 スピーカー＋WCD9385 デュアルマイク（`AMIC3`＋`AMIC5`）モノラル／ステレオ＆フルデュプレックス |
 | **Glyph LED** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) | 独自 OSS AW21018 KMDF/VHF `LampArray`（`v1.0.0.3`、Windows 11 動的ライティング）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・音楽ビジュアライザー） |
 | **センサー（ADSP SSC）** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | 独自 OSS FastRPC `apps_std` ファイルサーバー（`EpiSensorRpc`）＋ UMDF2 `SensorsCx`（`EpiSensors v1.0.0.1`）：加速度・ジャイロ・地磁気・照度・近接＆360° 自動回転 |
+| **ハプティクス（PM8350B LRA）** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | 独自 OSS SPMI Arbiter v5 KMDF ドライバ（`EpiHaptics v1.0.0.3`）＋ `EpiHapticsStudio`（`v1.0.0.2`）：170 Hz LRA タップ／打鍵振動＆音楽キック連動 |
 
 ---
 
@@ -66,11 +67,11 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 - **Qi ワイヤレス充電＆リバース充電**：ADSP `charger_pd` / ワイヤレス充電 IC 制御による 15 W Qi 充電および 5 W リバースワイヤレス充電（バッテリーシェア）対応。
 - **熱管理（`TSENS` / `LMh` / `PMIC`）**：SoC 温度センサーおよび端末・バッテリー熱ゾーンを Windows Thermal Framework へ公開し、高負荷・充電時の安全なサーマル制御を実現。
 
-### Tier 5 — Bluetooth・センサー・Glyph LED・ハプティクス・NFC・GNSS（`センサー＆Glyph PROVEN` / `その他 PLANNED`）
+### Tier 5 — Bluetooth・センサー・Glyph LED・ハプティクス・NFC・GNSS（`センサー＆Glyph＆ハプティクス PROVEN` / `その他 PLANNED`）
 - **Glyph LED（`PROVEN`、2026-12-27、[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.3`）**：Awinic AW21018（`0x20`、GPIO4/5 I2C＋GPIO18 EN）→ Windows VHF `LampArray`（動的ライティング）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・バッテリーゲージ・帯域別 AGC 音楽ビジュアライザー）。
 - **センサーハブ（`PROVEN`、2026-12-27、[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) `v1.0.0.1`）**：独自 OSS FastRPC `apps_std` ファイルサーバー（`EpiSensorRpc`）＋ QMI/SSC protobuf UMDF2 `SensorsCx`（`EpiSensors`）で加速度・ジャイロ・地磁気・照度・近接（360° 自動回転・自動輝度）を公開。
+- **ハプティクス（`PROVEN`、2026-12-27、[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) `v1.0.0.3`）**：SPMI Arbiter v5 経由の PM8350B HV Haptics（`0x3F0`/`0x3F1` EE0 ＋ 読み取り専用 `0x3F2` EE3）→ `EpiHaptics.sys` ＋ `EpiHapticsStudio`（画面タップ／打鍵振動、最大 30 回/秒音楽キック連動、`Vrms`・ウォッチドッグ保護）。
 - **Bluetooth（`btqca` / HCI UART、`PLANNED`）**：QUPv3 UART 上の Linux `hci_qca` 相当 → Windows `BthMini` / `SerCx2`。
-- **ハプティクス（`PLANNED`）**：SPMI 経由の PM8350B HV ハプティクス（`qcom,hv-haptics@f000`）および RX SoundWire ハプティクス（`pm8350b-swr-haptics`）。
 - **NFC & GNSS（`PLANNED`）**：NFC は I2C NCI ドライバ、GNSS は QRTR 上の QMI `LOC` クライアント（`SensorsCx` / 位置情報）。
 
 ### Tier 6 — カメラパイプライン・フラッシュ・ハードウェア動画デコード／エンコード（`PLANNED`）

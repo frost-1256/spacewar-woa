@@ -15,7 +15,8 @@
 | **スピーカー＆マイク** | 独自 OSS `spacewar-audio`（`v1.1.0.1`）：デュアル TFA9873 ステレオスピーカー（保護 DSP 付き）＋ WCD9385 デュアルマイク（`AMIC3`＋`AMIC5`）モノラル／ステレオ＆フルデュプレックス | 1ch 排他 4096 フレーム＆共有録音も実機確認済み、`AMIC1` は無音（`OPEN`、[詳細](docs/subsystems.ja.md)） |
 | **Glyph LED** | 独自 OSS [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)（`v1.0.0.3`）：背面 AW21018（`0x20`）、Windows 11 動的ライティング（`LampArray` 15 ゾーン）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・音楽ビジュアライザー） | 純正輝度 `GlobalCurrent=0xA0`、チャンネル別電流上限保護、共有バスピン監視あり |
 | **センサー** | 独自 OSS [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)（`EpiSensorRpc`＋`EpiSensors v1.0.0.1`）：ADSP SSC FastRPC ファイルサーバー＋UMDF2 `SensorsCx`（加速度・ジャイロ・地磁気・照度・近接） | Windows 360° 自動回転・照度・近接を実機確認済み（地磁気のみ未キャリブレーション） |
-| **バッテリー＆充電** | コールドブートから残量 %・電圧・充電電力・タスクバーアイコンを自動表示 | 純正 ADSP＋Qualcomm PMIC Glink 使用（独自 OSS 化は `PLANNED`） |
+| **ハプティクス（LRA）** | 独自 OSS [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)（`EpiHaptics v1.0.0.3`＋`EpiHapticsStudio v1.0.0.2`）：SPMI Arbiter v5 経由の PM8350B HV Haptics（170 Hz X 軸 LRA） | 画面タップ・打鍵振動、最大 30 回/秒の音楽キック連動（熱ステップダウン付き）、`Vrms`・ウォッチドッグ保護 |
+| **バッテリー＆充電** | コールドブートから残量 %・電圧・充電電力・タスクバー表示＋USB-PD 急速充電（`qcusbcucsi`＋`UrsSynopsys`） | 純正 ADSP＋Qualcomm PMIC Glink / UCSI 使用（OSS 化 `PLANNED`）。休止状態は無効（`powercfg /h off`）を維持 |
 | **Wi-Fi** | `sarv2-allow` ＋ `fwVersion=00816` ＋ DSDT `v32+` で通常速度稼働 | [spacewar-kit](tools/spacewar-kit/README.ja.md) で自動化可能。原本ハッシュ一致が前提 |
 | **Bluetooth** | 検出・ペアリング・ヘッドセット音声が動作 | 内蔵スピーカー／マイクとは別経路 |
 | **USB ガジェット / UFS / ボタン** | USB ガジェットでオフライン保守、内蔵 UFS 起動、物理ボタン動作 | USB ホスト / PD とは別機能 |
@@ -29,7 +30,7 @@
 
 ## 未動作・対象外
 
-- **未動作（独自 OSS 化を `PLANNED`）：** USB-C アナログヘッドセット、USB ホスト / PD（`URS0`）、ハプティクス、携帯モデム＆VoLTE、GNSS、NFC、カメラ（[oss-roadmap.ja.md](docs/oss-roadmap.ja.md)）。
+- **未動作（独自 OSS 化を `PLANNED`）：** USB-C アナログヘッドセット、USB ホスト OTG 実機確認（`qcusbcucsi` 導入で `URS0` 列挙済み、外付け機器テスト待ち）、携帯モデム＆VoLTE、GNSS、NFC、カメラ（[oss-roadmap.ja.md](docs/oss-roadmap.ja.md)）。
 - **対象外：** 画面内光学指紋認証（TrustZone / TEE 生体鍵境界）。
 
 ## 運用基準

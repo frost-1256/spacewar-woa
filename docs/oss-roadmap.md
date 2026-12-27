@@ -30,6 +30,7 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 | **Internal Audio (Speakers + Mic)** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | Independent PortCls WaveRT driver (`v1.1.0.1`): dual TFA9873 speakers + WCD9385 dual-mic (`AMIC3` + `AMIC5`) mono/stereo & full-duplex |
 | **Glyph LEDs** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) | Independent AW21018 KMDF/VHF `LampArray` driver (`v1.0.0.3`, Windows 11 Dynamic Lighting) + `EpiGlyphStudio` (Raw 16ch, Sequencer, Music Visualizer) |
 | **Sensors (ADSP SSC)** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | Independent FastRPC `apps_std` file server (`EpiSensorRpc`) + UMDF2 `SensorsCx` (`EpiSensors v1.0.0.1`): accel, gyro, mag, ALS, proximity & 360° auto-rotation |
+| **Haptics (PM8350B LRA)** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | Independent SPMI Arbiter v5 KMDF driver (`EpiHaptics v1.0.0.3`) + `EpiHapticsStudio` (`v1.0.0.2`): 170 Hz LRA touch/typing feedback & music kick sync |
 
 ---
 
@@ -66,11 +67,11 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 - **Qi Wireless & Reverse Wireless Charging:** 15 W Qi wireless charging & 5 W reverse wireless charging (Battery Share) control via ADSP `charger_pd` / wireless charger IC telemetry.
 - **Thermal & Cooling (`TSENS` / `LMh` / `PMIC`):** SoC temperature sensors and battery/skin thermal zones exposed cleanly to Windows Thermal Framework for safe sustained gaming/charging.
 
-### Tier 5 — Bluetooth, Sensors, Glyph LEDs, Haptics & Remaining Peripherals (`Sensors & Glyph PROVEN` / `Others PLANNED`)
+### Tier 5 — Bluetooth, Sensors, Glyph LEDs, Haptics & Remaining Peripherals (`Sensors, Glyph & Haptics PROVEN` / `Others PLANNED`)
 - **Glyph LEDs (`PROVEN`, 2026-12-27, [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.3`):** Awinic AW21018 (`0x20`, GPIO4/5 I2C + GPIO18 EN) → Windows VHF `LampArray` (Dynamic Lighting) + `EpiGlyphStudio` (Raw 16ch, Sequencer, Battery gauge, per-band AGC Music Visualizer).
 - **Sensors (`PROVEN`, 2026-12-27, [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) `v1.0.0.1`):** Independent FastRPC `apps_std` file server (`EpiSensorRpc`) + QMI/SSC protobuf UMDF2 `SensorsCx` (`EpiSensors`) exposing accel, gyro, mag, ambient light, and proximity (360° auto-rotation & auto-brightness).
+- **Haptics (`PROVEN`, 2026-12-27, [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) `v1.0.0.3`):** PM8350B HV Haptics (`0x3F0`/`0x3F1` EE0 + read-only `0x3F2` EE3 over SPMI Arbiter v5) → `EpiHaptics.sys` + `EpiHapticsStudio` (touch/typing feedback, up to 30 hits/s music kick sync, `Vrms`/watchdog protection).
 - **Bluetooth (`btqca` / HCI UART, `PLANNED`):** Mainline `hci_qca` over QUPv3 UART → Windows Bluetooth HCI (`BthMini` / `SerCx2`).
-- **Haptics (`PLANNED`):** PM8350B HV Haptics over SPMI (`qcom,hv-haptics@f000`) and/or RX SoundWire haptics (`pm8350b-swr-haptics`).
 - **NFC & GNSS (`PLANNED`):** I2C NCI driver for NFC; QMI `LOC` client over QRTR for GNSS (`SensorsCx` / Geolocation).
 
 ### Tier 6 — Camera Pipeline, Flash & Hardware Video Codec (`PLANNED`)
