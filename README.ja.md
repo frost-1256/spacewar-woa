@@ -4,18 +4,20 @@
 
 **Nothing Phone (1)**（`A063` / `spacewar` / Snapdragon 778G `SM7325`）で **Windows 11 ARM64 (22H2)** を動かすためのドキュメント・パッチ仕様・補助ツール集です。
 
-## 現状まとめ（2026-12-27）
+## 現状まとめ（2026-12-28）
 
 | 項目 | 状態 | 概要 |
 |---|---|---|
 | **デュアルブート** | 動作 | 単体 **Das U-Boot** メニューから Android（LineageOS 24.0）と Windows 11 を起動（[手順](docs/uboot-multiboot.ja.md)） |
-| **UEFI / CPU** | 動作 | 全 8 コア稼働、Silicium BGRT ロゴ付きサイレント UEFI 起動 |
-| **表示・GPU** | 動作 | OSS **[Akatsuki](https://github.com/frost-1256/akatsuki)** ドライバ：60/90/120 Hz DWM、D3D11、Vulkan 1.3（Turnip）、輝度調整、OLED 消灯復帰 |
+| **UEFI / CPU** | 動作 | 全 8 コア稼働、Silicium BGRT ロゴ付きサイレント UEFI 起動（`Mu-Silicium` `main` / DSDT `v36`） |
+| **表示・GPU** | 動作 | OSS **[Akatsuki](https://github.com/frost-1256/akatsuki)**（`v20.0.2.196`）：60/90/120 Hz DWM、D3D11、Vulkan 1.3（Turnip）、輝度調整、OLED 消灯復帰 |
 | **タッチ** | 動作 | **[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)** ハードウェア SPI＋IRQ、画面連動スリープ復帰 |
-| **オーディオ** | 動作 / 開発中 | 独自 OSS **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)**：ステレオスピーカー＋内蔵マイク（`AMIC5`）同時フルデュプレックス。モノラル／複数マイク調整中 |
-| **バッテリー** | 動作 | 残量 %・電圧・充電状態を自動表示 |
-| **通信・I/O** | 動作 | Wi-Fi（[spacewar-kit](tools/spacewar-kit/README.ja.md)）、Bluetooth（音声含む）、USB ガジェット、ボタン、UFS |
-| **未動作** | — | 表示の深い待機、USB-C アナログヘッドセット、USB ホスト / PD、携帯モデム、カメラ、センサー、GNSS、NFC。**指紋認証は対象外** |
+| **オーディオ** | 動作 | 独自 OSS **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)**：ステレオスピーカー＋内蔵マイク（`AMIC5`）同時フルデュプレックス |
+| **Glyph LED** | 動作 | 独自 OSS **[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)**：15 ゾーン `LampArray`（動的ライティング）＋ `EpiGlyphStudio`（音楽連動・無音時バッテリー表示・トレイ自動起動） |
+| **センサー** | 動作 | 独自 OSS **[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)**：WinRT 6 センサー（加速度・ジャイロ・磁気・照度・近接・姿勢）＋ 360° 自動回転 |
+| **ハプティクス** | 動作 | 独自 OSS **[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)**：PM8350B 170 Hz LRA ＋ `EpiHapticsStudio`（タップ／打鍵・最大 30 hits/s 音楽連動） |
+| **バッテリー・USB-C** | 動作 | 残量 %・充電状態、USB-PD 急速充電、USB-C OTG ホスト（`USBXHCI`＋5V VBUS）、Wi-Fi、Bluetooth、ボタン、UFS |
+| **未動作** | — | 表示の深い待機／休止状態（Hibernate は OFF 推奨）、USB-C アナログヘッドセット、携帯モデム、カメラ、GNSS、NFC。**指紋認証は対象外** |
 
 ## ドキュメント
 
@@ -39,6 +41,9 @@
 - [frost-1256/akatsuki](https://github.com/frost-1256/akatsuki) — OSS の Adreno 642L 表示・WDDM GPU ドライバ
 - [frost-1256/spacewar-audio](https://github.com/frost-1256/spacewar-audio) — 独自 OSS オーディオドライバ（スピーカー＋マイク）
 - [frost-1256/spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) — FocalTech FT3680 タッチドライバ
+- [frost-1256/spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) — 独自 OSS Glyph LED ドライバ（`LampArray`）＆ `EpiGlyphStudio`
+- [frost-1256/spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) — 独自 OSS FastRPC（`EpiSensorRpc`）＆ UMDF（`EpiSensors`）センサー群
+- [frost-1256/spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) — 独自 OSS PM8350B LRA ハプティクスドライバ＆ `EpiHapticsStudio`
 
 ## 範囲と注意
 

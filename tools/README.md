@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 ## spacewar-kit/ (recommended: reinstall & diagnostics)
 
-Zero-dependency PowerShell toolkit to back up, offline/online apply, and verify (22 checks) all reinstall-critical Wi-Fi (`PILC`/`WPSS`/`SSDD`/`QcTrEE`/`fwVersion=00816`), `ConfigFlags`, service `Start`, `SleepStudyDisabled`, `PwdLastSet`, and Akatsuki Epinephrine settings. See [spacewar-kit/README.md](spacewar-kit/README.md).
+Zero-dependency PowerShell toolkit to back up, offline/online apply, and verify all reinstall-critical Wi-Fi (`PILC`/`WPSS`/`SSDD`/`QcTrEE`/`fwVersion=00816`), `ConfigFlags` (incl. `-EnableAdsp`), `HibernateEnabled=0`, `ConvertibleSlateMode=0`, `-EnableUsbOtg`, `-DisableVirtualButtonKeyboard`, service `Start`, `SleepStudyDisabled`, `PwdLastSet`, Akatsuki Epinephrine, and optional OSS drivers (`EpiAudio`/`EpiGlyph`/`EpiSensors`/`EpiHaptics`). See [spacewar-kit/README.md](spacewar-kit/README.md).
 
 ## pmos-live/ (postmarketOS RAM live-boot builder)
 

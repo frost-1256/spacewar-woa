@@ -3,7 +3,7 @@ English | [日本語](known-issues.ja.md)
 
 # Known issues, crash mechanisms and recovery
 
-Applies to the **2026-12-27** spacewar / Windows 11 22H2 baseline. The platform **0x101** freeze and the ADSP **0x0A** start-order crash are distinct defects (both now resolved on current UEFI/DSDT). A display showing noise, a driver failing start and a system becoming unresponsive are also distinct observations; record which happened.
+Applies to the **2026-12-28** spacewar / Windows 11 22H2 baseline. The platform **0x101** freeze and the ADSP **0x0A** start-order crash are distinct defects (both now resolved on current UEFI/DSDT). A display showing noise, a driver failing start and a system becoming unresponsive are also distinct observations; record which happened.
 
 ## 1. BugCheck 0x101: mutual processor rendezvous (**ROOT-CAUSED & CURED, 2026-12-25**)
 
@@ -101,8 +101,14 @@ Preserve available probe output and logs before another capture overwrites them.
 - Do not sweep Android display MMIO via `/dev/mem`: two silent resets ended that route. Mapped addresses do not guarantee powered/clocked hardware.
 - Disabling/re-enabling the GPU is not proven to fully power-cycle the panel. Controller/FIFO reset, PHY preparation, panel init/PPS and physical reset/rails are separate scopes; skip flags and callbacks affect what actually runs.
 
-## 6. Transient post-sign-in UI stall (Epinephrine / `epiumd_vk` — RESOLVED in `v20.0.2.195`)
+## 6. Transient post-sign-in UI stall (Epinephrine / `epiumd_vk` — RESOLVED in `v20.0.2.195` / `v20.0.2.196`)
 
-- **Cause & fix (`v20.0.2.195`, 2026-12-27):** KMD previously called `ZwFlushKey` five times per W-2b TLB flush on the single GPU owner thread (synchronously flushing the SYSTEM hive to storage), and `epiumd_vk.dll` had no on-disk `VkPipelineCache`. Removing per-job registry writes, boosting the GPU worker/owner thread priority, and adding a persistent per-exe on-disk `VkPipelineCache` (working around Turnip's `tu_pipeline.cc` false `APPLICATION_PIPELINE_CACHE_HIT_BIT`) reduced W-2b average latency to `0.19 ms`, eliminated `SlowSubmit` stalls (`0` observed), and enabled 0 ms warm cache loads (`epid3dtest` 38/38 PASS).
+- **Cause & fix (`v20.0.2.195`–`v20.0.2.196`, 2026-12-27):** KMD previously called `ZwFlushKey` five times per W-2b TLB flush on the single GPU owner thread (synchronously flushing the SYSTEM hive to storage), and `epiumd_vk.dll` had no on-disk `VkPipelineCache`. Removing per-job registry writes, adding a persistent per-exe on-disk `VkPipelineCache`, and hardening GX readiness/ISR fault handling in `v20.0.2.196` eliminated `SlowSubmit` stalls (`0` observed).
+- **Safe update rule:** Updating an already-active `Epinephrine` display driver live via `devcon update` while DWM is running can trigger **`BugCheck 0x10E` (`VIDEO_MEMORY_MANAGEMENT_INTERNAL`)**. Stage the new package in DriverStore, update the service/class references (or apply offline), and reboot cleanly instead.
+
+## 7. Low-battery S4 Hibernate crash (`BugCheck 0x124`) & Touch Keyboard suppression
+
+- **S4 Hibernate `BugCheck 0x124` (PROVEN, 2026-12-28):** When the battery drops to Windows' critical threshold (~2%) with Hibernate enabled, Windows enters S4 (`SleepInProgress=5`) and `ntoskrnl` scans TrustZone-protected memory, triggering an ARM64 external abort (`ESR=0x96000010`). **Mitigation:** disable Hibernate (`powercfg /h off`, `HibernateEnabled=0`) and set Critical Battery Action to **Shutdown** for both DC and AC (`spacewar-apply.ps1` now applies this automatically).
+- **Software touch keyboard not popping up:** Windows' inbox `ButtonConverter` driver exposes three HID collections — `COL01` (virtual Windows-key HID Keyboard), `COL02` (Volume), and `COL03` (Power). Because `COL01` registers as a physical keyboard, Windows 11 may suppress the touch keyboard. Disabling **`HID\CONVERTEDDEVICE&COL01` only** (`ConfigFlags=1`, via `spacewar-apply.ps1 -DisableVirtualButtonKeyboard`) restores automatic touch-keyboard invocation while keeping Volume (`COL02`) and Power (`COL03`) intact.
 
 The [install guide](install.md) gives the safe baseline; the [display record](display-investigation.md) explains why full decoder recovery and FIFO causality remain open.

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
-# Read-only health & preflight verifier for Nothing Phone (1) (spacewar / SM7325) WoA + Akatsuki.
-# Checks every known reinstall trap (BCD, boot-disabled subsystems, qci2c/cnghwassist, QcTrEE,
-# PILC/WPSS Wi-Fi chain, WCN6750 fwVersion=00816, SleepStudyDisabled, SAM PwdLastSet, Epinephrine).
+# Read-only health & preflight verifier for Nothing Phone (1) (spacewar / SM7325) WoA + OSS drivers.
+# Checks reinstall traps (BCD, boot-disabled subsystems, ADSP, qci2c/cnghwassist, QcTrEE,
+# PILC/WPSS Wi-Fi chain, WCN6750 fwVersion=00816, SleepStudyDisabled, HibernateEnabled,
+# ConvertibleSlateMode, SAM PwdLastSet) plus live PnP checks (Epinephrine, Touch, Audio,
+# Glyph, Sensors, Haptics, USB-C UCSI/URS, Battery, Bluetooth, Wi-Fi).
 #
 # Usage (online via WinRM):
 #   powershell -ExecutionPolicy Bypass -File spacewar-doctor.ps1 -ComputerName <PHONE_IP> -CredentialXml "$env:USERPROFILE\phone_cred.xml"
@@ -54,7 +56,6 @@ $checkCore = {
 
     # 2. Boot-disabled subsystems (ConfigFlags bit 0 = 1)
     $mustDisable = @(
-        @{ Id = 'ACPI\QCOM0A1B'; Name = 'ADSP (QCOM0A1B)' },
         @{ Id = 'ACPI\QCOM0A1C'; Name = 'AMSS (QCOM0A1C)' },
         @{ Id = 'ACPI\QCOM0A1E'; Name = 'QSM (QCOM0A1E)' },
         @{ Id = 'ACPI\QCOM0AB0'; Name = 'CDSP (QCOM0AB0)' },
@@ -76,6 +77,27 @@ $checkCore = {
             Add-Check "Disable $($d.Name)" 'PASS' 'ConfigFlags=1'
         } else {
             Add-Check "Disable $($d.Name)" 'FAIL' ("Not disabled: " + ($bad -join ', '))
+        }
+    }
+
+    # 2b. ADSP (QCOM0A1B): enabled on DSDT v35+ with spacewar_adsp.mbn (Battery/Audio/Sensors), disabled on DSDT <= v34b
+    $adspBase = "$SysPrefix\Enum\ACPI\QCOM0A1B"
+    if (-not (Test-Path $adspBase)) {
+        Add-Check 'ADSP (QCOM0A1B)' 'WARN' 'Instance key absent yet'
+    } else {
+        $adspInst = Get-ChildItem $adspBase -ErrorAction SilentlyContinue | Select-Object -First 1
+        $adspCf = if ($adspInst) { (Get-ItemProperty $adspInst.PSPath -Name ConfigFlags -ErrorAction SilentlyContinue).ConfigFlags } else { $null }
+        if ($adspCf -band 1) {
+            Add-Check 'ADSP (QCOM0A1B)' 'PASS' 'ConfigFlags=1 (boot-disabled; enable with DSDT v35+ & spacewar_adsp.mbn for Battery/Audio/Sensors)'
+        } elseif ($IsOnline) {
+            $adspPnp = Get-PnpDevice | Where-Object { $_.InstanceId -like 'ACPI\QCOM0A1B\*' } | Select-Object -First 1
+            if ($adspPnp -and $adspPnp.Status -eq 'OK') {
+                Add-Check 'ADSP (QCOM0A1B)' 'PASS' "ConfigFlags=0, Status=OK ($($adspPnp.FriendlyName))"
+            } else {
+                Add-Check 'ADSP (QCOM0A1B)' 'WARN' ("ConfigFlags=0, PnP Status=" + $(if ($adspPnp) { $adspPnp.Status } else { 'missing' }))
+            }
+        } else {
+            Add-Check 'ADSP (QCOM0A1B)' 'WARN' 'ConfigFlags=0 (OK only on DSDT v35+ with spacewar_adsp.mbn; keep 1 on DSDT <= v34b)'
         }
     }
 
@@ -162,10 +184,29 @@ $checkCore = {
         Add-Check 'WLAN fwVersion' 'WARN' 'WCN6750 Net class entry not created yet (check INF WlanFWVer=00816)'
     }
 
-    # 7. SleepStudyDisabled=1
+    # 7. Power & Tablet mode settings
     $ss = (Get-ItemProperty "$SysPrefix\Control\Power" -Name SleepStudyDisabled -ErrorAction SilentlyContinue).SleepStudyDisabled
     if ($ss -eq 1) { Add-Check 'SleepStudyDisabled' 'PASS' 'SleepStudyDisabled=1 (avoids 0xA0/0x605)' }
     else { Add-Check 'SleepStudyDisabled' 'FAIL' "SleepStudyDisabled=$ss, expected 1" }
+
+    $hib = (Get-ItemProperty "$SysPrefix\Control\Power" -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled
+    if ($hib -eq 0) { Add-Check 'HibernateEnabled' 'PASS' 'HibernateEnabled=0 (avoids low-battery S4 BugCheck 0x124)' }
+    else { Add-Check 'HibernateEnabled' 'WARN' "HibernateEnabled=$hib (run powercfg /h off to avoid S4 0x124)" }
+
+    $slate = (Get-ItemProperty "$SysPrefix\Control\PriorityControl" -Name ConvertibleSlateMode -ErrorAction SilentlyContinue).ConvertibleSlateMode
+    if ($slate -eq 0) { Add-Check 'ConvertibleSlateMode' 'PASS' 'ConvertibleSlateMode=0 (tablet mode / auto-rotation ready)' }
+    else { Add-Check 'ConvertibleSlateMode' 'WARN' "ConvertibleSlateMode=$slate (0 recommended for Windows 11 auto-rotation)" }
+
+    $col01Base = "$SysPrefix\Enum\HID\CONVERTEDDEVICE&COL01"
+    if (Test-Path $col01Base) {
+        $c1 = Get-ChildItem $col01Base -ErrorAction SilentlyContinue | Select-Object -First 1
+        $c1Cf = if ($c1) { (Get-ItemProperty $c1.PSPath -Name ConfigFlags -ErrorAction SilentlyContinue).ConfigFlags } else { $null }
+        if ($c1Cf -band 1) {
+            Add-Check 'ButtonConverter COL01' 'PASS' 'ConfigFlags=1 (virtual keyboard disabled; auto touch keyboard works)'
+        } else {
+            Add-Check 'ButtonConverter COL01' 'WARN' 'ConfigFlags=0 (virtual HID keyboard may suppress Windows 11 auto touch keyboard)'
+        }
+    }
 
     # 8. SAM PwdLastSet (offline check if mounted)
     if ($SamPrefix) {
@@ -190,12 +231,14 @@ $checkCore = {
         }
     }
 
-    # 9. Online PnP checks (Epinephrine, Touch, Wi-Fi, Bluetooth, CPUs)
+    # 9. Online PnP checks (CPUs, Epinephrine, core I/O, optional OSS drivers, USB-C, Battery)
     if ($IsOnline) {
         $cpus = (Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors
         Add-Check 'CPU Cores' ($(if ($cpus -eq 8) { 'PASS' } else { 'WARN' })) "LogicalProcessors=$cpus"
 
-        $epi = Get-PnpDevice -InstanceId 'ACPI\VEN_AKAT&DEV_0001&SUBSYS_IDP07325&REV_0118\0' -ErrorAction SilentlyContinue
+        $allPnp = @(Get-PnpDevice)
+
+        $epi = $allPnp | Where-Object { $_.InstanceId -eq 'ACPI\VEN_AKAT&DEV_0001&SUBSYS_IDP07325&REV_0118\0' } | Select-Object -First 1
         if ($epi) {
             $ver = (Get-PnpDeviceProperty -InstanceId $epi.InstanceId -KeyName 'DEVPKEY_Device_DriverVersion').Data
             $st = if ($epi.Status -eq 'OK' -and $ver -like '20.*') { 'PASS' } else { 'FAIL' }
@@ -205,19 +248,46 @@ $checkCore = {
         }
 
         foreach ($dev in @(
-            @{ Label = 'Touch (FT3680)'; Match = 'ACPI\FTSX3680\0' },
-            @{ Label = 'Touch Rail (TSCP)'; Match = 'ACPI\QCOM0AF0\0' },
-            @{ Label = 'Bluetooth UART'; Match = 'ACPI\QCOM0A6B\*' },
-            @{ Label = 'Wi-Fi (WCN6750)'; Match = 'WPSS\VEN_QCOM&DEV_0A28*' }
+            @{ Label = 'Touch (FT3680)';  Match = 'ACPI\FTSX3680\0';              Required = $true },
+            @{ Label = 'Bluetooth UART';  Match = 'ACPI\QCOM0A6B\*';              Required = $true },
+            @{ Label = 'Wi-Fi (WCN6750)'; Match = 'WPSS\VEN_QCOM&DEV_0A28*';      Required = $true },
+            @{ Label = 'USB-C UCSI';      Match = 'ACPI\QCOM0AA4\*';              Required = $false },
+            @{ Label = 'USB-C Role URS0'; Match = 'ACPI\QCOM0A8B\*';              Required = $false },
+            @{ Label = 'USB Host xHCI';   Match = 'URS\*&HOST*';                  Required = $false }
         )) {
-            $found = Get-PnpDevice | Where-Object { $_.InstanceId -like $dev.Match } | Select-Object -First 1
+            $found = $allPnp | Where-Object { $_.InstanceId -like $dev.Match } | Select-Object -First 1
             if ($found -and $found.Status -eq 'OK') {
                 Add-Check $dev.Label 'PASS' "Status=OK ($($found.FriendlyName))"
             } elseif ($found) {
-                Add-Check $dev.Label 'FAIL' "Status=$($found.Status) ($($found.InstanceId))"
+                Add-Check $dev.Label ($(if ($dev.Required) { 'FAIL' } else { 'WARN' })) "Status=$($found.Status) ($($found.InstanceId))"
             } else {
-                Add-Check $dev.Label 'FAIL' "Device not found ($($dev.Match))"
+                Add-Check $dev.Label ($(if ($dev.Required) { 'FAIL' } else { 'WARN' })) "Device not found ($($dev.Match))"
             }
+        }
+
+        # Optional independent OSS drivers (EpiAudio, EpiGlyph, EpiSensorRpc, EpiSensors, EpiHaptics)
+        foreach ($oss in @(
+            @{ Label = 'Audio (EpiAudio)';         Test = { param($d) $d.Service -eq 'EpiAudio' -or $d.InstanceId -like 'ROOT\EPIAUDIO*' } },
+            @{ Label = 'Glyph (EpiGlyph)';         Test = { param($d) $d.Service -eq 'EpiGlyph' -or $d.FriendlyName -like '*EpiGlyph*' } },
+            @{ Label = 'Sensors (EpiSensorRpc)';   Test = { param($d) $d.Service -eq 'EpiSensorRpc' } },
+            @{ Label = 'Sensors (EpiSensors)';     Test = { param($d) $d.InstanceId -like 'ROOT\SENSOR\*' -or $d.FriendlyName -like '*EpiSensors*' } },
+            @{ Label = 'Haptics (EpiHaptics)';     Test = { param($d) $d.Service -eq 'EpiHaptics' } }
+        )) {
+            $found = $allPnp | Where-Object { & $oss.Test $_ } | Select-Object -First 1
+            if ($found -and $found.Status -eq 'OK') {
+                Add-Check $oss.Label 'PASS' "Status=OK ($($found.FriendlyName))"
+            } elseif ($found) {
+                Add-Check $oss.Label 'FAIL' "Status=$($found.Status) ($($found.InstanceId))"
+            } else {
+                Add-Check $oss.Label 'WARN' 'Not installed (optional OSS driver)'
+            }
+        }
+
+        $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($bat) {
+            Add-Check 'Battery (ADSP)' 'PASS' "Charge=$($bat.EstimatedChargeRemaining)% Status=$($bat.BatteryStatus) Voltage=$($bat.DesignVoltage)mV"
+        } else {
+            Add-Check 'Battery (ADSP)' 'WARN' 'Win32_Battery absent (requires DSDT v35+ & ADSP enabled)'
         }
     }
 

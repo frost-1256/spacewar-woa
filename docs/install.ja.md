@@ -2,7 +2,7 @@
 
 # 導入手順と安全な保守
 
-**Nothing Phone (1)**（`A063` / `spacewar` / `SM7325`）向け **Windows 11 ARM64 (22H2)** の導入手順です（**2026-12-27 時点**）。パーティション操作前に [STATUS.ja.md](../STATUS.ja.md) と [known-issues.ja.md](known-issues.ja.md) を確認してください。表示・GPU ドライバのビルド＆バインド詳細は [akatsuki/docs/INSTALL_GUIDE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/INSTALL_GUIDE.md) も参照。
+**Nothing Phone (1)**（`A063` / `spacewar` / `SM7325`）向け **Windows 11 ARM64 (22H2)** の導入手順です（**2026-12-28 時点**）。パーティション操作前に [STATUS.ja.md](../STATUS.ja.md) と [known-issues.ja.md](known-issues.ja.md) を確認してください。表示・GPU ドライバのビルド＆バインド詳細は [akatsuki/docs/INSTALL_GUIDE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/INSTALL_GUIDE.md) も参照。
 
 ## 1. 準備するもの
 
@@ -10,7 +10,7 @@
 - Windows 11 ARM64 **22H2** イメージ（`install.wim` / `.esd`）と展開ツール（`dism`, `bcdboot`）。
 - **SM7325（Kodiak）ベースドライバパック：** [woa-a52s/windows_silicon_qcom_kodiak](https://github.com/woa-a52s/windows_silicon_qcom_kodiak)（[patches/patches.json](../patches/patches.json) とハッシュ一致）。
 - **UEFI：** [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) の `Mu-spacewar.img` / `Mu-spacewar.bin`（`main` または `v36 RELEASE` サイレント BGRT ビルド・DSDT `v36` 同梱）。
-- **OSS ドライバ：** [akatsuki](https://github.com/frost-1256/akatsuki)（表示・GPU）、[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)（タッチ）、[spacewar-audio](https://github.com/frost-1256/spacewar-audio)（スピーカー＆マイク）。
+- **OSS ドライバ：** [akatsuki](https://github.com/frost-1256/akatsuki)（表示・GPU）、[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)（タッチ）、[spacewar-audio](https://github.com/frost-1256/spacewar-audio)（スピーカー＆マイク）、および任意の [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)（Glyph LED）、[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)（6 センサー＋360° 自動回転）、[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)（LRA バイブ）。
 - Python 3（`apply_patches.py` 用）、WDK 署名ツール（`inf2cat`, `signtool`）、自分のテスト署名証明書。
 - 既存環境からの再インストール時は、先に [tools/spacewar-kit/](../tools/spacewar-kit/README.ja.md) で重要レジストリを退避しておく。
 
@@ -70,8 +70,10 @@ powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-doctor.ps1 
 ### 重要な基準設定
 - **ブート無効を維持（`ConfigFlags=1`）：** 旧公式 GPU（`ACPI\VEN_QCOM&DEV_0A36&SUBSYS_IDP07325&REV_0118\0`）、`AMSS`（`QCOM0A1C`）、`QSM`（`QCOM0A1E`）、`CDSP`（`QCOM0AB0`）。
 - **サービス無効を維持（`Start=4`）：** `qci2c`、`cnghwassist`。
-- **カーネルデバッグは既定 OFF（`bcdedit /debug off`）：** デバッガ不在時の起動待ちを防止。
-- **ADSP＆バッテリー（DSDT `v35+` / `v36`）：** Nothing 純正 `modem.img` から再結合した `spacewar_adsp.mbn` ＋ `battmgr.jsn`（`charger_pd`）を配置し、`ADSP\Interfaces` を `{PIL_TZ, GLINK}` にして `ACPI\QCOM0A1B` を有効化（`ConfigFlags=0`）します。*（`spacewar-apply.ps1` は安全のため既定で `QCOM0A1B` を無効化するため、DSDT `v35+` と `spacewar_adsp.mbn` 配置後に有効化してください。旧 DSDT `≤ v34b` では無効のままにします。）*
+- **カーネルデバッグ OFF（`bcdedit /debug off`）＆ 休止状態 OFF（`powercfg /h off`, `HibernateEnabled=0`）：** 起動待ちや低バッテリー時の休止状態 `BugCheck 0x124` を防止（[known-issues.ja.md §7](known-issues.ja.md)）。
+- **ADSP＆バッテリー（DSDT `v35+` / `v36`）：** Nothing 純正 `modem.img` から再結合した `spacewar_adsp.mbn` ＋ `battmgr.jsn`（`charger_pd`）を配置し、`ADSP\Interfaces` を `{PIL_TZ, GLINK}` にして `ACPI\QCOM0A1B` を有効化します（`spacewar-apply.ps1 -EnableAdsp`）。*（旧 DSDT `≤ v34b` では無効のままにします。）*
+- **USB-PD ＆ USB-C OTG ホスト（任意）：** Kodiak パックの `qcusbcucsi7325.inf`、`QcXhciFilter7325.inf`、`QcUsbFnSsFilter7325.inf` をテスト署名・導入し、`spacewar-apply.ps1 -EnableUsbOtg` で Host 既定ロール（`OsDefaultRoleSwitchMode=1`）を有効化します。
+- **タッチキーボード自動表示の修正（任意）：** Windows の `ButtonConverter` が出す仮想 HID キーボード（`HID\CONVERTEDDEVICE&COL01`）によりソフトウェアキーボードが自動表示されない場合があります。`spacewar-apply.ps1 -DisableVirtualButtonKeyboard` で `COL01` のみ無効化できます（音量 `COL02`・電源 `COL03` は維持）。
 
 ## 5. Windows の起動
 
@@ -88,21 +90,24 @@ powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-doctor.ps1 
    powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-apply.ps1 -Local `
      -TestCertCer "C:\certs\spacewar_test.cer" -EpinephrineInf "C:\epinephrine\Epinephrine.inf"
    ```
-2. **確認チェックリスト：**
-   - 全 8 コア稼働、カーネルデバッグ OFF、旧公式 `qcdxkm7325` が無効（`ConfigFlags=1`）。
+2. **任意の OSS ドライバ導入：** 各リポジトリの README に従い [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)・[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)・[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) を導入します（センサーには ADSP 稼働が必要）。
+3. **確認チェックリスト（`spacewar-doctor.ps1`）：**
+   - 全 8 コア稼働、カーネルデバッグ OFF、休止状態 OFF、旧公式 `qcdxkm7325` が無効（`ConfigFlags=1`）。
    - **Epinephrine** で表示稼働（60/90/120 Hz・輝度調整・OLED 消灯復帰）。
-   - タッチ（タップ・リリース・長押し・画面復帰）、Wi-Fi、Bluetooth、スピーカー／マイク、バッテリー残量 % が動作。
+   - タッチ、Wi-Fi、Bluetooth、スピーカー／マイク、バッテリー残量 %、導入済み OSS ドライバ（`EpiGlyph` / `EpiSensors` / `EpiHaptics`）が動作。
    - USB ガジェットモードで `WIN` と `ESP` にオフラインアクセスできる。
 
 ## 7. 安全な保守とトラブルシューティング
 
-**DriverStore 差し替え規則：** 稼働中の電話で保護されたドライバファイルを直接上書きしないでください。必ず Windows を終了し、USB ガジェットモードからバックアップした上で再署名済みファイルへオフライン差し替えします。
+**DriverStore ＆ 稼働中表示ドライバの更新規則：** 稼働中の電話で保護されたドライバファイルを直接上書きしないでください。また、DWM 稼働中に現役の **Epinephrine** へ `devcon update` すると `BugCheck 0x10E` になりうるため、新パッケージを DriverStore へ配置した上で参照切替またはオフライン置換して再起動してください。
 
 | 症状 | 確認・対処 |
 |---|---|
 | ログオン前に起動が止まる | 電話側 BCD で `debug = No` になっているか確認 |
+| バッテリー極低時に `BugCheck 0x124` | 休止状態を無効化（`powercfg /h off`）し、バッテリ切れ動作をシャットダウンへ変更（[known-issues.ja.md §7](known-issues.ja.md)） |
+| タッチキーボードが自動で出ない | `HID\CONVERTEDDEVICE&COL01` のみ無効化（`spacewar-apply.ps1 -Local -DisableVirtualButtonKeyboard`）して再起動 |
 | ドライバが署名エラーで読めない | `testsigning = Yes`、`.cat` 再生成、`.sys`/`.cat` 両方の署名、`.cer` 登録を確認 |
 | Wi-Fi が開始しない | `sarv2-allow` パッチ、`fwVersion=00816`、`QcTrEE\Parameters`、`PILC`/`WPSS`/`SSDD` キーを確認（`spacewar-doctor.ps1`） |
 | Bluetooth が Code 10 | UEFI に DSDT `v21+`（推奨 `v36`）が入っているか確認 |
-| バッテリー残量や音が出ない | DSDT `v35+`、`QCOM0A1B` 有効（`ConfigFlags=0`）、`spacewar_adsp.mbn`＋`battmgr.jsn`、`spacewar-audio` 導入を確認 |
+| バッテリー残量・音・センサーが出ない | DSDT `v35+`、`QCOM0A1B` 有効（`ConfigFlags=0`）、`spacewar_adsp.mbn`＋`battmgr.jsn`、各 OSS ドライバ導入を確認 |
 | 旧公式 GPU を触ったあと起動凍結 | オフラインで `VEN_QCOM&DEV_0A36` の `ConfigFlags=1` を復元（[known-issues.ja.md §2](known-issues.ja.md)） |

@@ -4,7 +4,7 @@
 
 ## spacewar-kit/（推奨・再インストール＆診断ツール）
 
-Windows の再インストール時に失われる Wi-Fi（PILC / WPSS / SSDD / `QcTrEE\Parameters` / `fwVersion=00816`）・`ConfigFlags`・`qci2c`・`SleepStudyDisabled`・`PwdLastSet`・Akatsuki Epinephrine バインドを一括バックアップ／適用／事前診断（22 項目）する PowerShell ツールキット。[spacewar-kit/README.ja.md](spacewar-kit/README.ja.md) を参照。
+Windows の再インストール時に失われる Wi-Fi（PILC / WPSS / SSDD / `QcTrEE\Parameters` / `fwVersion=00816`）・`ConfigFlags`（`-EnableAdsp` 対応）・`HibernateEnabled=0`・`ConvertibleSlateMode=0`・`-EnableUsbOtg`・`-DisableVirtualButtonKeyboard`・`qci2c`・`SleepStudyDisabled`・`PwdLastSet`・Akatsuki Epinephrine・各 OSS ドライバ（`EpiAudio`/`EpiGlyph`/`EpiSensors`/`EpiHaptics`）を一括バックアップ／適用／事前診断する PowerShell ツールキット。[spacewar-kit/README.ja.md](spacewar-kit/README.ja.md) を参照。
 
 ## pmos-live/（postmarketOS RAM ライブブート生成・Nix 対応）
 

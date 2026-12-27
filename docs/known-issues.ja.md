@@ -3,7 +3,7 @@
 
 # 既知の問題、クラッシュの仕組み、復旧
 
-**2026-12-27 時点**の spacewar / Windows 11 22H2 基準構成を対象にする。プラットフォームの **0x101** フリーズと ADSP の **0x0A** 開始順クラッシュは別の障害（いずれも現行 UEFI / DSDT で解消済み）。ノイズ表示、ドライバ開始失敗、システム無応答も別の観測として、何が起きたかを記録する。
+**2026-12-28 時点**の spacewar / Windows 11 22H2 基準構成を対象にする。プラットフォームの **0x101** フリーズと ADSP の **0x0A** 開始順クラッシュは別の障害（いずれも現行 UEFI / DSDT で解消済み）。ノイズ表示、ドライバ開始失敗、システム無応答も別の観測として、何が起きたかを記録する。
 
 ## 1. BugCheck 0x101：プロセッサ間の相互ランデブー（**2026-12-25 根本原因特定・根治済み**）
 
@@ -101,8 +101,14 @@ HKLM\SYSTEM\ControlSet001\Control\CrashControl
 - Android の `/dev/mem` から表示 MMIO を総当たりしない。サイレントリセット2回で中止済み。アドレスがマップ済みでも給電・クロック有効とは限らない。
 - GPU の無効化／再有効化がパネル全電源断を行うとは未証明。コントローラ／FIFO reset、PHY 準備、パネル init／PPS、物理 reset／電源は別範囲で、skip flag と callback にも依存する。
 
-## 6. サインイン直後の一時的な UI 引っかかり（Epinephrine / `epiumd_vk` — `v20.0.2.195` で解消）
+## 6. サインイン直後の一時的な UI 引っかかり（Epinephrine / `epiumd_vk` — `v20.0.2.195` / `v20.0.2.196` で解消）
 
-- **原因と修正（2026-12-27、`v20.0.2.195`）**：KMD の単一 GPU オーナースレッドが W-2b（TLB フラッシュ）ごとに `ZwFlushKey` を 5 回呼んで SYSTEM ハイブをディスクへ同期フラッシュしていた点と、`epiumd_vk.dll` の `VkPipelineCache` 未永続化が主因だった。ジョブごとのレジストリ書き込み廃止・GPU スレッド優先度引き上げ・exe 別ディスク永続化 `VkPipelineCache`（Turnip `tu_pipeline.cc` の誤ヒットフラグ回避込み）により、W-2b 平均 `0.19 ms`・`SlowSubmit` **0 件**・キャッシュ再読込 0 ms（`epid3dtest` 38/38 PASS）を確認した。
+- **原因と修正（2026-12-27、`v20.0.2.195`–`v20.0.2.196`）**：KMD の単一 GPU オーナースレッドが W-2b（TLB フラッシュ）ごとに `ZwFlushKey` を 5 回呼んで SYSTEM ハイブを同期フラッシュしていた点と、`epiumd_vk.dll` の `VkPipelineCache` 未永続化が主因だった。ジョブごとのレジストリ書き込み廃止・exe 別 `VkPipelineCache` 永続化・`v20.0.2.196` の GX レディネス／ISR フォルト処理強化により、`SlowSubmit` **0 件**を達成した。
+- **安全な更新規則**：DWM 稼働中に現役の `Epinephrine` へライブで `devcon update` すると **`BugCheck 0x10E`（`VIDEO_MEMORY_MANAGEMENT_INTERNAL`）** になりうる。新パッケージを DriverStore へ配置し、サービス／クラス参照切替（またはオフライン置換）後に再起動して適用すること。
+
+## 7. 低バッテリー時の休止状態クラッシュ（`BugCheck 0x124`）とタッチキーボード非表示
+
+- **休止状態（S4）`BugCheck 0x124`（2026-12-28 実測解明）**：休止状態が有効なままバッテリーが極低（約 2%）になると Windows が S4（`SleepInProgress=5`）へ移行し、`ntoskrnl` が TrustZone 保護メモリを走査して ARM64 外部アボート（`ESR=0x96000010`）を起こす。**対策**：休止状態を無効化（`powercfg /h off`、`HibernateEnabled=0`）し、バッテリ切れ動作を AC/DC とも **シャットダウン** にする（`spacewar-apply.ps1` で自動設定）。
+- **ソフトウェアタッチキーボードが自動で出ない問題**：Windows 標準の `ButtonConverter` が `COL01`（仮想 Windows キー用 HID キーボード）・`COL02`（音量）・`COL03`（電源）の 3 つを列挙するため、`COL01` が物理キーボードと誤認されてタッチキーボードが抑制されることがある。**`HID\CONVERTEDDEVICE&COL01` のみ** 無効化（`ConfigFlags=1`、`spacewar-apply.ps1 -DisableVirtualButtonKeyboard`）すると、音量（`COL02`）と電源（`COL03`）を保ったまま自動表示が復活する。
 
 [導入ガイド](install.ja.md)に安全な基準構成を、[表示調査](display-investigation.ja.md)にデコーダ全復旧と FIFO 因果関係が未確定な理由を記す。

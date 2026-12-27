@@ -11,8 +11,8 @@ Nothing Phone (1)（`spacewar` / SM7325）の Windows 11 ARM64 環境で、**再
 | スクリプト | 用途 | 実行モード |
 |---|---|---|
 | `spacewar-backup.ps1` | 稼働中の端末から、`dism /Export-Driver` で失われる重要レジストリ（`QcTrEE\Parameters`, `PILC (QCOM06E0)`, `WPSS (QCOM0AE2)`, `SSDD (QCOM0A20)`, `WCN6750` Net クラス）＋ BCD ＋ ドライバ一覧を退避 | WinRM / 電話ローカル / オフライン（ガジェット） |
-| `spacewar-apply.ps1` | BCD、ブート無効 5 デバイス、`qci2c`/`cnghwassist`/`QcTrEE`、Wi-Fi（PILC/WPSS/SSDD/`fwVersion=00816`）、`SleepStudyDisabled=1`、SAM `PwdLastSet`、テスト証明書・Akatsuki Epinephrine 強制バインドを一括適用（`-DryRun` 対応） | オフライン（ガジェット `R:\`+`Y:\`）/ 電話ローカル |
-| `spacewar-doctor.ps1` | 上記すべての必須項目＋オンライン PnP 状態（8 コア・Epinephrine・FT3680 タッチ・Bluetooth・Wi-Fi）を **22 項目で自動診断**（`PASS / WARN / FAIL`） | オフライン（初回起動前検証）/ WinRM / 電話ローカル |
+| `spacewar-apply.ps1` | BCD、ブート無効デバイス（DSDT `v35+` 向け `-EnableAdsp` 対応）、`qci2c`/`cnghwassist`/`QcTrEE`、Wi-Fi（PILC/WPSS/SSDD/`fwVersion=00816`）、`SleepStudyDisabled=1`、`HibernateEnabled=0`（＋バッテリ切れ＝シャットダウン）、`ConvertibleSlateMode=0`、任意の `-EnableUsbOtg`・`-DisableVirtualButtonKeyboard`（`COL01`）、SAM `PwdLastSet`、安全な Akatsuki Epinephrine 初回強制バインドを一括適用（`-DryRun` 対応） | オフライン（ガジェット `R:\`+`Y:\`）/ 電話ローカル |
+| `spacewar-doctor.ps1` | 上記必須項目（ADSP・休止状態・タブレットモード・`COL01` 含む）＋オンライン PnP 状態（8 コア・Epinephrine・FT3680 タッチ・Bluetooth・Wi-Fi・USB-C UCSI/URS/xHCI・バッテリー・各 OSS ドライバ `EpiAudio` / `EpiGlyph` / `EpiSensorRpc` / `EpiSensors` / `EpiHaptics`）を自動診断（`PASS / WARN / FAIL`） | オフライン（初回起動前検証）/ WinRM / 電話ローカル |
 
 ## 典型的な再インストール手順
 
@@ -23,6 +23,7 @@ powershell -ExecutionPolicy Bypass -File spacewar-backup.ps1 `
   -OutDir "C:\backups\spacewar-latest"
 
 # 2. ガジェットモード（WIN=R:\, ESP=Y:\）で Windows 展開＆ドライバ注入後、一括適用
+#    DSDT v35+ で spacewar_adsp.mbn 配置済みなら -EnableAdsp、USB-C OTG を使うなら -EnableUsbOtg を付与
 powershell -ExecutionPolicy Bypass -File spacewar-apply.ps1 `
   -OfflineWinRoot R:\ -OfflineEspRoot Y:\ `
   -BackupDir "C:\backups\spacewar-latest" -FixPwdLastSet

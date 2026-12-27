@@ -2,19 +2,20 @@
 # Apply the verified Nothing Phone (1) (spacewar / SM7325) WoA + Akatsuki baseline settings
 # offline (Gadget mode R:\ + Y:\) or online (local / WinRM), solving all known reinstall traps:
 #   1. BCD: testsigning=Yes, nointegritychecks=Yes, debug=No, removes legacy numproc cap
-#   2. Boot-disabled subsystems: ConfigFlags=1 on ADSP, AMSS, QSM, CDSP, legacy QCOM0A36
+#   2. Boot-disabled subsystems: ConfigFlags=1 on AMSS, QSM, CDSP, legacy QCOM0A36 (and ADSP unless -EnableAdsp)
 #   3. Services: qci2c Start=4, cnghwassist Start=4, QcTrEE Start=3
 #   4. QcTrEE\Parameters: FSListener=0, QseeLogBuffer=0, exact 3 working SecureServices
 #   5. Wi-Fi PILC (QCOM06E0) & WPSS (QCOM0AE2) & SSDD (QCOM0A20) hardware keys from backup dir
 #   6. WCN6750 Net class fwVersion=00816 & GlobalDebugLogOutput=0
-#   7. Power: SleepStudyDisabled=1 (prevents BugCheck 0xA0/0x605)
-#   8. Optional SAM PwdLastSet fix (prevents WinRM / AutoAdminLogon 0xC0000071)
-#   9. Optional public test cert import + Akatsuki Epinephrine forced bind (online)
+#   7. Power & Tablet: SleepStudyDisabled=1 (avoids 0xA0/0x605), HibernateEnabled=0 (avoids S4 0x124), ConvertibleSlateMode=0
+#   8. Optional: -EnableAdsp (DSDT v35+), -EnableUsbOtg (URS Host), -DisableVirtualButtonKeyboard (COL01 touch-keyboard fix)
+#   9. Optional SAM PwdLastSet fix (prevents WinRM / AutoAdminLogon 0xC0000071)
+#  10. Optional public test cert import + Akatsuki Epinephrine first-time forced bind (online)
 #
 # Usage (offline from PC in Administrator PowerShell, phone in Gadget mode R:\ and Y:\):
-#   powershell -ExecutionPolicy Bypass -File spacewar-apply.ps1 -OfflineWinRoot R:\ -OfflineEspRoot Y:\ -BackupDir "C:\backups\spacewar-20261225" [-FixPwdLastSet] [-DryRun]
+#   powershell -ExecutionPolicy Bypass -File spacewar-apply.ps1 -OfflineWinRoot R:\ -OfflineEspRoot Y:\ -BackupDir "C:\backups\spacewar-latest" [-EnableAdsp] [-EnableUsbOtg] [-DisableVirtualButtonKeyboard] [-FixPwdLastSet] [-DryRun]
 # Usage (online on phone or via WinRM):
-#   powershell -ExecutionPolicy Bypass -File spacewar-apply.ps1 -Local -BackupDir "C:\spacewar-backup" [-TestCertCer "C:\certs\spacewar_test.cer"] [-EpinephrineInf "C:\epinephrine\Epinephrine.inf"]
+#   powershell -ExecutionPolicy Bypass -File spacewar-apply.ps1 -Local -BackupDir "C:\spacewar-backup" [-EnableAdsp] [-EnableUsbOtg] [-DisableVirtualButtonKeyboard] [-TestCertCer "C:\certs\spacewar_test.cer"] [-EpinephrineInf "C:\epinephrine\Epinephrine.inf"]
 
 param(
     [string]$OfflineWinRoot,
@@ -23,6 +24,10 @@ param(
     [string]$BackupDir,
     [string]$TestCertCer,
     [string]$EpinephrineInf,
+    [switch]$ForceLiveEpinephrineUpdate,
+    [switch]$EnableAdsp,
+    [switch]$EnableUsbOtg,
+    [switch]$DisableVirtualButtonKeyboard,
     [switch]$FixPwdLastSet,
     [switch]$KeepNumProc4,
     [switch]$DryRun
@@ -85,6 +90,16 @@ function Set-ConfigFlagsDisableBit {
     Set-ItemProperty -Path $Path -Name ConfigFlags -Value $next -Type DWord
 }
 
+function Clear-ConfigFlagsDisableBit {
+    param([string]$Path)
+    if (-not (Test-Path $Path)) { return }
+    Step-Log "Clear $Path\ConfigFlags bit 0 (enable)"
+    if ($DryRun) { return }
+    $cur = (Get-ItemProperty -Path $Path -Name ConfigFlags -ErrorAction SilentlyContinue).ConfigFlags
+    $next = if ($null -ne $cur) { ([int]$cur) -band (-bnot 1) } else { 0 }
+    Set-ItemProperty -Path $Path -Name ConfigFlags -Value $next -Type DWord
+}
+
 function Apply-SystemHiveBaseline {
     param([string]$PsSysPrefix, [string]$RegSysPrefix, [string]$BcdStorePath, [bool]$IsOffline)
 
@@ -130,12 +145,21 @@ function Apply-SystemHiveBaseline {
 
     # 4. Boot-disable known crash/unused subsystems (ConfigFlags = 1)
     $disableList = @(
-        'Enum\ACPI\QCOM0A1B\2&daba3ff&0',
         'Enum\ACPI\QCOM0A1C\2&daba3ff&0',
         'Enum\ACPI\QCOM0A1E\2&daba3ff&0',
         'Enum\ACPI\QCOM0AB0\2&daba3ff&0',
         'Enum\ACPI\VEN_QCOM&DEV_0A36&SUBSYS_IDP07325&REV_0118\0'
     )
+    if ($EnableAdsp) {
+        $adspBase = "$PsSysPrefix\Enum\ACPI\QCOM0A1B"
+        if (Test-Path $adspBase) {
+            Get-ChildItem $adspBase -ErrorAction SilentlyContinue | ForEach-Object {
+                Clear-ConfigFlagsDisableBit $_.PSPath
+            }
+        }
+    } else {
+        $disableList = @('Enum\ACPI\QCOM0A1B\2&daba3ff&0') + $disableList
+    }
     foreach ($rel in $disableList) {
         Set-ConfigFlagsDisableBit "$PsSysPrefix\$rel"
     }
@@ -160,8 +184,28 @@ function Apply-SystemHiveBaseline {
         }
     }
 
-    # 7. SleepStudyDisabled=1
+    # 7. Power & Tablet mode: SleepStudyDisabled=1, HibernateEnabled=0 (avoids S4 low-battery 0x124), ConvertibleSlateMode=0
     Set-RegDwordSafe "$PsSysPrefix\Control\Power" 'SleepStudyDisabled' 1
+    Set-RegDwordSafe "$PsSysPrefix\Control\Power" 'HibernateEnabled' 0
+    Set-RegDwordSafe "$PsSysPrefix\Control\PriorityControl" 'ConvertibleSlateMode' 0
+
+    # 8. Optional USB-C OTG Host default role (requires qcusbcucsi + QcXhciFilter staged)
+    if ($EnableUsbOtg) {
+        Set-RegDwordSafe "$PsSysPrefix\Control\USB" 'OsDefaultRoleSwitchMode' 1
+        Set-RegDwordSafe "$PsSysPrefix\Control\USB" 'RoleSwitchMode' 1
+    }
+
+    # 9. Optional: disable ButtonConverter COL01 virtual HID Keyboard only (keeps COL02 Volume & COL03 Power intact)
+    if ($DisableVirtualButtonKeyboard) {
+        $col01Base = "$PsSysPrefix\Enum\HID\CONVERTEDDEVICE&COL01"
+        if (Test-Path $col01Base) {
+            Get-ChildItem $col01Base -ErrorAction SilentlyContinue | ForEach-Object {
+                Set-ConfigFlagsDisableBit $_.PSPath
+            }
+        } else {
+            Write-Warning 'HID\CONVERTEDDEVICE&COL01 not enumerated yet (run again after first boot).'
+        }
+    }
 }
 
 if ($OfflineWinRoot) {
@@ -225,6 +269,19 @@ if ($OfflineWinRoot) {
 # Online (-Local) mode
 Apply-SystemHiveBaseline 'HKLM:\SYSTEM\CurrentControlSet' 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet' '' $false
 
+# Disable S4 Hibernate and switch critical battery action to Shutdown (prevents low-battery 0x124)
+Step-Log 'Power: powercfg /h off & Critical Battery Action = Shutdown (DC/AC)'
+if (-not $DryRun) {
+    $null = & powercfg.exe /h off 2>&1
+    $null = & powercfg.exe /setdcvalueindex SCHEME_CURRENT SUB_BATTERY BATACTIONCRIT 3 2>&1
+    $null = & powercfg.exe /setacvalueindex SCHEME_CURRENT SUB_BATTERY BATACTIONCRIT 3 2>&1
+    $null = & powercfg.exe /setactive SCHEME_CURRENT 2>&1
+}
+
+if ($DisableVirtualButtonKeyboard) {
+    Set-RegDwordSafe 'HKCU:\Software\Microsoft\TabletTip\1.7' 'EnableDesktopModeAutoInvoke' 1
+}
+
 if ($TestCertCer) {
     if (-not (Test-Path $TestCertCer)) { throw "Cert file not found: $TestCertCer" }
     Step-Log "Importing public test cert into LocalMachine\Root and TrustedPublisher: $TestCertCer"
@@ -236,6 +293,11 @@ if ($TestCertCer) {
 
 if ($EpinephrineInf) {
     $infFull = (Resolve-Path $EpinephrineInf).Path
+    $curEpi = Get-PnpDevice -InstanceId 'ACPI\VEN_AKAT&DEV_0001&SUBSYS_IDP07325&REV_0118\0' -ErrorAction SilentlyContinue
+    $curVer = if ($curEpi) { (Get-PnpDeviceProperty -InstanceId $curEpi.InstanceId -KeyName 'DEVPKEY_Device_DriverVersion' -ErrorAction SilentlyContinue).Data } else { '' }
+    if ($curEpi -and $curEpi.Status -eq 'OK' -and $curVer -like '20.*' -and -not $ForceLiveEpinephrineUpdate) {
+        throw "Epinephrine ($curVer) is already active under DWM; live hot-swap can trigger BugCheck 0x10E. Stage via pnputil/DriverStore and reboot, or pass -ForceLiveEpinephrineUpdate to override."
+    }
     Step-Log "Binding Akatsuki Epinephrine to ACPI\AKAT0001 (INSTALLFLAG_FORCE): $infFull"
     if (-not $DryRun) {
         Add-Type -TypeDefinition @"

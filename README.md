@@ -4,18 +4,20 @@ English | [日本語](README.ja.md)
 
 Documentation, patch specs, and tooling for running **Windows 11 ARM64 (22H2)** on **Nothing Phone (1)** (`A063` / `spacewar` / Snapdragon 778G `SM7325`).
 
-## Current Status (2026-12-27)
+## Current Status (2026-12-28)
 
 | Area | Status | Notes |
 |---|---|---|
 | **Dual-Boot** | Working | Standalone **Das U-Boot** menu for Android (LineageOS 24.0) & Windows 11 ([guide](docs/uboot-multiboot.md)) |
-| **UEFI / CPU** | Working | All 8 cores, silent UEFI boot with Silicium BGRT logo |
-| **Display & GPU** | Working | Open-source **[Akatsuki](https://github.com/frost-1256/akatsuki)** driver: 60/90/120 Hz DWM, D3D11, Vulkan 1.3 (Turnip), brightness, OLED sleep/wake |
+| **UEFI / CPU** | Working | All 8 cores, silent UEFI boot with Silicium BGRT logo (`Mu-Silicium` `main` / DSDT `v36`) |
+| **Display & GPU** | Working | Open-source **[Akatsuki](https://github.com/frost-1256/akatsuki)** (`v20.0.2.196`): 60/90/120 Hz DWM, D3D11, Vulkan 1.3 (Turnip), brightness, OLED sleep/wake |
 | **Touch** | Working | **[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)** hardware SPI + IRQ with screen sleep/wake |
-| **Audio** | Working / WIP | Open-source **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)**: stereo speakers + internal mic (`AMIC5`) full-duplex; mono & multi-mic tuning in progress |
-| **Battery** | Working | Automatic battery %, voltage, and charging status |
-| **Connectivity & I/O** | Working | Wi-Fi ([spacewar-kit](tools/spacewar-kit/README.md)), Bluetooth (incl. audio), USB gadget, buttons, UFS |
-| **Not working** | — | Deep display standby, USB-C analog headset, USB host / PD, cellular modem, cameras, sensors, GNSS, NFC; **fingerprint is out of scope** |
+| **Audio** | Working | Independent open-source **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)**: stereo speakers + internal mic (`AMIC5`) full-duplex |
+| **Glyph LEDs** | Working | Independent open-source **[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)**: 15-zone `LampArray` (Dynamic Lighting) + `EpiGlyphStudio` (Hyper music sync, silent battery fallback, tray/autostart) |
+| **Sensors** | Working | Independent open-source **[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)**: 6 WinRT sensors (Accel/Gyro/Mag/ALS/Proximity/Orientation) + 360° auto-rotation |
+| **Haptics** | Working | Independent open-source **[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)**: PM8350B 170 Hz LRA + `EpiHapticsStudio` (touch/key feedback, up to 30 hits/s music sync) |
+| **Battery & USB-C** | Working | Automatic battery %/charging, USB-PD fast charging, USB-C OTG Host (`USBXHCI` + 5V VBUS), Wi-Fi, Bluetooth, buttons, UFS |
+| **Not working** | — | Deep display standby / S4 Hibernate (keep Hibernate OFF), USB-C analog headset, cellular modem, cameras, GNSS, NFC; **fingerprint is out of scope** |
 
 ## Documentation
 
@@ -39,6 +41,9 @@ Documentation, patch specs, and tooling for running **Windows 11 ARM64 (22H2)** 
 - [frost-1256/akatsuki](https://github.com/frost-1256/akatsuki) — Open-source Adreno 642L display & WDDM GPU driver
 - [frost-1256/spacewar-audio](https://github.com/frost-1256/spacewar-audio) — Independent open-source audio driver (speakers + mic)
 - [frost-1256/spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) — FocalTech FT3680 touch driver
+- [frost-1256/spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) — Independent open-source Glyph LED driver (`LampArray`) & `EpiGlyphStudio`
+- [frost-1256/spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) — Independent open-source FastRPC (`EpiSensorRpc`) & UMDF (`EpiSensors`) sensor stack
+- [frost-1256/spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) — Independent open-source PM8350B LRA haptics driver & `EpiHapticsStudio`
 
 ## Scope & Safety
 
