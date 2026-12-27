@@ -27,6 +27,7 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 | **UEFI & ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 8-core stable boot (`0x101` cured), DSDT `v36` |
 | **Display & WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.192`: 60 Hz full-GPU DWM, `epiumd_vk` (`dxbc-spirv`) + Mesa Turnip Vulkan 1.3, GMU DVFS, W-5 GPU IRQ, `W-7a` warm restart/TDR, `W-7b-1` 0-nit OLED sleep/wake, 2 GB GPU aperture, `epid3dtest` 38/38 PASS |
 | **Touchscreen** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.4`: 6 MHz native SPB SPI + `GpioInt` IRQ + display-state sleep & ~225 ms wake |
+| **Internal Stereo Speakers** | `spacewar-audio` (**TFA9873 Audio**) | `v1.0.0.3`: Clean-room PortCls WaveRT driver (`EpiAudio.sys`) over GLINK (`apr_audio_svc`) → Q6APR (`Q6Core`/`Q6AFE` `PRIMARY_MI2S_RX` `SD1`/`Q6ASM` `PA\|1<<32`/`Q6ADM`) → dual **TFA9873** (`0x34`/`0x35`, TLMM open-drain I2C + GPIO101 reset); 48 kHz 16/32-bit stereo WASAPI, OS volume/mute, lazy amp power-down, 0 underruns, 0 SMMU faults |
 
 ---
 
@@ -34,14 +35,14 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 
 Building from the bottom up removes proprietary dependencies layer by layer so each subsystem unlocks the next.
 
-### Tier 1 — Internal Audio & Microphone (`IN PROGRESS`)
-- **Replaces:** `qcadcm7325`, `qcaucd7325`, `qcaudminiport7325`, `qcslimbus7325`, missing TFA9873 amp driver.
-- **Stage 1 (Stereo Speakers — Active):**
-  - **Transport & DSP:** Clean-room Q6APR (`apr_audio_svc` over GLINK) implementing `Q6Core`, `Q6AFE` (`PRIMARY_MI2S_RX`, TLMM GPIO96–100), `Q6ADM`, and `Q6ASM` (48 kHz stereo PCM ring buffer).
-  - **Smart Amps:** Clean-room dual NXP/Goodix **TFA9873** I2C register driver (`0x34` upper/left, `0x35` lower/right on QUP0 SE2 `0x00988000`, Reset GPIO101; no proprietary DSP firmware required).
-  - **Windows Audio:** PortCls WaveRT stereo speaker endpoint (WASAPI, volume, mute).
+### Tier 1 — Internal Audio & Microphone (`Stage 1 PROVEN` / `Stage 2 PLANNED`)
+- **Replaces:** `qcadcm7325` (incompatible GPR vs stock APR ADSP), `qcaucd7325`, `qcaudminiport7325`, `qcslimbus7325`, missing TFA9873 amp driver.
+- **Stage 1 (Stereo Speakers — `PROVEN`, 2026-12-27, `spacewar-audio`):**
+  - **Transport & DSP:** Clean-room Q6APR (`apr_audio_svc` over `\Device\GLINK`) implementing `Q6Core`, `Q6AFE` (`PRIMARY_MI2S_RX` `0x1000` on `SD1` GPIO99, 48 kHz S32_LE, 3.072 MHz), `Q6ADM` (V5/V8), and `Q6ASM` (`PA | 1<<32` contiguous ring verified on SMMU CB22 Stage-1 bypass).
+  - **Smart Amps:** Clean-room dual NXP/Goodix **TFA9873** (`rev 0x0B73`) register driver (`0x34` upper/left slot 0, `0x35` lower/right slot 1 over open-drain TLMM GPIO8/9 I2C + GPIO101 active-HIGH reset; no proprietary DSP firmware required).
+  - **Windows Audio:** PortCls WaveRT + Topology driver (`EpiAudio.sys`, **`Speakers (TFA9873 Audio)`**, `ROOT\EPIAUDIO` / future `ACPI\AKAT0002`, WASAPI, OS volume/mute, lazy power-down, pure-integer dynamic speaker protection DSP `v1.0.0.4` in progress).
 - **Stage 2 (Internal Microphones & USB-C Analog Headset — `PLANNED`):**
-  - Bolero TX/VA macro + LPI DMIC0–5 (`0x033C0000`) and/or **WCD938x** SoundWire RX/TX (`0x03210000` / `0x03230000`, Reset GPIO83) + **FSA4480** USB-C analog switch (`0x42` on I2C1 `0x00984000`) → Windows WaveRT capture & headset endpoints.
+  - Analog `AMIC1` + `AMIC5` via **WCD938x** SoundWire TX (`0x03230000`, Reset GPIO83) + Bolero TX macro → `TX_CDC_DMA_TX_3` and **FSA4480** USB-C analog switch (`0x42` on I2C1 `0x00984000`) + WCD938x RX → Windows WaveRT capture & headset endpoints.
 
 ### Tier 2 — SoC Low-Level Bus & Pin Drivers (`PLANNED`)
 Small, self-contained MMIO drivers whose hardware programming models are fully documented in mainline Linux; replacing these eliminates Qualcomm's proprietary bus drivers for Touch, Audio, BT, NFC, and PMIC:
@@ -76,6 +77,7 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
    - Open-source SIP / IMS / VoLTE voice & SMS stack integrated with ADSP Q6Voice / Q6APR audio path.
 
 ### Tier 8 — Remaining Akatsuki GPU / Display Goals (`IN PROGRESS` / `PLANNED`)
+- **60 / 90 / 120 Hz dynamic refresh rate** (RM692E5 DSI CMD mode shares identical PHY/DSC/porches across all three rates; switches via 3 short DCS writes `FE 40` → `BD 00/06/07` → `FE 00` + MDSS INTF1 TE/VSync + VidPn modes).
 - System-wide Vulkan WSI/ICD + `vkd3d-proton` (D3D12 over Turnip).
 - D3D11 FL 11_1 + Turnip Sparse VMA.
 - `W-7b-2`: PoFx F1 / MDSS GDSC power collapse + full cold DSI/MDP/RM692E5 re-init (deep standby DRIPS).

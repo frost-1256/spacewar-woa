@@ -3,11 +3,15 @@ English | [日本語](subsystems.ja.md)
 
 # Subsystem engineering notes
 
-Device/software snapshot: **2026-11-05**, spacewar A063 / SM7325, Windows 11 ARM64 22H2 and the linked forks. See [status](../STATUS.md) for the concise inventory and [known issues](known-issues.md) for recovery. A functioning upstream provider does not prove all downstream consumers work.
+Device/software snapshot: **2026-12-27**, spacewar A063 / SM7325, Windows 11 ARM64 22H2 and the linked forks. See [status](../STATUS.md) for the concise inventory and [known issues](known-issues.md) for recovery. A functioning upstream provider does not prove all downstream consumers work.
 
-## 1. Touch: FT3680 and pin-mux self-restore
+## 1. Touch: FT3680 (Hardware SPB SPI + GpioInt IRQ)
 
-The working driver is [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680). Earlier touch failures after PnP re-scan were attributed to rail loss; direct measurement instead found GPIO52–55 remapped from mux 0 to mux 1, with output-enable cleared on GPIO53–55. The writer remains unidentified. The rail-collapse explanation for this rescan failure was withdrawn.
+The working driver is [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) (`v24.0.0.4`).
+
+**PROVEN (2026-12-27):** `spacewar-ft3680` migrated off GPIO bit-banging and 10 ms polling to **native 6 MHz QUP1 SE5 hardware SPB SPI (`qcspi7325` `\_SB.SP14`, `IOCTL_SPB_FULL_DUPLEX`)** and **native hardware `GpioInt` IRQ (GPIO81 at `PASSIVE_LEVEL`)**, with a 50 ms release watchdog and **`GUID_CONSOLE_DISPLAY_STATE` + D3/D0 sleep/wake** (0xA5=0x03 on screen-off, ~225 ms instant resume on wake). Legacy `TSCP` and bit-bang GPIO resources were cleaned from DSDT `v36`. Bit-bang mode remains only as an automatic fallback. The earlier "pin-mux poison" on PnP re-scan turned out to be `qcspi7325` legitimately re-muxing GPIO52–55 to `mux=1` (`qup15`).
+
+*(Historical 2026-11-05 bring-up record retained below for context:)* Earlier touch failures after PnP re-scan were attributed to rail loss; direct measurement instead found GPIO52–55 remapped from mux 0 to mux 1, with output-enable cleared on GPIO53–55. The rail-collapse explanation was withdrawn.
 
 The integrated v3 self-restore checks those CTL fields **before each communication**, within the existing **BusMutex**. It restores only observed mux/OE deviations to their known good values. It does not disable/reload the device, reset the controller, vote power, or manipulate GPIO81/105, Resource State Coordinator (RSC) or System Power Management Interface (SPMI). Power-policy ownership remains FALSE. That narrow scope avoids racing platform power management merely to repair a pin assignment.
 
@@ -37,7 +41,7 @@ DSDT **v21** changes exactly the SPI and UART Serial Bus descriptor **RevisionID
 
 The source of truth is the [Silicium-ACPI fork](https://github.com/frost-1256/Silicium-ACPI). A disassembly tool may print V2 macro names even when descriptor RevisionID is 1; blindly recompiling its textual output can undo the fix. Verify generated descriptor bytes and keep the UART/SPI resource changes separate from WLAN binary patches. The SPI opening success noted above does not change the touch transfer-path claim.
 
-Bluetooth headset audio is working; internal speaker/microphone routing is still unavailable. The two results should never be merged into a claim that the phone's audio subsystem is complete.
+Bluetooth headset audio is working; internal stereo speakers now also work independently via `spacewar-audio` (see §5b below), while internal microphones and USB-C analog headset remain `PLANNED`.
 
 ## 4. ADSP: initialization ownership and firmware path
 
@@ -60,11 +64,18 @@ The Windows pack uses MBN images: `qcadsp7325.mbn` exists in the pack, and the P
 
 **PROVEN 2026-11-04:** SSDD already started → manual ADSP enable after sign-in → Status=OK, no problem code, PIL firmware start succeeds. Boot-time ADSP → same 0x0A call site. Keep ADSP disabled at boot and only test later after SSDD readiness. No full provider total order or general-purpose boot-order repair is implemented here. ADSP's protection-domain/service-registry work explains a plausible extra QMI path compared with WPSS, but the original complete upper crash stack is not available.
 
-## 5. Battery: chain startup is not data delivery
+## 5. Battery & early ADSP boot (`PROVEN`, 2026-12-27)
 
-The PMIC, PMIC GLink (`QCOM0A8E`) and battery miniport (`QCOM0A2A`) all start normally, but **Win32_Battery returns zero instances**. Charging works independently of a Windows capacity/percentage report. The battery transport is associated with the ADSP-side `PMIC_RTR_ADSP_APPS` channel on lpass, so runtime ADSP startup was a useful experiment, not a guarantee of data.
+**PROVEN (2026-12-27):** Adding `ADSP._DEP` on `PEP0/PILC/GLNK/IPC0/RPEN/SSDD/TFTP/PDSR` in **DSDT `v35+`** eliminated the boot-time `0x0A` QMI mutex start-order race completely. Paired with the reassembled Nothing stock `spacewar_adsp.mbn` + `battmgr.jsn` (`charger_pd`) and `ADSP\Interfaces` `{PIL_TZ, GLINK}`, `Win32_Battery` (`5944465_NOTHING_UPI_4500MAH_AVERAGED_MASTERSLAVE_JUL5TH2022`), taskbar percentage, voltage, charge rate, and charging icon now work automatically from cold boot. (The historical 2026-11-05 finding that late runtime ADSP start could not re-bind the already-started PMIC GLink chain remains accurate for older DSDTs ≤ `v34b`.)
 
-The chain formed at boot **without ADSP**; its devices did not accept runtime stop/restart, so late ADSP success could not cleanly reconstruct the chain. Whether a correctly ordered ADSP present from early boot yields battery data remains **untested**. This is not proof of missing battery hardware, a working gauge, or a proven early-ADSP cure.
+## 5b. Internal Stereo Speakers: `spacewar-audio` (`TFA9873 Audio`, `PROVEN`, 2026-12-27)
+
+- **Why stock Windows `qcadcm7325.sys` cannot work:** `qcadcm7325.sys` opens `adsp_apps` and speaks **GPR/AudioReach**, whereas Nothing's stock ADSP (`ADSP.HT.5.5-00961-LAHAINA-1`) speaks **APR** on **`apr_audio_svc`** (no `adsp_apps`).
+- **Clean-room OSS architecture (`spacewar-audio` / `EpiAudio.sys` `v1.0.0.3`):**
+  - **GLINK → Q6APR:** Clean-room WDM client for `qcglink7325.sys` (`\Device\GLINK`, `SMEM/lpass/apr_audio_svc`), implementing `Q6Core` (`AVCS_CMD_GET_FWK_VERSION` `0x1292C`), `Q6AFE` (`PRIMARY_MI2S_RX` `0x1000`, **`SD1` GPIO99** `channel_mode=2`, 48 kHz `S32_LE`, 2ch stereo, BCLK 3.072 MHz; note `SD0` GPIO98 is speaker current-sense return), `Q6ASM` (48 kHz contiguous `MmWriteCombined` ring `< 4 GiB`, mapped at **`PA | (1<<32)`** via APPS SMMU SID `0x1801` → CB22 Stage-1 bypass `SCTLR.M=0` with live pre-map SMMU guard), and `Q6ADM` (V5 with V8 fallback).
+  - **Dual TFA9873 smart amplifiers:** Clean-room 16-bit register driver for NXP/Goodix `TFA9873N1B0` (`rev 0x0B73`, `0x34` slot 0 Left/Top, `0x35` slot 1 Right/Bottom, GPIO101 active-HIGH reset, no proprietary DSP firmware needed) over open-drain TLMM GPIO8/9 I2C (avoids `qci2c7325` WHEA `0x124`, requires zero DSDT edits).
+  - **Windows PortCls WaveRT:** Binds to `ROOT\EPIAUDIO` (and future `ACPI\AKAT0002`), exposing **`Speakers (TFA9873 Audio)`** with 48 kHz 16-bit & 32-bit PCM, Windows Master Volume & Mute, lazy hardware activation/power-down on stop & D3 sleep, and 0 underruns / 0 SMMU faults on live silicon. Pure-integer 3-stage dynamic speaker protection DSP (`v1.0.0.4`) is in progress.
+  - **Still `PLANNED` (Stage A-4):** Internal microphones (`AMIC1` + `AMIC5` via WCD938x SoundWire TX `0x03230000` + Reset GPIO83 → `TX_CDC_DMA_TX_3`) and USB-C analog headset (`FSA4480` + WCD938x RX).
 
 ## 6. USB gadget, host and Power Delivery
 
@@ -74,4 +85,4 @@ The chain formed at boot **without ADSP**; its devices did not accept runtime st
 
 ## 7. Other functions and boundaries
 
-UFS, buttons and charging are demonstrated. Cellular modem, Global Navigation Satellite System (GNSS), NFC, cameras, sensors, fingerprint and internal audio remain unavailable, with no established individual root cause in these sources. ADSP startup is infrastructure progress rather than evidence that every consumer is implemented. Future driver reimplementation or later Windows versions are ideas, not workarounds for these missing functions.
+UFS, buttons, charging, battery gauge, and internal stereo speakers are demonstrated. Internal microphones, USB-C analog headset, cellular modem, Global Navigation Satellite System (GNSS), NFC, cameras, sensors, and fingerprint remain unavailable (see [oss-roadmap.md](oss-roadmap.md) for the clean-room replacement plan).

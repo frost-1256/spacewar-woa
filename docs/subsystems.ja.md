@@ -3,11 +3,15 @@
 
 # サブシステムの技術メモ
 
-**2026-11-05 時点**の spacewar A063 / SM7325、Windows 11 ARM64 22H2、関連フォークを対象とする。一覧は[動作状況](../STATUS.ja.md)、復旧は[既知の問題](known-issues.ja.md)を参照。上流プロバイダが動いても下流機能がすべて動くとは限らない。
+**2026-12-27 時点**の spacewar A063 / SM7325、Windows 11 ARM64 22H2、関連フォークを対象とする。一覧は[動作状況](../STATUS.ja.md)、復旧は[既知の問題](known-issues.ja.md)を参照。上流プロバイダが動いても下流機能がすべて動くとは限らない。
 
-## 1. タッチ：FT3680 とピン mux 自動復元
+## 1. タッチ：FT3680（ハードウェア SPB SPI ＋ GpioInt 割り込み）
 
-動作するドライバは [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)。PnP 再スキャン後のタッチ不良は当初レール断とされたが、実測では GPIO52–55 が mux 0→1 になり、GPIO53–55 の output-enable が解除されていた。書き換え元は不明。この再スキャン障害についてのレール崩壊説は撤回している。
+動作するドライバは [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)（`v24.0.0.4`）。
+
+**PROVEN（2026-12-27）：** `spacewar-ft3680` は GPIO ビットバンギングと 10 ms ポーリングから脱却し、**6 MHz QUP1 SE5 ハードウェア SPB SPI（`qcspi7325` `\_SB.SP14` / `IOCTL_SPB_FULL_DUPLEX`）** と **ハードウェア `GpioInt` 割り込み（GPIO81 / `PASSIVE_LEVEL`）**、50 ms リリース監視、**`GUID_CONSOLE_DISPLAY_STATE`＋D3/D0 画面連動スリープ／復帰**（消灯時 `0xA5=0x03`・復帰 ~225 ms）へ移行済み。DSDT `v36` で旧 `TSCP` とビットバンギング用 GPIO も整理し、ビットバンギングは自動フォールバックのみ残存している。かつて PnP 再スキャン時の「謎のピン毒化」とみなしていた現象は、`qcspi7325` 自身が GPIO52–55 を正規に `mux=1`（`qup15`）へ切り替えていたものと判明した。
+
+*（以下は 2026-11-05 時点の初期 bring-up 記録として保管：）* PnP 再スキャン後のタッチ不良は当初レール断とされたが、実測では GPIO52–55 が mux 0→1 になり、GPIO53–55 の output-enable が解除されていた。この再スキャン障害についてのレール崩壊説は撤回している。
 
 統合済み v3 は**各通信の直前**、既存の **BusMutex** 内で該当 CTL を確認し、観測済みの mux／OE のずれだけを既知の正常値へ戻す。デバイスの無効化・再ロード、コントローラ reset、電源投票はせず、GPIO81/105、Resource State Coordinator（RSC）、System Power Management Interface（SPMI）も操作しない。電源ポリシー所有権は FALSE のまま。ピン割り当て修復のためにプラットフォーム電源管理と競合するのを避けた狭い設計になっている。
 
@@ -37,7 +41,7 @@ DSDT **v21** は FTSX3680 の SPI と BTH0 の UART の Serial Bus 記述子だ�
 
 正本は [Silicium-ACPI フォーク](https://github.com/frost-1256/Silicium-ACPI)。逆コンパイラが RevisionID=1 でも V2 マクロ名を表示することがあり、テキストをそのまま再コンパイルすると修正が戻りうる。生成した記述子のバイトを確認し、UART／SPI リソース変更と WLAN のバイナリパッチは分けて考える。SPI 接続成功も、前述のタッチ転送経路の主張を変えない。
 
-Bluetooth ヘッドセット音声は動くが、内蔵スピーカー／マイクの経路は未対応。この2つをまとめて電話全体の音声が完成したとはしない。
+Bluetooth ヘッドセット音声に加え、内蔵ステレオスピーカーも独立したクリーンルーム OSS ドライバ `spacewar-audio` により実機動作済み（下記 §5b 参照）。内蔵マイクと USB-C アナログヘッドセットは `PLANNED`。
 
 ## 4. ADSP：初期化の所有者とファームウェア経路
 
@@ -60,11 +64,18 @@ Windows パックは MBN を使い、`qcadsp7325.mbn` は存在する。PIL に�
 
 **2026-11-04 の PROVEN：** SSDD 開始済み → サインイン後に手動 ADSP 有効化 → Status=OK、問題コードなし、PIL のファームウェア開始成功。ブート時 ADSP → 同じ位置の0x0A。ADSP はブート無効を維持し、後で SSDD 準備後にだけ試す。全プロバイダの完全な順序や汎用のブート順修正は未実装。ADSP の保護ドメイン／service-registry 活動は WPSS より追加の QMI 経路を通る理由になるが、元クラッシュの全上位スタックは未取得。
 
-## 5. バッテリー：チェーン開始とデータ配送は別
+## 5. バッテリー残量と早期 ADSP 起動（`PROVEN`、2026-12-27）
 
-PMIC、PMIC GLink（`QCOM0A8E`）、バッテリーミニポート（`QCOM0A2A`）はすべて正常開始するが、**Win32_Battery は0件**。充電は Windows の容量・残量表示と独立して動く。電池転送は lpass 上の ADSP 側 `PMIC_RTR_ADSP_APPS` チャネルに関連するため、実行時 ADSP 開始は有用な実験だったが、データ到着の保証ではない。
+**PROVEN（2026-12-27）：** **DSDT `v35+`** で `ADSP._DEP` に `PEP0/PILC/GLNK/IPC0/RPEN/SSDD/TFTP/PDSR` を追加したことで、ブート時 `0x0A` QMI ミューテックス起動順競合が完全に解消した。Nothing 純正 `modem.img` から再結合した `spacewar_adsp.mbn` ＋ `battmgr.jsn`（`charger_pd`）および `ADSP\Interfaces` `{PIL_TZ, GLINK}` との組み合わせにより、コールドブートから `Win32_Battery`（`5944465_NOTHING_UPI_4500MAH_AVERAGED_MASTERSLAVE_JUL5TH2022`）・タスクバー残量 %・電圧・充電電力・充電アイコンが自動動作する。（旧 DSDT `v34b` 以前では 2026-11-05 記録どおり、後からの実行時 ADSP 開始では既存の PMIC GLink チェーンに再接続できない。）
 
-チェーンは **ADSP 不在のブート時**に形成され、実行時停止・再開始を受け付けなかったため、後から ADSP が成功してもチェーンを作り直せなかった。ブート初期から正しい順序で ADSP が存在すれば電池データが来るかは**未検証**。電池ハードウェア不足の証明でも、残量計の動作確認でも、早期 ADSP で直るという確証でもない。
+## 5b. 内蔵ステレオスピーカー：`spacewar-audio`（`TFA9873 Audio`、`PROVEN`、2026-12-27）
+
+- **公式 Windows `qcadcm7325.sys` が動かない理由**：`qcadcm7325.sys` は `adsp_apps` を開いて **GPR / AudioReach** を喋る一方、Nothing 純正 ADSP（`ADSP.HT.5.5-00961-LAHAINA-1`）は **`apr_audio_svc`** 上の **APR** のみ実装している（`adsp_apps` 不在）。
+- **クリーンルーム OSS 構成（`spacewar-audio` / `EpiAudio.sys` `v1.0.0.3`）**：
+  - **GLINK → Q6APR**：`qcglink7325.sys`（`\Device\GLINK`、`SMEM/lpass/apr_audio_svc`）に対するクリーンルーム WDM クライアント。`Q6Core`（`AVCS_CMD_GET_FWK_VERSION` `0x1292C`）、`Q6AFE`（`PRIMARY_MI2S_RX` `0x1000`、**`SD1` GPIO99** `channel_mode=2`、48 kHz `S32_LE` 2ch、BCLK 3.072 MHz。※`SD0` GPIO98 はスピーカー電流センス戻し）、`Q6ASM`（4 GiB 未満の連続 `MmWriteCombined` リングを APPS SMMU SID `0x1801` → CB22 Stage-1 bypass `SCTLR.M=0` 検査済みの上で **`PA | (1<<32)`** としてマップ）、`Q6ADM`（V5＋V8 フォールバック）を実装。
+  - **デュアル TFA9873 スマートアンプ**：NXP/Goodix `TFA9873N1B0`（`rev 0x0B73`、`0x34` slot 0 左/上、`0x35` slot 1 右/下、GPIO101 active-HIGH リセット、プロプラ DSP ファーム不要）のクリーンルーム 16-bit レジスタドライバ。WHEA `0x124` 要因の `qci2c7325` を避け、TLMM GPIO8/9 オープンドレイン I2C で DSDT 無変更のまま制御。
+  - **Windows PortCls WaveRT**：`ROOT\EPIAUDIO`（および将来の `ACPI\AKAT0002`）にバインドし、**`Speakers (TFA9873 Audio)`** を公開（48 kHz 16/32-bit PCM、Windows マスター音量・ミュート、停止／D3 スリープ時の自動アンプ電源オフ、実機でアンダーラン 0・SMMU フォールト 0）。純整数 3 段・動的スピーカー保護 DSP（`v1.0.0.4`）を実装中。
+  - **残件（`PLANNED`、Stage A-4）**：内蔵マイク（WCD938x SoundWire TX `0x03230000`＋Reset GPIO83 経由 `AMIC1`＋`AMIC5` → `TX_CDC_DMA_TX_3`）と USB-C アナログヘッドセット（`FSA4480`＋WCD938x RX）。
 
 ## 6. USB ガジェット、ホスト、Power Delivery
 
@@ -74,4 +85,4 @@ PMIC、PMIC GLink（`QCOM0A8E`）、バッテリーミニポート（`QCOM0A2A`�
 
 ## 7. その他の機能と範囲
 
-UFS、ボタン、充電は実証済み。携帯モデム、Global Navigation Satellite System（GNSS）、NFC、カメラ、センサー、指紋、内蔵音声は未動作で、資料に各機能の確定した根本原因はない。ADSP 開始は基盤の前進で、全 consumer 実装の証拠ではない。将来のドライバ再実装や新 Windows 対応は構想で、欠けた機能の現時点の回避策ではない。
+UFS、ボタン、充電、バッテリー残量表示、内蔵ステレオスピーカーは実証済み。内蔵マイク、USB-C アナログヘッドセット、携帯モデム、Global Navigation Satellite System（GNSS）、NFC、カメラ、センサー、指紋は未動作（クリーンルーム化計画は [oss-roadmap.ja.md](oss-roadmap.ja.md) を参照）。

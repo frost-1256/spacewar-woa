@@ -18,17 +18,25 @@ Windows イメージは含まない。** ほかの層は関連リポジトリ側
 `frost-1256/Mu-Silicium`（UEFI ファームウェアのフォーク）、
 `frost-1256/Silicium-ACPI`（ACPI テーブル／DSDT）、
 `frost-1256/spacewar-ft3680`（タッチドライバのソース）、
+`spacewar-audio`（クリーンルーム PortCls WaveRT オーディオドライバ **TFA9873 Audio**）、
 `frost-1256/akatsuki`（100% OSS の WDDM 2.2 表示・Adreno 642L GPU ドライバ **Epinephrine** ＋ `epiumd_vk` ＋ Turnip）。
 
-## 現状（2026-12-26 時点のスナップショット）
+## 現状（2026-12-27 時点のスナップショット）
 
-- **動作する土台（8 コア全開）：** デスクトップ起動（UEFI はフラッシュせず
-  `frost-1256/Mu-Silicium` `main`（`200bed8` 取り込み済み）を
-  `fastboot boot` でメモリ起動）、**Akatsuki / Epinephrine による表示＆
-  Adreno 642L GPU**（`v20.0.2.182`、`ACPI\AKAT0001` 上で 60 Hz フル GPU
-  DWM 合成・D3D11・Vulkan 1.3 WSI・DXVK）、タッチ、通常速度の Wi-Fi
-  （`tools/spacewar-kit/` で再現自動化済み）、Bluetooth（検出・ペアリング
-  ・音声）、USB ガジェットモード、充電、物理ボタン、UFS ストレージ。
+- **動作する土台（8 コア全開）：** 常駐 Das U-Boot マルチブートまたは
+  `fastboot boot` による UEFI 起動（`frost-1256/Mu-Silicium` `main`、
+  `200bed8` ＋ DSDT `v36` 同梱）、**Akatsuki / Epinephrine による表示＆
+  Adreno 642L GPU**（`v20.0.2.192`、`ACPI\AKAT0001` 上で 60 Hz フル GPU
+  DWM・GMU DVFS・W-5 GPU IRQ・`W-7a` 温間再起動/TDR・`W-7b-1` 0 nit OLED
+  消灯復帰・2 GB アパーチャ・`epid3dtest` 38/38 FULL PASS）、**タッチ**
+  （`spacewar-ft3680 v24.0.0.4`、6 MHz ハードウェア SPB SPI ＋ `GpioInt`
+  IRQ ＋ 画面連動スリープ復帰）、**内蔵ステレオスピーカー**（`spacewar-audio`
+  / `TFA9873 Audio` `v1.0.0.3`、GLINK → Q6APR → `PRIMARY_MI2S_RX` SD1 →
+  デュアル TFA9873 の 100% クリーンルーム PortCls WaveRT）、**バッテリー残量
+  ＆充電表示**（DSDT `v35+` `ADSP._DEP` ＋ 純正 `spacewar_adsp.mbn` ＋
+  `battmgr.jsn`）、通常速度の Wi-Fi（`tools/spacewar-kit/` で自動化）、
+  Bluetooth（検出・ペアリング・音声）、USB ガジェットモード、物理ボタン、
+  UFS ストレージ。
 - **BugCheck 0x101 は根治済み（PROVEN、2026-12-25）：** UEFI の
   `QcomPkg/Library/ErrataPatchesLib/ShellCode.h` が GICv3 IRM ブロード
   キャスト経路で callee-saved の `w21` を破壊（`DAIF.I` リーク）していた。
@@ -38,9 +46,13 @@ Windows イメージは含まない。** ほかの層は関連リポジトリ側
   Epinephrine に置き換え済み。`docs/display-investigation.ja.md` の DSC
   ノイズ記録は歴史的証拠として保管しており、旧公式 `qcdxkm7325` が動作する
   と書いてはならない。
-- **ADSP（`QCOM0A1B`）：** ブート開始するとクラッシュするためブート時無効
-  （`ConfigFlags=1`）を維持。バッテリー残量表示、内蔵音声、モデム、カメラ、
-  センサー、指紋認証、USB ホスト／PD は未動作。
+- **ADSP（`QCOM0A1B`）：** DSDT `v35+` の `ADSP._DEP` によりブート時 `0x0A`
+  クラッシュは**根治済み（PROVEN）**。コールドブートから安全に起動
+  （`ConfigFlags=0`）し、`Win32_Battery` とクリーンルーム `spacewar-audio`
+  （`apr_audio_svc` Q6APR）の両方を支えている。なお非互換の公式 GPR
+  `qcadcm7325` は未ロード、WHEA `0x124` 要因の `qci2c7325` は `Start=4` を
+  維持する。内蔵マイク、USB-C アナログヘッドセット、モデム、カメラ、
+  センサー、GNSS、NFC、指紋認証、USB ホスト／PD は未動作。
 
 ## 証拠の規律
 
@@ -88,13 +100,15 @@ Windows イメージは含まない。** ほかの層は関連リポジトリ側
 
 ## 開いている問題（新しい作業が役に立つ場所）
 
-1. **Akatsuki / Epinephrine Phase 3〜5**（正本は `frost-1256/akatsuki` の
-   `docs/ROADMAP.md`）：OS 全体での `VkApps=*` デフォルト化と実アプリ修正
-   （Edge / WinUI 3 / Windows Terminal）、ティアリング解消、`W-7` PEP0/PoFx
-   電源モデル、GMU DVFS クロック引き上げ、非同期パイプライン化、
-   `vkd3d-proton`（D3D12）。
-2. **ADSP の開始順序・バッテリー報告・内蔵音声** — ブート初期から安全に
-   ADSP を存在させる機構と、その上でのバッテリー残量・音声経路。
+1. **Akatsuki / Epinephrine Phase 4〜5**（正本は `frost-1256/akatsuki` の
+   `docs/ROADMAP.md`）：RM692E5 60/90/120 Hz 動的リフレッシュレート、
+   `W-7b-2` PEP0/PoFx F1 MDSS GDSC 電源遮断、Sparse VMA＋FL 11_1、
+   Vulkan WSI/ICD 常設＋`vkd3d-proton`、ネイティブ D3D12 UMD。
+2. **クリーンルーム OSS 音声＆周辺機器**（`docs/oss-roadmap.ja.md`）：
+   動的スピーカー保護 DSP（`spacewar-audio` `v1.0.0.4`）、Stage A-4
+   内蔵マイク（WCD938x SoundWire TX 経由 `AMIC1`＋`AMIC5`）＋ USB-C
+   アナログヘッドセット、以降の SoC バス・IPC/PIL・OSS バッテリー/UCSI・
+   センサー・カメラ・モデム＋VoLTE。
 3. **USB ホスト／PD** — URS0 が列挙されない。UCSI への `_DEP` 依存は仮説。
 4. **旧公式 `qcdxkm7325` の DSC フレーミング／DSI FIFO underflow** —
    運用上は Akatsuki / Epinephrine により代替済み。歴史記録として
