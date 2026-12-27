@@ -1,11 +1,11 @@
 English | [日本語](oss-roadmap.ja.md)
 
 
-# Full Open-Source Clean-Room Driver Roadmap — spacewar (SM7325)
+# Full Independent Open-Source Driver Roadmap — spacewar (SM7325)
 
 Snapshot: **2026-12-27**, Nothing Phone (1) A063 / SM7325 (`spacewar`).
 
-This document records the long-term architectural roadmap to replace **as many proprietary Qualcomm Windows ARM64 kernel/user-mode drivers as possible** with **100% open-source, clean-room Windows drivers** following the **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** methodology — using mainline Linux (`sm7325` / `kodiak` / `sc7280`) hardware descriptions, register specifications, and clean-room protocol analysis.
+This document records the long-term architectural roadmap to replace **as many proprietary Qualcomm Windows ARM64 kernel/user-mode drivers as possible** with **independent open-source implementations based on reverse engineering** following the **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** methodology — using mainline Linux (`sm7325` / `kodiak` / `sc7280`) hardware descriptions, register specifications, and protocol reverse engineering.
 
 > **Scope note:** Labels follow the repository convention (**PROVEN**, **IN PROGRESS**, **PLANNED**, **OUT OF SCOPE**). `PLANNED` items are research/engineering targets, not promises or currently supported installation paths.
 
@@ -27,7 +27,7 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 | **UEFI & ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 8-core stable boot (`0x101` cured), DSDT `v36` |
 | **Display & WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.192`: 60 Hz full-GPU DWM, `epiumd_vk` (`dxbc-spirv`) + Mesa Turnip Vulkan 1.3, GMU DVFS, W-5 GPU IRQ, `W-7a` warm restart/TDR, `W-7b-1` 0-nit OLED sleep/wake, 2 GB GPU aperture, `epid3dtest` 38/38 PASS |
 | **Touchscreen** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.4`: 6 MHz native SPB SPI + `GpioInt` IRQ + display-state sleep & ~225 ms wake |
-| **Internal Stereo Speakers** | `spacewar-audio` (**TFA9873 Audio**) | `v1.0.0.3`: Clean-room PortCls WaveRT driver (`EpiAudio.sys`) over GLINK (`apr_audio_svc`) → Q6APR (`Q6Core`/`Q6AFE` `PRIMARY_MI2S_RX` `SD1`/`Q6ASM` `PA\|1<<32`/`Q6ADM`) → dual **TFA9873** (`0x34`/`0x35`, TLMM open-drain I2C + GPIO101 reset); 48 kHz 16/32-bit stereo WASAPI, OS volume/mute, lazy amp power-down, 0 underruns, 0 SMMU faults |
+| **Internal Stereo Speakers** | `spacewar-audio` (**TFA9873 Audio**) | `v1.0.0.4`: From-scratch PortCls WaveRT driver (`EpiAudio.sys`) over GLINK (`apr_audio_svc`) → Q6APR (`Q6Core`/`Q6AFE` `PRIMARY_MI2S_RX` `SD1`/`Q6ASM` `PA\|1<<32`/`Q6ADM`) → dual **TFA9873** (`0x34`/`0x35`, TLMM open-drain I2C + GPIO101 reset); 48 kHz 16/32-bit stereo WASAPI, OS volume/mute, lazy amp power-down, 3-stage pure-integer dynamic speaker protection DSP (5.6 us/period on SM7325), 0 underruns, 0 SMMU faults |
 
 ---
 
@@ -38,9 +38,9 @@ Building from the bottom up removes proprietary dependencies layer by layer so e
 ### Tier 1 — Internal Audio & Microphone (`Stage 1 PROVEN` / `Stage 2 PLANNED`)
 - **Replaces:** `qcadcm7325` (incompatible GPR vs stock APR ADSP), `qcaucd7325`, `qcaudminiport7325`, `qcslimbus7325`, missing TFA9873 amp driver.
 - **Stage 1 (Stereo Speakers — `PROVEN`, 2026-12-27, `spacewar-audio`):**
-  - **Transport & DSP:** Clean-room Q6APR (`apr_audio_svc` over `\Device\GLINK`) implementing `Q6Core`, `Q6AFE` (`PRIMARY_MI2S_RX` `0x1000` on `SD1` GPIO99, 48 kHz S32_LE, 3.072 MHz), `Q6ADM` (V5/V8), and `Q6ASM` (`PA | 1<<32` contiguous ring verified on SMMU CB22 Stage-1 bypass).
-  - **Smart Amps:** Clean-room dual NXP/Goodix **TFA9873** (`rev 0x0B73`) register driver (`0x34` upper/left slot 0, `0x35` lower/right slot 1 over open-drain TLMM GPIO8/9 I2C + GPIO101 active-HIGH reset; no proprietary DSP firmware required).
-  - **Windows Audio:** PortCls WaveRT + Topology driver (`EpiAudio.sys`, **`Speakers (TFA9873 Audio)`**, `ROOT\EPIAUDIO` / future `ACPI\AKAT0002`, WASAPI, OS volume/mute, lazy power-down, pure-integer dynamic speaker protection DSP `v1.0.0.4` in progress).
+  - **Transport & DSP:** Independent Q6APR (`apr_audio_svc` over `\Device\GLINK`) implementing `Q6Core`, `Q6AFE` (`PRIMARY_MI2S_RX` `0x1000` on `SD1` GPIO99, 48 kHz S32_LE, 3.072 MHz), `Q6ADM` (V5/V8), and `Q6ASM` (`PA | 1<<32` contiguous ring verified on SMMU CB22 Stage-1 bypass).
+  - **Smart Amps:** Independent dual NXP/Goodix **TFA9873** (`rev 0x0B73`) register driver (`0x34` upper/left slot 0, `0x35` lower/right slot 1 over open-drain TLMM GPIO8/9 I2C + GPIO101 active-HIGH reset; no proprietary DSP firmware required).
+  - **Windows Audio:** PortCls WaveRT + Topology driver (`EpiAudio.sys` `v1.0.0.4`, **`Speakers (TFA9873 Audio)`**, `ROOT\EPIAUDIO` / future `ACPI\AKAT0002`, WASAPI, OS volume/mute, lazy power-down, 3-stage pure-integer dynamic speaker protection DSP).
 - **Stage 2 (Internal Microphones & USB-C Analog Headset — `PLANNED`):**
   - Analog `AMIC1` + `AMIC5` via **WCD938x** SoundWire TX (`0x03230000`, Reset GPIO83) + Bolero TX macro → `TX_CDC_DMA_TX_3` and **FSA4480** USB-C analog switch (`0x42` on I2C1 `0x00984000`) + WCD938x RX → Windows WaveRT capture & headset endpoints.
 
@@ -72,7 +72,7 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 
 ### Tier 7 — Heavyweight Networking & Telephony Boss Tiers (`PLANNED`)
 1. **Wi-Fi (WCN6750 — `ath11k` port):** Replaces proprietary `qcwlan` (`sarv2-allow` patched). Full open-source port of mainline `ath11k` (QMI/CE/HT/VHT/HE + WPSS/MHI/SNOC transport) to Windows `NetAdapterCx` / WiFiCx.
-2. **Cellular Modem + IMS / VoLTE:** Full Akatsuki-style clean-room modem stack on Windows ARM64:
+2. **Cellular Modem + IMS / VoLTE:** Full Akatsuki-style independent open-source modem stack on Windows ARM64:
    - MPSS PIL boot + QRTR + QMI (`DMS`/`NAS`/`WDS`/`UIM`/`VOICE`/`IMS`) + IPA hardware data path (`qcom-ipa`) → Windows `MBBCx` / `NetAdapterCx`.
    - Open-source SIP / IMS / VoLTE voice & SMS stack integrated with ADSP Q6Voice / Q6APR audio path.
 

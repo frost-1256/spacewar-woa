@@ -18,7 +18,7 @@ Windows イメージは含まない。** ほかの層は関連リポジトリ側
 `frost-1256/Mu-Silicium`（UEFI ファームウェアのフォーク）、
 `frost-1256/Silicium-ACPI`（ACPI テーブル／DSDT）、
 `frost-1256/spacewar-ft3680`（タッチドライバのソース）、
-`spacewar-audio`（クリーンルーム PortCls WaveRT オーディオドライバ **TFA9873 Audio**）、
+`spacewar-audio`（リバースエンジニアリングに基づく独自 OSS の PortCls WaveRT オーディオドライバ **TFA9873 Audio**）、
 `frost-1256/akatsuki`（100% OSS の WDDM 2.2 表示・Adreno 642L GPU ドライバ **Epinephrine** ＋ `epiumd_vk` ＋ Turnip）。
 
 ## 現状（2026-12-27 時点のスナップショット）
@@ -31,9 +31,9 @@ Windows イメージは含まない。** ほかの層は関連リポジトリ側
   消灯復帰・2 GB アパーチャ・`epid3dtest` 38/38 FULL PASS）、**タッチ**
   （`spacewar-ft3680 v24.0.0.4`、6 MHz ハードウェア SPB SPI ＋ `GpioInt`
   IRQ ＋ 画面連動スリープ復帰）、**内蔵ステレオスピーカー**（`spacewar-audio`
-  / `TFA9873 Audio` `v1.0.0.3`、GLINK → Q6APR → `PRIMARY_MI2S_RX` SD1 →
-  デュアル TFA9873 の 100% クリーンルーム PortCls WaveRT）、**バッテリー残量
-  ＆充電表示**（DSDT `v35+` `ADSP._DEP` ＋ 純正 `spacewar_adsp.mbn` ＋
+  / `TFA9873 Audio` `v1.0.0.4`、GLINK → Q6APR → `PRIMARY_MI2S_RX` SD1 →
+  デュアル TFA9873 の独自 OSS PortCls WaveRT＋純整数 3 段動的スピーカー保護
+  DSP）、**バッテリー残量＆充電表示**（DSDT `v35+` `ADSP._DEP` ＋ 純正 `spacewar_adsp.mbn` ＋
   `battmgr.jsn`）、通常速度の Wi-Fi（`tools/spacewar-kit/` で自動化）、
   Bluetooth（検出・ペアリング・音声）、USB ガジェットモード、物理ボタン、
   UFS ストレージ。
@@ -48,7 +48,7 @@ Windows イメージは含まない。** ほかの層は関連リポジトリ側
   と書いてはならない。
 - **ADSP（`QCOM0A1B`）：** DSDT `v35+` の `ADSP._DEP` によりブート時 `0x0A`
   クラッシュは**根治済み（PROVEN）**。コールドブートから安全に起動
-  （`ConfigFlags=0`）し、`Win32_Battery` とクリーンルーム `spacewar-audio`
+  （`ConfigFlags=0`）し、`Win32_Battery` と独自 OSS `spacewar-audio`
   （`apr_audio_svc` Q6APR）の両方を支えている。なお非互換の公式 GPR
   `qcadcm7325` は未ロード、WHEA `0x124` 要因の `qci2c7325` は `Start=4` を
   維持する。内蔵マイク、USB-C アナログヘッドセット、モデム、カメラ、
@@ -104,10 +104,9 @@ Windows イメージは含まない。** ほかの層は関連リポジトリ側
    `docs/ROADMAP.md`）：RM692E5 60/90/120 Hz 動的リフレッシュレート、
    `W-7b-2` PEP0/PoFx F1 MDSS GDSC 電源遮断、Sparse VMA＋FL 11_1、
    Vulkan WSI/ICD 常設＋`vkd3d-proton`、ネイティブ D3D12 UMD。
-2. **クリーンルーム OSS 音声＆周辺機器**（`docs/oss-roadmap.ja.md`）：
-   動的スピーカー保護 DSP（`spacewar-audio` `v1.0.0.4`）、Stage A-4
-   内蔵マイク（WCD938x SoundWire TX 経由 `AMIC1`＋`AMIC5`）＋ USB-C
-   アナログヘッドセット、以降の SoC バス・IPC/PIL・OSS バッテリー/UCSI・
+2. **独自 OSS 音声＆周辺機器**（`docs/oss-roadmap.ja.md`）：
+   Stage A-4 内蔵マイク（WCD938x SoundWire TX 経由 `AMIC1`＋`AMIC5`）＋
+   USB-C アナログヘッドセット、以降の SoC バス・IPC/PIL・OSS バッテリー/UCSI・
    センサー・カメラ・モデム＋VoLTE。
 3. **USB ホスト／PD** — URS0 が列挙されない。UCSI への `_DEP` 依存は仮説。
 4. **旧公式 `qcdxkm7325` の DSC フレーミング／DSI FIFO underflow** —

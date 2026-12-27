@@ -41,7 +41,7 @@ DSDT **v21** は FTSX3680 の SPI と BTH0 の UART の Serial Bus 記述子だ�
 
 正本は [Silicium-ACPI フォーク](https://github.com/frost-1256/Silicium-ACPI)。逆コンパイラが RevisionID=1 でも V2 マクロ名を表示することがあり、テキストをそのまま再コンパイルすると修正が戻りうる。生成した記述子のバイトを確認し、UART／SPI リソース変更と WLAN のバイナリパッチは分けて考える。SPI 接続成功も、前述のタッチ転送経路の主張を変えない。
 
-Bluetooth ヘッドセット音声に加え、内蔵ステレオスピーカーも独立したクリーンルーム OSS ドライバ `spacewar-audio` により実機動作済み（下記 §5b 参照）。内蔵マイクと USB-C アナログヘッドセットは `PLANNED`。
+Bluetooth ヘッドセット音声に加え、内蔵ステレオスピーカーもリバースエンジニアリングに基づく独自 OSS ドライバ `spacewar-audio` により実機動作済み（下記 §5b 参照）。内蔵マイクと USB-C アナログヘッドセットは `PLANNED`。
 
 ## 4. ADSP：初期化の所有者とファームウェア経路
 
@@ -71,10 +71,10 @@ Windows パックは MBN を使い、`qcadsp7325.mbn` は存在する。PIL に�
 ## 5b. 内蔵ステレオスピーカー：`spacewar-audio`（`TFA9873 Audio`、`PROVEN`、2026-12-27）
 
 - **公式 Windows `qcadcm7325.sys` が動かない理由**：`qcadcm7325.sys` は `adsp_apps` を開いて **GPR / AudioReach** を喋る一方、Nothing 純正 ADSP（`ADSP.HT.5.5-00961-LAHAINA-1`）は **`apr_audio_svc`** 上の **APR** のみ実装している（`adsp_apps` 不在）。
-- **クリーンルーム OSS 構成（`spacewar-audio` / `EpiAudio.sys` `v1.0.0.3`）**：
-  - **GLINK → Q6APR**：`qcglink7325.sys`（`\Device\GLINK`、`SMEM/lpass/apr_audio_svc`）に対するクリーンルーム WDM クライアント。`Q6Core`（`AVCS_CMD_GET_FWK_VERSION` `0x1292C`）、`Q6AFE`（`PRIMARY_MI2S_RX` `0x1000`、**`SD1` GPIO99** `channel_mode=2`、48 kHz `S32_LE` 2ch、BCLK 3.072 MHz。※`SD0` GPIO98 はスピーカー電流センス戻し）、`Q6ASM`（4 GiB 未満の連続 `MmWriteCombined` リングを APPS SMMU SID `0x1801` → CB22 Stage-1 bypass `SCTLR.M=0` 検査済みの上で **`PA | (1<<32)`** としてマップ）、`Q6ADM`（V5＋V8 フォールバック）を実装。
-  - **デュアル TFA9873 スマートアンプ**：NXP/Goodix `TFA9873N1B0`（`rev 0x0B73`、`0x34` slot 0 左/上、`0x35` slot 1 右/下、GPIO101 active-HIGH リセット、プロプラ DSP ファーム不要）のクリーンルーム 16-bit レジスタドライバ。WHEA `0x124` 要因の `qci2c7325` を避け、TLMM GPIO8/9 オープンドレイン I2C で DSDT 無変更のまま制御。
-  - **Windows PortCls WaveRT**：`ROOT\EPIAUDIO`（および将来の `ACPI\AKAT0002`）にバインドし、**`Speakers (TFA9873 Audio)`** を公開（48 kHz 16/32-bit PCM、Windows マスター音量・ミュート、停止／D3 スリープ時の自動アンプ電源オフ、実機でアンダーラン 0・SMMU フォールト 0）。純整数 3 段・動的スピーカー保護 DSP（`v1.0.0.4`）を実装中。
+- **リバースエンジニアリングに基づく独自 OSS 構成（`spacewar-audio` / `EpiAudio.sys` `v1.0.0.4`）**：
+  - **GLINK → Q6APR**：`qcglink7325.sys`（`\Device\GLINK`、`SMEM/lpass/apr_audio_svc`）に対する独自 WDM クライアント。`Q6Core`（`AVCS_CMD_GET_FWK_VERSION` `0x1292C`）、`Q6AFE`（`PRIMARY_MI2S_RX` `0x1000`、**`SD1` GPIO99** `channel_mode=2`、48 kHz `S32_LE` 2ch、BCLK 3.072 MHz。※`SD0` GPIO98 はスピーカー電流センス戻し）、`Q6ASM`（4 GiB 未満の連続 `MmWriteCombined` リングを APPS SMMU SID `0x1801` → CB22 Stage-1 bypass `SCTLR.M=0` 検査済みの上で **`PA | (1<<32)`** としてマップ）、`Q6ADM`（V5＋V8 フォールバック）を実装。
+  - **デュアル TFA9873 スマートアンプ**：NXP/Goodix `TFA9873N1B0`（`rev 0x0B73`、`0x34` slot 0 左/上、`0x35` slot 1 右/下、GPIO101 active-HIGH リセット、プロプラ DSP ファーム不要）の独自 16-bit レジスタドライバ。WHEA `0x124` 要因の `qci2c7325` を避け、TLMM GPIO8/9 オープンドレイン I2C で DSDT 無変更のまま制御。
+  - **Windows PortCls WaveRT**：`ROOT\EPIAUDIO`（および将来の `ACPI\AKAT0002`）にバインドし、**`Speakers (TFA9873 Audio)`** を公開（48 kHz 16/32-bit PCM、Windows マスター音量・ミュート、停止／D3 スリープ時の自動アンプ電源オフ、純整数 3 段動的スピーカー保護 DSP（180 Hz HPF＋熱 RMS 自動ダッキング＋ステレオリンクピークリミッタ、SM7325 実機 5.6 μs / 10 ms period）、実機でアンダーラン 0・SMMU フォールト 0）。
   - **残件（`PLANNED`、Stage A-4）**：内蔵マイク（WCD938x SoundWire TX `0x03230000`＋Reset GPIO83 経由 `AMIC1`＋`AMIC5` → `TX_CDC_DMA_TX_3`）と USB-C アナログヘッドセット（`FSA4480`＋WCD938x RX）。
 
 ## 6. USB ガジェット、ホスト、Power Delivery
@@ -85,4 +85,4 @@ Windows パックは MBN を使い、`qcadsp7325.mbn` は存在する。PIL に�
 
 ## 7. その他の機能と範囲
 
-UFS、ボタン、充電、バッテリー残量表示、内蔵ステレオスピーカーは実証済み。内蔵マイク、USB-C アナログヘッドセット、携帯モデム、Global Navigation Satellite System（GNSS）、NFC、カメラ、センサー、指紋は未動作（クリーンルーム化計画は [oss-roadmap.ja.md](oss-roadmap.ja.md) を参照）。
+UFS、ボタン、充電、バッテリー残量表示、内蔵ステレオスピーカーは実証済み。内蔵マイク、USB-C アナログヘッドセット、携帯モデム、Global Navigation Satellite System（GNSS）、NFC、カメラ、センサー、指紋は未動作（独自 OSS 置換計画は [oss-roadmap.ja.md](oss-roadmap.ja.md) を参照）。

@@ -17,8 +17,8 @@ It contains **no driver binaries** (original or patched), no firmware, no
 certificates or keys, and no Windows images. Companion repositories hold the
 other layers: `frost-1256/Mu-Silicium` (UEFI firmware fork),
 `frost-1256/Silicium-ACPI` (ACPI tables / DSDT), `frost-1256/spacewar-ft3680`
-(touch driver source), `spacewar-audio` (clean-room PortCls WaveRT audio
-driver **TFA9873 Audio**), and `frost-1256/akatsuki` (open-source WDDM 2.2
+(touch driver source), `spacewar-audio` (independent reverse-engineered
+PortCls WaveRT audio driver **TFA9873 Audio**), and `frost-1256/akatsuki` (open-source WDDM 2.2
 display & Adreno 642L GPU driver **Epinephrine** + `epiumd_vk` + Turnip).
 
 ## Ground truth (snapshot 2026-12-27)
@@ -31,8 +31,9 @@ display & Adreno 642L GPU driver **Epinephrine** + `epiumd_vk` + Turnip).
   sleep/wake, 2 GB aperture, `epid3dtest` 38/38 FULL PASS), **touch**
   (`spacewar-ft3680 v24.0.0.4` over native 6 MHz SPB SPI + `GpioInt` IRQ +
   display-state sleep/wake), **internal stereo speakers** (`spacewar-audio` /
-  `TFA9873 Audio` `v1.0.0.3` clean-room PortCls WaveRT over GLINK → Q6APR →
-  `PRIMARY_MI2S_RX` SD1 → dual TFA9873), **battery gauge & charging**
+  `TFA9873 Audio` `v1.0.0.4` independent OSS PortCls WaveRT over GLINK → Q6APR →
+  `PRIMARY_MI2S_RX` SD1 → dual TFA9873, with 3-stage pure-integer dynamic
+  speaker protection DSP), **battery gauge & charging**
   (DSDT `v35+` `ADSP._DEP` + stock `spacewar_adsp.mbn` + `battmgr.jsn`),
   Wi-Fi at normal speed (automated via `tools/spacewar-kit/`), Bluetooth
   (discovery, pairing, audio), USB gadget mode, physical buttons, UFS storage.
@@ -47,7 +48,7 @@ display & Adreno 642L GPU driver **Epinephrine** + `epiumd_vk` + Turnip).
   claim `qcdxkm7325` works.
 - **ADSP (`QCOM0A1B`):** boot `0x0A` start-order crash is **PROVEN cured**
   on DSDT `v35+` via `ADSP._DEP`; ADSP now boots cleanly (`ConfigFlags=0`)
-  for both cold-boot `Win32_Battery` and clean-room `spacewar-audio`
+  for both cold-boot `Win32_Battery` and independent OSS `spacewar-audio`
   (`apr_audio_svc` Q6APR). Keep proprietary `qcadcm7325` unloaded (speaks
   GPR, incompatible with stock APR ADSP) and `qci2c7325` disabled
   (`Start=4`, WHEA `0x124` risk). Internal microphones, USB-C analog
@@ -101,11 +102,10 @@ and closed**. Specifically settled (evidence in
    `docs/ROADMAP.md`): 60/90/120 Hz RM692E5 dynamic refresh rate, `W-7b-2`
    PEP0/PoFx F1 MDSS GDSC power collapse, Sparse VMA + FL 11_1, system-wide
    Vulkan WSI/ICD + `vkd3d-proton`, native D3D12 UMD.
-2. **Clean-room OSS audio & peripherals** (`docs/oss-roadmap.md`): dynamic
-   speaker protection DSP (`spacewar-audio` `v1.0.0.4`), Stage A-4 internal
-   microphones (`AMIC1`+`AMIC5` via WCD938x SoundWire TX) + USB-C analog
-   headset, then SoC buses, IPC/PIL, OSS battery/UCSI, sensors, camera, and
-   modem + VoLTE.
+2. **Independent OSS audio & peripherals** (`docs/oss-roadmap.md`): Stage A-4
+   internal microphones (`AMIC1`+`AMIC5` via WCD938x SoundWire TX) + USB-C
+   analog headset, then SoC buses, IPC/PIL, OSS battery/UCSI, sensors, camera,
+   and modem + VoLTE.
 3. **USB host / PD** — URS0 not enumerated; `_DEP`-on-UCSI is a hypothesis.
 4. **Legacy `qcdxkm7325` DSC framing / DSI FIFO underflow** — superseded
    operationally by Akatsuki / Epinephrine; kept in

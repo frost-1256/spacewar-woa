@@ -1,11 +1,11 @@
 [English](oss-roadmap.md) | 日本語
 
 
-# 完全オープンソース・クリーンルームドライバ化ロードマップ — spacewar (SM7325)
+# 完全オープンソース・独自ドライバ化ロードマップ — spacewar (SM7325)
 
 スナップショット：**2026-12-27**、Nothing Phone (1) A063 / SM7325（`spacewar`）。
 
-本文書は、**[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** と同じクリーンルーム手法（Linux メインライン `sm7325` / `kodiak` / `sc7280` のハードウェア記述・レジスタ仕様・プロトコル解析）を用い、**Nothing Phone (1) 上の Windows 11 ARM64 で動く Qualcomm プロプラドライバを可能な限りすべて 100% オープンソースで書き直す**ための全体ロードマップを記録する。
+本文書は、**[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** と同じ手法（Linux メインライン `sm7325` / `kodiak` / `sc7280` のハードウェア記述・レジスタ仕様・リバースエンジニアリングによるプロトコル解析）を用い、**Nothing Phone (1) 上の Windows 11 ARM64 で動く Qualcomm プロプラドライバを可能な限りすべてリバースエンジニアリングに基づく独自の OSS 実装で書き直す**ための全体ロードマップを記録する。
 
 > **ラベル方針**：本文書でも本リポジトリ共通の **PROVEN（実機確定）**・**IN PROGRESS（進行中）**・**PLANNED（計画）**・**OUT OF SCOPE（対象外）** を厳密に区別する。`PLANNED` 項目は研究・開発目標であり、現時点の導入経路や完成保証ではない。
 
@@ -27,7 +27,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 | **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア安定起動（BugCheck `0x101` 根治）、DSDT `v36` |
 | **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.192`：OS 全体 60 Hz フル GPU DWM、`epiumd_vk`（`dxbc-spirv`）＋ Mesa Turnip Vulkan 1.3、GMU 動的 DVFS、W-5 GPU IRQ、`W-7a` 温間再起動/TDR、`W-7b-1` 真の 0 nit OLED 消灯復帰、2 GB アパーチャ、`epid3dtest` 38/38 FULL PASS |
 | **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.4`：6 MHz ハードウェア SPB SPI ＋ `GpioInt` 割り込み ＋ 画面連動スリープ／~225 ms 即復帰 |
-| **内蔵ステレオスピーカー** | `spacewar-audio`（**TFA9873 Audio**） | `v1.0.0.3`：クリーンルーム PortCls WaveRT ドライバ（`EpiAudio.sys`）— GLINK（`apr_audio_svc`）→ Q6APR（`Q6Core`/`Q6AFE` `PRIMARY_MI2S_RX` `SD1`/`Q6ASM` `PA\|1<<32`/`Q6ADM`）→ デュアル **TFA9873**（`0x34`/`0x35`、TLMM オープンドレイン I2C＋GPIO101 リセット）、48 kHz 16/32-bit ステレオ WASAPI、OS 音量／ミュート、待機時自動電源オフ、アンダーラン 0、SMMU フォールト 0 |
+| **内蔵ステレオスピーカー** | `spacewar-audio`（**TFA9873 Audio**） | `v1.0.0.4`：独自実装 PortCls WaveRT ドライバ（`EpiAudio.sys`）— GLINK（`apr_audio_svc`）→ Q6APR（`Q6Core`/`Q6AFE` `PRIMARY_MI2S_RX` `SD1`/`Q6ASM` `PA\|1<<32`/`Q6ADM`）→ デュアル **TFA9873**（`0x34`/`0x35`、TLMM オープンドレイン I2C＋GPIO101 リセット）、48 kHz 16/32-bit ステレオ WASAPI、OS 音量／ミュート、待機時自動電源オフ、純整数 3 段動的スピーカー保護 DSP（SM7325 実機 5.6 μs/period）、アンダーラン 0、SMMU フォールト 0 |
 
 ---
 
@@ -38,9 +38,9 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 ### Tier 1 — 内蔵オーディオ / マイク（`第 1 段階 PROVEN` / `第 2 段階 PLANNED`）
 - **置換対象**：`qcadcm7325`（純正 APR ADSP と非互換の GPR ドライバ）/ `qcaucd7325` / `qcaudminiport7325` / `qcslimbus7325` ＋ 未実装の TFA9873 アンプドライバ。
 - **第 1 段階（ステレオスピーカー・`PROVEN`、2026-12-27、`spacewar-audio`）**：
-  - **トランスポート & DSP**：クリーンルーム Q6APR（`\Device\GLINK` / `apr_audio_svc` 経由）で `Q6Core` / `Q6AFE`（`PRIMARY_MI2S_RX` `0x1000`・`SD1` GPIO99・48 kHz S32_LE・3.072 MHz）/ `Q6ADM`（V5/V8）/ `Q6ASM`（SMMU CB22 Stage-1 bypass 上の `PA | 1<<32` 連続リング）を実機検証済み。
-  - **スマートアンプ**：NXP/Goodix **TFA9873 ×2**（`rev 0x0B73`、`0x34` 上・左 slot 0、`0x35` 下・右 slot 1、TLMM GPIO8/9 オープンドレイン I2C ＋ GPIO101 active-HIGH リセット）のクリーンルームレジスタ制御ドライバ（プロプラ DSP ファーム不要）。
-  - **Windows 音声基盤**：PortCls WaveRT ＋ Topology ドライバ（`EpiAudio.sys`、**`Speakers (TFA9873 Audio)`**、`ROOT\EPIAUDIO` / 将来 `ACPI\AKAT0002`、WASAPI・OS 音量／ミュート・待機時自動電源オフ、純整数 3 段動的スピーカー保護 DSP `v1.0.0.4` 実装中）。
+  - **トランスポート & DSP**：独自実装 Q6APR（`\Device\GLINK` / `apr_audio_svc` 経由）で `Q6Core` / `Q6AFE`（`PRIMARY_MI2S_RX` `0x1000`・`SD1` GPIO99・48 kHz S32_LE・3.072 MHz）/ `Q6ADM`（V5/V8）/ `Q6ASM`（SMMU CB22 Stage-1 bypass 上の `PA | 1<<32` 連続リング）を実機検証済み。
+  - **スマートアンプ**：NXP/Goodix **TFA9873 ×2**（`rev 0x0B73`、`0x34` 上・左 slot 0、`0x35` 下・右 slot 1、TLMM GPIO8/9 オープンドレイン I2C ＋ GPIO101 active-HIGH リセット）の独自レジスタ制御ドライバ（プロプラ DSP ファーム不要）。
+  - **Windows 音声基盤**：PortCls WaveRT ＋ Topology ドライバ（`EpiAudio.sys` `v1.0.0.4`、**`Speakers (TFA9873 Audio)`**、`ROOT\EPIAUDIO` / 将来 `ACPI\AKAT0002`、WASAPI・OS 音量／ミュート・待機時自動電源オフ・純整数 3 段動的スピーカー保護 DSP）。
 - **第 2 段階（内蔵マイク & USB-C アナログヘッドセット・`PLANNED`）**：
   - **WCD938x** SoundWire TX（`0x03230000`、Reset GPIO83）＋ Bolero TX マクロ経由のアナログ `AMIC1`＋`AMIC5` → `TX_CDC_DMA_TX_3`、および **FSA4480** USB-C アナログスイッチ（I2C1 `0x00984000` 上の `0x42`）＋ WCD938x RX → Windows WaveRT 録音・ヘッドセットエンドポイント。
 
@@ -72,7 +72,7 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 
 ### Tier 7 — 超大型ボス枠：Wi-Fi & 携帯モデム＋VoLTE（`PLANNED`）
 1. **Wi-Fi（WCN6750 — `ath11k` 移植）**：`sarv2-allow` パッチ済み公式 `qcwlan` の完全置換。Linux `ath11k`（QMI / CE / HT・VHT・HE / SNOC トランスポート）を Windows `NetAdapterCx` / `WiFiCx` へ移植。
-2. **携帯モデム ＋ IMS / VoLTE**：Akatsuki 流クリーンルーム実装のラスボス枠：
+2. **携帯モデム ＋ IMS / VoLTE**：Akatsuki 流独自オープンソース実装のラスボス枠：
    - MPSS PIL 起動 ＋ QRTR ＋ QMI（`DMS`/`NAS`/`WDS`/`UIM`/`VOICE`/`IMS`）＋ IPA ハードウェアデータパス（`qcom-ipa`）→ Windows `MBBCx` / `NetAdapterCx`。
    - オープンソース SIP / IMS / VoLTE 通話・SMS スタックを ADSP Q6Voice / Q6APR 音声経路と統合。
 

@@ -13,7 +13,7 @@
 | Windows 起動（8 コア安定） | `Mu-Silicium` `main`（`200bed8` 取り込み済み）を U-Boot メニューまたは `fastboot boot` で起動。**BugCheck 0x101 根治済み**・全 8 コア稼働 | PC なしでコールドブートから単体起動可能 |
 | 表示・GPU（Akatsuki Epinephrine） | 100% OSS ドライバ [Akatsuki](https://github.com/frost-1256/akatsuki)（`v20.0.2.192`、`Epinephrine Adreno 642L`）が `ACPI\AKAT0001` へバインド：**OS 全体 60 Hz フル GPU DWM**（`VkApps=*`、Edge/UWP/Terminal、ティアリング 0、`0x119`/`0x133` 根治）、**GMU DVFS（315↔550 MHz）**、**W-5 GPU IRQ 起床**（99.3% が 12 ms 未満）、**3 スロット非同期 UMD**、**`W-7a` ライブ温間 GPU 再起動・TDR 復帰**、**診断オフスクリーン化**（~1.72 秒・チラつき 0）、**OS 標準輝度調整**、**`W-7b-1` 真の 0 nit OLED 消灯・電源ボタンスリープ即復帰**（RM692E5 DCS `0x28`/`0x10` ↔ `0x11`/`0x51`/`0x29`、3/3 回実機検証）、**2 GB GPU アパーチャ**（単一 512 MB BO・同時 1152 MB ライブ GPU テスト全点ビット一致 PASS、`WddmApertureMb=2048`）、**D3D11 FL 11_0 フル準拠（`epid3dtest` 38/38 FULL PASS、`stream_output` 含む）** | Phase 4〜5 残件：`W-7b-2`（PoFx F1 / MDSS GDSC 完全遮断＋フル再初期化）、Sparse VMA＋FL 11_1、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ D3D12 UMD。2 ストライク降格＋WARP 退避で安全保護 |
 | タッチ | **PROVEN（2026-12-27）**：`spacewar-ft3680`（`v24.0.0.4`）を **6 MHz QUP1 SE5 ハードウェア SPB SPI（`qcspi7325` `\_SB.SP14` / `IOCTL_SPB_FULL_DUPLEX`）＋ ハードウェア `GpioInt` 割り込み（GPIO81 / `PASSIVE_LEVEL`）** ＋ 50 ms リリース監視 ＋ **`GUID_CONSOLE_DISPLAY_STATE` / D3・D0 スリープ連動**（画面消灯時 `0xA5=0x03`・復帰 **~225 ms**）へ移行。DSDT `v36` で旧 `TSCP` / ビットバンギング GPIO も削除済み | ビットバンギングは自動フォールバックのみ残存 |
-| 内蔵ステレオスピーカー | **PROVEN（2026-12-27）**：100% クリーンルーム OSS の **PortCls WaveRT** ドライバ（`spacewar-audio` / `EpiAudio.sys` `v1.0.0.3`、**`Speakers (TFA9873 Audio)`**、`ROOT\EPIAUDIO`）が稼働：GLINK（`\Device\GLINK` / `apr_audio_svc`）→ Q6APR（`Q6Core` / `Q6AFE` `PRIMARY_MI2S_RX` `SD1` GPIO99 48 kHz S32_LE 3.072 MHz / `Q6ASM` SMMU CB22 bypass 上の `PA \| 1<<32` / `Q6ADM`）→ デュアル NXP/Goodix **TFA9873**（`0x34` 上・左、`0x35` 下・右、rev `0x0B73`、TLMM GPIO8/9 オープンドレイン I2C＋GPIO101 active-HIGH リセット）。WASAPI フルスケールステレオ再生、Windows 音量／ミュート、停止・D3 時の自動電源オフ、アンダーラン 0、SMMU フォールト 0、DSDT 無変更で動作 | 内蔵マイク（WCD938x SoundWire TX 経由の `AMIC1`＋`AMIC5`）と USB-C アナログヘッドセットは `PLANNED`（Stage A-4）。動的スピーカー保護 DSP（`v1.0.0.4`）実装中。純正 ADSP が APR のため非互換 GPR ドライバ `qcadcm7325` は不使用 |
+| 内蔵ステレオスピーカー | **PROVEN（2026-12-27）**：100% 独自実装 OSS の **PortCls WaveRT** ドライバ（`spacewar-audio` / `EpiAudio.sys` `v1.0.0.4`、**`Speakers (TFA9873 Audio)`**、`ROOT\EPIAUDIO`）が稼働：GLINK（`\Device\GLINK` / `apr_audio_svc`）→ Q6APR（`Q6Core` / `Q6AFE` `PRIMARY_MI2S_RX` `SD1` GPIO99 48 kHz S32_LE 3.072 MHz / `Q6ASM` SMMU CB22 bypass 上の `PA \| 1<<32` / `Q6ADM`）→ デュアル NXP/Goodix **TFA9873**（`0x34` 上・左、`0x35` 下・右、rev `0x0B73`、TLMM GPIO8/9 オープンドレイン I2C＋GPIO101 active-HIGH リセット）。WASAPI フルスケールステレオ再生、Windows 音量／ミュート、停止・D3 時の自動電源オフ、純整数 3 段動的スピーカー保護 DSP（180 Hz HPF＋熱 RMS 自動ダッキング＋ステレオリンクピークリミッタ、SM7325 実機 5.6 μs/period）、アンダーラン 0、SMMU フォールト 0、DSDT 無変更で動作 | 内蔵マイク（WCD938x SoundWire TX 経由の `AMIC1`＋`AMIC5`）と USB-C アナログヘッドセットは `PLANNED`（Stage A-4）。純正 ADSP が APR のため非互換 GPR ドライバ `qcadcm7325` は不使用 |
 | Wi-Fi | `sarv2-allow` パッチ＋`fwVersion=00816`＋DSDT v32+（WPSS `_DEP`=SSDD）＋PILC/WPSS/QcTrEE 構成（`tools/spacewar-kit/` で再現可能） | Nothing 純正ファームウェアを使用。原本ハッシュが一致するドライバ専用 |
 | Bluetooth | DSDT v21 の Serial Bus RevisionID 2→1 修正で開始・検出・ペアリング・ヘッドセット音声を確認 | 内蔵スピーカー／マイクの対応を意味しない |
 | USB ガジェット | Windows／ESP を PC に公開しオフライン保守できる | USB ホストや USB Power Delivery とは別機能 |
@@ -32,18 +32,18 @@
 
 [表示調査の全文](docs/display-investigation.ja.md)には実レジスタ比較、除外済み仮説、最新の FIFO 観測、段階的な打ち手をまとめている。[既知の問題](docs/known-issues.ja.md)では別々のクラッシュ2系統と復旧を説明する。
 
-## 動作しない機能・長期 OSS クリーンルーム化目標
+## 動作しない機能・長期 OSS 独自実装目標
 
 | 機能 | 現状・長期方針 |
 |---|---|
-| バッテリー残量（クリーンルーム OSS 化） | **純正 ADSP ＋ Qualcomm 鎖で実機動作済み（2026-12-27）**。長期目標（`PLANNED`）：Akatsuki 流の完全 OSS PMIC Glink / 残量ドライバ構築 |
+| バッテリー残量（独自 OSS 化） | **純正 ADSP ＋ Qualcomm 鎖で実機動作済み（2026-12-27）**。長期目標（`PLANNED`）：Akatsuki 流の完全 OSS PMIC Glink / 残量ドライバ構築 |
 | 内蔵マイク／USB-C ヘッドセット | **内蔵ステレオスピーカーは `spacewar-audio`（`TFA9873 Audio`）で実機動作済み（2026-12-27）**。内蔵マイク（WCD938x SoundWire TX 経由の `AMIC1`＋`AMIC5` → `TX_CDC_DMA_TX_3`）と USB-C アナログヘッドセット（`FSA4480`＋WCD938x RX）は `PLANNED`（Stage A-4） |
-| 携帯モデム・VoLTE | 利用不可。長期目標（`PLANNED`）：GLINK / QRTR / QMI / IPA / MBIM から IMS / **VoLTE** まで網羅する Akatsuki 流の完全 OSS クリーンルームモデムスタック構築 |
-| GNSS | 利用不可。長期目標（`PLANNED`）：クリーンルーム OSS スタック化 |
-| NFC | 利用不可。長期目標（`PLANNED`）：クリーンルーム OSS スタック化 |
-| カメラ | 利用不可。長期目標（`PLANNED`）：クリーンルーム OSS CamX / CCI / CSID / IFE スタック化 |
-| センサー | 利用不可（ADSP sensor domain 設定だけでは不十分）。長期目標（`PLANNED`）：クリーンルーム OSS SLPI/SSC センサースタック化 |
-| USB ホスト／PD ネゴシエーション | URS0 未列挙（UCSI `_DEP` が最有力仮説）。長期目標（`PLANNED`）：クリーンルーム UCSI / PMIC Glink PD 対応 |
+| 携帯モデム・VoLTE | 利用不可。長期目標（`PLANNED`）：GLINK / QRTR / QMI / IPA / MBIM から IMS / **VoLTE** まで網羅する Akatsuki 流の完全 OSS 独自モデムスタック構築 |
+| GNSS | 利用不可。長期目標（`PLANNED`）：独自 OSS スタック化 |
+| NFC | 利用不可。長期目標（`PLANNED`）：独自 OSS スタック化 |
+| カメラ | 利用不可。長期目標（`PLANNED`）：独自 OSS CamX / CCI / CSID / IFE スタック化 |
+| センサー | 利用不可（ADSP sensor domain 設定だけでは不十分）。長期目標（`PLANNED`）：独自 OSS SLPI/SSC センサースタック化 |
+| USB ホスト／PD ネゴシエーション | URS0 未列挙（UCSI `_DEP` が最有力仮説）。長期目標（`PLANNED`）：独自 OSS UCSI / PMIC Glink PD 対応 |
 | 指紋認証 | **対象外（技術的に不可）** — 光学センサー＋TrustZone / TEE 生体認証境界のため Windows 側での再現は不可 |
 
 USB の依存関係説は仮説であり、ファームウェアやハードウェアの欠陥として確定したものではない。証拠のない修正を確定手順にしない。
