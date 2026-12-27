@@ -6,6 +6,10 @@ English | [日本語](README.ja.md)
 
 Zero-dependency PowerShell toolkit to back up, offline/online apply, and verify (22 checks) all reinstall-critical Wi-Fi (`PILC`/`WPSS`/`SSDD`/`QcTrEE`/`fwVersion=00816`), `ConfigFlags`, service `Start`, `SleepStudyDisabled`, `PwdLastSet`, and Akatsuki Epinephrine settings. See [spacewar-kit/README.md](spacewar-kit/README.md).
 
+## pmos-live/ (postmarketOS RAM live-boot builder)
+
+Nix flake (`flake.nix`) and standalone shell script (`build-pmos-live.sh`) to build a self-contained **postmarketOS `v26.12` (Phosh GUI)** Android Boot Image v2 booted over USB via U-Boot Fastboot (`fastboot boot`) without modifying UFS storage. See [pmos-live/README.md](pmos-live/README.md).
+
 ## dscprobe/
 
 Source of **DscProbe**, the read-only kernel probe used to inspect the display/DSC state of the graphics driver on a live session. See [dscprobe/README.md](dscprobe/README.md).

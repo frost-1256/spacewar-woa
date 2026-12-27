@@ -6,6 +6,10 @@
 
 Windows の再インストール時に失われる Wi-Fi（PILC / WPSS / SSDD / `QcTrEE\Parameters` / `fwVersion=00816`）・`ConfigFlags`・`qci2c`・`SleepStudyDisabled`・`PwdLastSet`・Akatsuki Epinephrine バインドを一括バックアップ／適用／事前診断（22 項目）する PowerShell ツールキット。[spacewar-kit/README.ja.md](spacewar-kit/README.ja.md) を参照。
 
+## pmos-live/（postmarketOS RAM ライブブート生成・Nix 対応）
+
+U-Boot Fastboot（`fastboot boot`）から UFS 無変更で完全 RAM 起動する **postmarketOS `v26.12`（Phosh GUI）** イメージを生成する Nix flake（`flake.nix`）とビルドスクリプト（`build-pmos-live.sh`）。[pmos-live/README.ja.md](pmos-live/README.ja.md) を参照。
+
 ## dscprobe/
 
 **DscProbe** のソース。稼働中セッションでグラフィックスドライバの 表示／DSC 状態を調べるための読み取り専用カーネルプローブ。 [dscprobe/README.ja.md](dscprobe/README.ja.md) を参照。

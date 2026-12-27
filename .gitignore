@@ -1,3 +1,4 @@
 *.sys
 *.bak-*
 *.cat
+tools/pmos-live/out/
