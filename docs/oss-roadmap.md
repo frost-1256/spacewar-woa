@@ -64,7 +64,8 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 ### Tier 5 — Bluetooth, Sensors, Haptics & Remaining Peripherals (`PLANNED`)
 - **Bluetooth (`btqca` / HCI UART):** Mainline `hci_qca` over QUPv3 UART → Windows Bluetooth HCI (`BthMini` / `SerCx2`).
 - **Sensors (SLPI / SSC / ADSP Sensor Hub):** QMI / SSC protobuf client over QRTR → Windows `SensorsCx` (accelerometer, gyro, ambient light, proximity → auto-rotation & auto-brightness).
-- **Haptics:** PM8350B HV Haptics over SPMI (and/or RX SWR haptics).
+- **Haptics:** PM8350B HV Haptics over SPMI (`qcom,hv-haptics@f000`) and/or RX SoundWire haptics (`pm8350b-swr-haptics`).
+- **Glyph LEDs (Nothing Phone (1) rear LED array):** Awinic `aw210xx` I2C LED driver (`0x20`, `GPIO18` enable, 12-bit per-LED brightness) → Windows `LampArray` HID (Dynamic Lighting) / custom notification & charging-meter control.
 - **NFC & GNSS:** I2C NCI driver for NFC; QMI `LOC` client over QRTR for GNSS (`SensorsCx` / Geolocation).
 
 ### Tier 6 — Camera Pipeline (`PLANNED`)

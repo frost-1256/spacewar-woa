@@ -64,7 +64,8 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 ### Tier 5 — Bluetooth・センサーハブ・ハプティクス・NFC・GNSS（`PLANNED`）
 - **Bluetooth（`btqca` / HCI UART）**：QUPv3 UART 上の Linux `hci_qca` 相当 → Windows `BthMini` / `SerCx2`。
 - **センサーハブ（SLPI / SSC）**：QRTR 上の QMI / SSC クライアント → Windows `SensorsCx`（加速度・ジャイロ・照度・近接 → 自動回転・自動輝度）。
-- **ハプティクス**：SPMI 経由の PM8350B HV ハプティクス（および RX SWR ハプティクス）。
+- **ハプティクス**：SPMI 経由の PM8350B HV ハプティクス（`qcom,hv-haptics@f000`）および RX SoundWire ハプティクス（`pm8350b-swr-haptics`）。
+- **Glyph LED（Nothing Phone (1) 背面 LED アレイ）**：Awinic `aw210xx` I2C LED ドライバ（`0x20`、`GPIO18` イネーブル、12-bit 輝度制御）→ Windows 標準 `LampArray` HID（動的ライティング）や通知・充電ゲージ演出。
 - **NFC & GNSS**：NFC は I2C NCI ドライバ、GNSS は QRTR 上の QMI `LOC` クライアント（`SensorsCx` / 位置情報）。
 
 ### Tier 6 — カメラパイプライン（`PLANNED`）
