@@ -5,7 +5,7 @@ English | [日本語](oss-roadmap.ja.md)
 
 Snapshot: **2026-12-27**, Nothing Phone (1) A063 / SM7325 (`spacewar`).
 
-This document records the long-term architectural roadmap to replace **as many proprietary Qualcomm Windows ARM64 kernel/user-mode drivers as possible** with **independent open-source implementations based on reverse engineering** following the **[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** methodology — using mainline Linux (`sm7325` / `kodiak` / `sc7280`) hardware descriptions, register specifications, and protocol reverse engineering.
+This document records the long-term architectural roadmap whose ultimate goal is to bring up **virtually every hardware feature on the Nothing Phone (1)** on Windows 11 ARM64 — writing **independent open-source drivers based on reverse engineering** and mainline Linux (`sm7325` / `kodiak` / `sc7280`) hardware descriptions wherever needed, stopping only at true hardware/TrustZone walls (such as under-display optical fingerprint TEE attestation).
 
 > **Scope note:** Labels follow the repository convention (**PROVEN**, **IN PROGRESS**, **PLANNED**, **OUT OF SCOPE**). `PLANNED` items are research/engineering targets, not promises or currently supported installation paths.
 
@@ -57,9 +57,11 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 3. **PIL / PAS Subsystem Loader** — mainline `qcom_q6v5_pas` equivalent (TrustZone PAS SMC authentication + ELF segment loader + SSR crash recovery, reusing Akatsuki's SMC infrastructure).
 4. **QRTR (Qualcomm IPC Router)** — mainline `net/qrtr` equivalent (required for QMI services: Modem, Sensors, Thermal, GNSS).
 
-### Tier 4 — Power, Battery Gauge, Charging & USB-PD / UCSI (`PLANNED`)
+### Tier 4 — Power, Battery Gauge, USB-PD / UCSI, Wireless Charging & Thermal (`PLANNED`)
 - **Replaces:** `qcpmicglink7325`, `qcbattmngr`, `qcbcl`, proprietary UCSI plumbing.
-- **Approach:** Mainline `qcom_battmgr` + `pmic_glink_altmode` over OSS GLINK (`PMIC_RTR_ADSP_APPS`) → Windows Battery Miniclass (`BattC`) + Windows UCSI Class Extension (`UcmUcsiCx`) + USB host (`URS0`) enablement. Enables custom charge-limit (e.g. 80%) and PD diagnostics.
+- **Battery, USB-PD & OTG:** Mainline `qcom_battmgr` + `pmic_glink_altmode` over OSS GLINK (`PMIC_RTR_ADSP_APPS`) → Windows Battery Miniclass (`BattC`) + Windows UCSI Class Extension (`UcmUcsiCx`, USB-PD 3.0 / PPS fast charging status & role switching) + USB Host / OTG (`URS0`) enablement, plus custom charge-limit (e.g. 80%) and PD diagnostics.
+- **Qi Wireless & Reverse Wireless Charging:** 15 W Qi wireless charging & 5 W reverse wireless charging (Battery Share) control via ADSP `charger_pd` / wireless charger IC telemetry.
+- **Thermal & Cooling (`TSENS` / `LMh` / `PMIC`):** SoC temperature sensors and battery/skin thermal zones exposed cleanly to Windows Thermal Framework for safe sustained gaming/charging.
 
 ### Tier 5 — Bluetooth, Sensors, Haptics & Remaining Peripherals (`PLANNED`)
 - **Bluetooth (`btqca` / HCI UART):** Mainline `hci_qca` over QUPv3 UART → Windows Bluetooth HCI (`BthMini` / `SerCx2`).
@@ -68,8 +70,10 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 - **Glyph LEDs (Nothing Phone (1) rear LED array):** Awinic `aw210xx` I2C LED driver (`0x20`, `GPIO18` enable, 12-bit per-LED brightness) → Windows `LampArray` HID (Dynamic Lighting) / custom notification & charging-meter control.
 - **NFC & GNSS:** I2C NCI driver for NFC; QMI `LOC` client over QRTR for GNSS (`SensorsCx` / Geolocation).
 
-### Tier 6 — Camera Pipeline (`PLANNED`)
-- **Approach:** Mainline Qualcomm `camss` (CCI I2C + CSIPHY + CSID + IFE/ISP) + IMX766 / JN1 sensor drivers → Windows AVStream (`ks.sys`) camera driver.
+### Tier 6 — Camera Pipeline, Flash & Hardware Video Codec (`PLANNED`)
+- **Cameras (`camss` + sensors + OIS/AF + Flash):** Mainline Qualcomm `camss` (CCI I2C + CSIPHY + CSID + IFE/ISP) + rear IMX766 (50 MP OIS) / JN1 (50 MP ultrawide) / front IMX471 (16 MP) sensors + VCM autofocus/OIS actuators + `qcom,pm8350c-flash-led` torch/flash → Windows AVStream (`ks.sys`) camera driver.
+- **Hardware Video Encode / Decode (`qcom,venus@aab0000`):** Independent OSS Qualcomm Venus VPU driver (H.264 / HEVC / VP9 hardware decode & encode via PIL Venus firmware) → Windows Media Foundation MFT / D3D11 Video / Vulkan Video.
+- **CDSP / Hexagon NPU (`FastRPC`):** Optional OSS FastRPC transport over GLINK for CDSP compute offload.
 
 ### Tier 7 — Heavyweight Networking & Telephony Boss Tiers (`PLANNED`)
 1. **Wi-Fi (WCN6750 — `ath11k` port):** Replaces proprietary `qcwlan` (`sarv2-allow` patched). Full open-source port of mainline `ath11k` (QMI/CE/HT/VHT/HE + WPSS/MHI/SNOC transport) to Windows `NetAdapterCx` / WiFiCx.
@@ -92,3 +96,4 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 |---|---|
 | **Fingerprint sensor** | Optical under-display sensor bound to TrustZone / TEE biometric attestation keys; cannot be replicated on Windows |
 | **Remote coprocessor firmware binaries** | Signed `.mbn` / `.bin` / `.elf` images verified by SM7325 hardware Secure Boot / TZ PAS; host drivers remain 100% OSS while loading stock firmware at runtime |
+| **USB-C DisplayPort Alt-Mode / USB 3.x** | Hardware limitation: Nothing Phone (1) wires USB-C as USB 2.0 only (no SuperSpeed / DP lanes) |

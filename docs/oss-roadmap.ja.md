@@ -5,7 +5,7 @@
 
 スナップショット：**2026-12-27**、Nothing Phone (1) A063 / SM7325（`spacewar`）。
 
-本文書は、**[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** と同じ手法（Linux メインライン `sm7325` / `kodiak` / `sc7280` のハードウェア記述・レジスタ仕様・リバースエンジニアリングによるプロトコル解析）を用い、**Nothing Phone (1) 上の Windows 11 ARM64 で動く Qualcomm プロプラドライバを可能な限りすべてリバースエンジニアリングに基づく独自の OSS 実装で書き直す**ための全体ロードマップを記録する。
+本文書の最終目標は、TrustZone / TEE 等の越えられないハードウェア障壁（画面内光学指紋認証の生体鍵境界など）を除き、**Nothing Phone (1) のほぼすべてのハードウェア機能を Windows 11 ARM64 上で動作させること**である。**[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** と同じ手法（Linux メインライン `sm7325` / `kodiak` / `sc7280` のハードウェア記述・レジスタ仕様・リバースエンジニアリングによるプロトコル解析）を用い、必要なドライバを可能な限りすべてリバースエンジニアリングに基づく独自の OSS 実装で書き直す全体ロードマップを記録する。
 
 > **ラベル方針**：本文書でも本リポジトリ共通の **PROVEN（実機確定）**・**IN PROGRESS（進行中）**・**PLANNED（計画）**・**OUT OF SCOPE（対象外）** を厳密に区別する。`PLANNED` 項目は研究・開発目標であり、現時点の導入経路や完成保証ではない。
 
@@ -57,9 +57,11 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 3. **PIL / PAS サブシステムローダ**：Linux `qcom_q6v5_pas` 相当（Akatsuki の SMC 基盤を流用した TZ PAS 認証・ELF ローダ・SSR 復旧）。
 4. **QRTR（Qualcomm IPC Router）**：Linux `net/qrtr` 相当（Modem / Sensors / Thermal / GNSS の QMI 通信基盤）。
 
-### Tier 4 — 電源・バッテリー残量・充電制御・USB-PD / UCSI（`PLANNED`）
+### Tier 4 — 電源・バッテリー残量・USB-PD / UCSI・ワイヤレス充電・熱制御（`PLANNED`）
 - **置換対象**：`qcpmicglink7325` / `qcbattmngr` / `qcbcl` / UCSI プロプラ鎖。
-- **アプローチ**：OSS GLINK（`PMIC_RTR_ADSP_APPS`）上に Linux `qcom_battmgr` + `pmic_glink_altmode` 相当を実装し、Windows Battery Miniclass（`BattC`）＋ `UcmUcsiCx` ＋ USB ホスト（`URS0`）へ接続。80% 充電制限や PD 制御も自由実装可能。
+- **バッテリー・USB-PD・OTG ホスト**：OSS GLINK（`PMIC_RTR_ADSP_APPS`）上に Linux `qcom_battmgr` + `pmic_glink_altmode` 相当を実装し、Windows Battery Miniclass（`BattC`）＋ `UcmUcsiCx`（USB-PD 3.0 / PPS 急速充電状態・ロール切替）＋ USB ホスト / OTG（`URS0`）へ接続。80% 充電制限や PD 診断も実装可能。
+- **Qi ワイヤレス充電＆リバース充電**：ADSP `charger_pd` / ワイヤレス充電 IC 制御による 15 W Qi 充電および 5 W リバースワイヤレス充電（バッテリーシェア）対応。
+- **熱管理（`TSENS` / `LMh` / `PMIC`）**：SoC 温度センサーおよび端末・バッテリー熱ゾーンを Windows Thermal Framework へ公開し、高負荷・充電時の安全なサーマル制御を実現。
 
 ### Tier 5 — Bluetooth・センサーハブ・ハプティクス・NFC・GNSS（`PLANNED`）
 - **Bluetooth（`btqca` / HCI UART）**：QUPv3 UART 上の Linux `hci_qca` 相当 → Windows `BthMini` / `SerCx2`。
@@ -68,8 +70,10 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 - **Glyph LED（Nothing Phone (1) 背面 LED アレイ）**：Awinic `aw210xx` I2C LED ドライバ（`0x20`、`GPIO18` イネーブル、12-bit 輝度制御）→ Windows 標準 `LampArray` HID（動的ライティング）や通知・充電ゲージ演出。
 - **NFC & GNSS**：NFC は I2C NCI ドライバ、GNSS は QRTR 上の QMI `LOC` クライアント（`SensorsCx` / 位置情報）。
 
-### Tier 6 — カメラパイプライン（`PLANNED`）
-- **アプローチ**：Linux メインライン Qualcomm `camss`（CCI I2C + CSIPHY + CSID + IFE/ISP）＋ IMX766 / JN1 センサー制御 → Windows AVStream（`ks.sys`）カメラドライバ。
+### Tier 6 — カメラパイプライン・フラッシュ・ハードウェア動画デコード／エンコード（`PLANNED`）
+- **カメラ（`camss` ＋センサー＋ OIS/AF ＋フラッシュ）**：Linux メインライン Qualcomm `camss`（CCI I2C + CSIPHY + CSID + IFE/ISP）＋背面 IMX766（50 MP OIS）/ JN1（50 MP 超広角）/ 前面 IMX471（16 MP）＋ VCM AF/OIS アクチュエータ＋ `qcom,pm8350c-flash-led` フラッシュ／ライト → Windows AVStream（`ks.sys`）カメラドライバ。
+- **ハードウェア動画エンコード／デコード（`qcom,venus@aab0000`）**：Qualcomm Venus VPU（H.264 / HEVC / VP9 ハードウェア動画処理、PIL Venus ファーム使用）の独自 OSS ドライバ → Windows Media Foundation MFT / D3D11 Video / Vulkan Video。
+- **CDSP / Hexagon NPU（`FastRPC`）**：GLINK 経由の独自 OSS FastRPC トランスポートによる CDSP オフロード。
 
 ### Tier 7 — 超大型ボス枠：Wi-Fi & 携帯モデム＋VoLTE（`PLANNED`）
 1. **Wi-Fi（WCN6750 — `ath11k` 移植）**：`sarv2-allow` パッチ済み公式 `qcwlan` の完全置換。Linux `ath11k`（QMI / CE / HT・VHT・HE / SNOC トランスポート）を Windows `NetAdapterCx` / `WiFiCx` へ移植。
@@ -92,3 +96,4 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 |---|---|
 | **指紋認証** | 画面内光学センサー＋TrustZone / TEE 生体認証鍵境界のため、Windows 側での再現は技術的に不可 |
 | **コプロセッサ署名済みファームウェア本体** | `.mbn` / `.bin` / `.elf` 自体は SM7325 Secure Boot / TZ PAS により署名検証されるため、ホスト側ドライバを 100% OSS 化しつつ実行時に純正ファームを読み込む形となる |
+| **USB-C DisplayPort Alt-Mode / USB 3.x** | ハードウェア仕様上の制限：Nothing Phone (1) の USB-C 端子は物理的に USB 2.0 のみ配線（SuperSpeed / DP レーンなし） |
