@@ -23,11 +23,11 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 
 | Layer / Subsystem | Repository | Current Proven Status |
 |---|---|---|
-| **Multiboot Bootloader** | `u-boot-spacewar` | Mainline Das U-Boot flashed to `boot_<slot>`, UFS warm-attach, verified Android LineageOS 24.0 + Windows 11 dual-boot (`AGGRE1` GDSC fix + QTEE Keymaster `os_version` match + `slot_success` GPT Bit 54), Recovery/Fastboot menu, 512 MiB USB live-boot |
-| **UEFI & ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 8-core stable boot (`0x101` cured), DSDT `v36`, verified `v36 RELEASE` silent boot with Silicium ACPI BGRT logo |
-| **Display & WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.194`: OS-wide **60 / 90 / 120 Hz** full-GPU DWM (`687 Mbps/lane` DSI boost, 120 Hz sleep/wake), `epiumd_vk` (`dxbc-spirv`) + Mesa Turnip Vulkan 1.3, GMU DVFS, W-5 GPU IRQ, `W-7a` warm restart/TDR, `W-7b-1` 0-nit OLED sleep/wake, 2 GB GPU aperture, `epid3dtest` 38/38 PASS |
-| **Touchscreen** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.4`: 6 MHz native SPB SPI + `GpioInt` IRQ + display-state sleep & ~225 ms wake |
-| **Internal Audio (Speakers + Mic)** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) (`EpiAudio.sys`) | Independent PortCls WaveRT driver based on reverse engineering over GLINK (`apr_audio_svc`) → Q6APR → dual **TFA9873** stereo speakers (3-stage pure-integer dynamic speaker protection DSP, 5.6 us/period) **+ WCD9385 internal mic (`AMIC5`) & simultaneous full-duplex** (`v1.1.0.0` verified live; `v1.1.0.1` mono `PlanFrames`/`micscan` built & pending live test) |
+| **Multiboot Bootloader** | `u-boot-spacewar` | Standalone Das U-Boot (`boot_<slot>`) for Android & Windows 11, Recovery/Fastboot, USB live-boot |
+| **UEFI & ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 8-core silent BGRT UEFI + DSDT `v36` |
+| **Display & WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | 60/90/120 Hz DWM, D3D11 FL 11_0, Vulkan 1.3 (Turnip), GMU DVFS, 2 GB aperture, TDR, OLED sleep/wake |
+| **Touchscreen** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | Native 6 MHz SPB SPI + `GpioInt` IRQ + display-state sleep/wake |
+| **Internal Audio (Speakers + Mic)** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | Independent PortCls WaveRT driver: dual TFA9873 speakers + WCD9385 mic (`AMIC5`) full-duplex (`v1.1.0.1` mono/`micscan` pending live test) |
 
 ---
 

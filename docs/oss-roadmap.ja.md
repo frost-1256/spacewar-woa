@@ -23,11 +23,11 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 
 | 層・サブシステム | リポジトリ | 実機確定ステータス |
 |---|---|---|
-| **単体マルチブート** | `u-boot-spacewar` | メインライン Das U-Boot を `boot_<slot>` に常駐、UFS ウォームアタッチ、Android LineageOS 24.0＋Windows 11 デュアルブート実機検証（`AGGRE1` GDSC 修正・QTEE Keymaster `os_version` 一致・`slot_success` GPT Bit 54）、Recovery / Fastboot メニュー、512 MiB USB ライブブート |
-| **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア安定起動（BugCheck `0x101` 根治）、DSDT `v36`、実機確認済み `v36 RELEASE` サイレント起動＋Silicium ACPI BGRT ロゴ |
-| **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.194`：OS 全体 **60 / 90 / 120 Hz** フル GPU DWM（`687 Mbps/lane` DSI ブースト・120 Hz スリープ復帰）、`epiumd_vk`（`dxbc-spirv`）＋ Mesa Turnip Vulkan 1.3、GMU 動的 DVFS、W-5 GPU IRQ、`W-7a` 温間再起動/TDR、`W-7b-1` 真の 0 nit OLED 消灯復帰、2 GB アパーチャ、`epid3dtest` 38/38 FULL PASS |
-| **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.4`：6 MHz ハードウェア SPB SPI ＋ `GpioInt` 割り込み ＋ 画面連動スリープ／~225 ms 即復帰 |
-| **内蔵オーディオ（スピーカー＆マイク）** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio)（`EpiAudio.sys`） | リバースエンジニアリングに基づく独自 OSS PortCls WaveRT ドライバ — GLINK（`apr_audio_svc`）→ Q6APR → デュアル **TFA9873** ステレオスピーカー（純整数 3 段動的スピーカー保護 DSP・5.6 μs/period）**＋ WCD9385 内蔵マイク（`AMIC5`）＆同時フルデュプレックス**（`v1.1.0.0` 実機検証済み、`v1.1.0.1` モノラル `PlanFrames`/`micscan` ビルド済み・実機確認待ち） |
+| **単体マルチブート** | `u-boot-spacewar` | 単体 Das U-Boot（`boot_<slot>`）で Android＆Windows 11・Recovery/Fastboot・USB ライブブート |
+| **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア・サイレント BGRT UEFI ＋ DSDT `v36` |
+| **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | 60/90/120 Hz DWM、D3D11 FL 11_0、Vulkan 1.3（Turnip）、GMU DVFS、2 GB アパーチャ、TDR、OLED 消灯復帰 |
+| **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | 6 MHz ハードウェア SPB SPI ＋ `GpioInt` IRQ ＋ 画面連動スリープ復帰 |
+| **内蔵オーディオ（スピーカー＆マイク）** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | 独自 OSS PortCls WaveRT：デュアル TFA9873 スピーカー＋WCD9385 マイク（`AMIC5`）フルデュプレックス（`v1.1.0.1` モノラル／`micscan` 実機確認待ち） |
 
 ---
 
