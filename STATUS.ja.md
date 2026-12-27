@@ -19,7 +19,7 @@
 | **バッテリー＆充電** | コールドブートから残量 %・電圧・充電電力・タスクバー表示＋USB-PD 急速充電（`qcusbcucsi`＋`UrsSynopsys`） | 純正 ADSP＋Qualcomm PMIC Glink / UCSI 使用（OSS 化 `PLANNED`）。休止状態は無効（`powercfg /h off`）を維持 |
 | **Wi-Fi** | `sarv2-allow` ＋ `fwVersion=00816` ＋ DSDT `v32+` で通常速度稼働 | [spacewar-kit](tools/spacewar-kit/README.ja.md) で自動化可能。原本ハッシュ一致が前提 |
 | **Bluetooth** | 検出・ペアリング・ヘッドセット音声が動作 | 内蔵スピーカー／マイクとは別経路 |
-| **USB ガジェット / UFS / ボタン** | USB ガジェットでオフライン保守、内蔵 UFS 起動、物理ボタン動作 | USB ホスト / PD とは別機能 |
+| **USB ホスト（OTG）・PD・ガジェット** | USB-C ホスト／OTG（`qcusbcucsi`＋`UrsSynopsys`＋`QcXhciFilter`/`USBXHCI`、`OsDefaultRoleSwitchMode=1`）、USB-PD 急速充電、U-Boot USB ガジェット保守 | 外付け USB キーボード＋VBUS 給電を実機確認済み。端子はハードウェア上 USB 2.0 のみ（DP Alt-Mode なし） |
 
 ## 作業中
 
@@ -30,7 +30,7 @@
 
 ## 未動作・対象外
 
-- **未動作（独自 OSS 化を `PLANNED`）：** USB-C アナログヘッドセット、USB ホスト OTG 実機確認（`qcusbcucsi` 導入で `URS0` 列挙済み、外付け機器テスト待ち）、携帯モデム＆VoLTE、GNSS、NFC、カメラ（[oss-roadmap.ja.md](docs/oss-roadmap.ja.md)）。
+- **未動作（独自 OSS 化を `PLANNED`）：** USB-C アナログヘッドセット、携帯モデム＆VoLTE、GNSS、NFC、カメラ（[oss-roadmap.ja.md](docs/oss-roadmap.ja.md)）。
 - **対象外：** 画面内光学指紋認証（TrustZone / TEE 生体鍵境界）。
 
 ## 運用基準

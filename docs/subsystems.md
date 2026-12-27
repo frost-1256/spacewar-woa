@@ -37,10 +37,11 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`, Windows 11 ARM
 - DSDT `v21+` sets Serial Bus descriptor `RevisionID` `2→1` on `BTH0` (UART) and `FTSX3680` (SPI), clearing Code 10 and enabling discovery, pairing, and Bluetooth headset audio.
 - Source of truth: [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI). Verify generated descriptor bytes rather than blindly recompiling disassembled ASL macros.
 
-## 6. USB Gadget, Host & Power Delivery
+## 6. USB Host (OTG), Power Delivery & Gadget (`PROVEN`)
 
-- **Working:** USB gadget mode exposes Windows/ESP for offline servicing (shut down phone Windows first).
-- **Not working:** USB host (`URS0` not enumerated) and USB-PD negotiation. Missing UCSI `_DEP` is the leading hypothesis (**unproven**).
+- **Working (USB-PD & Host OTG):** Staging the test-signed Kodiak pack drivers `qcusbcucsi7325.inf` (`ACPI\QCOM0AA4` / `UCS0`), `QcXhciFilter7325.inf`, and `QcUsbFnSsFilter7325.inf` unblocks `URS0` (`ACPI\QCOM0A8B` / `UrsSynopsys`) immediately. Setting `HKLM\SYSTEM\CurrentControlSet\Control\USB\OsDefaultRoleSwitchMode = 1` switches `URS0` into host mode (`USBXHCI` + `USB Root Hub 3.0`), enabling USB-C OTG peripherals (verified live with an external USB keyboard + 5V VBUS) and USB-PD charging.
+- **Working (USB Gadget):** U-Boot/UEFI USB gadget mode exposes Windows/ESP for offline servicing (shut down phone Windows first).
+- **Important power note:** Keep Windows Hibernate disabled (`powercfg /h off`) and critical-battery action set to Shutdown; attempting S4 hibernate on SM7325 triggers `BugCheck 0x124` (`ESR 0x96000010`) when `ntoskrnl` scans TrustZone-protected memory.
 
 ## 7. Glyph LEDs (`spacewar-glyph`, `PROVEN`)
 
@@ -54,6 +55,12 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`, Windows 11 ARM
   1. **`EpiSensorRpc.sys` (`ROOT\EPISENSORRPC`):** Serves staged `/vendor/etc/sensors` + `/mnt/vendor/persist/sensors` + virtual `/sys/devices/soc0/*` over `\Device\GLINK` (`fastrpcglink-apps-dsp`, APPS SMMU SID `0x1803` → CB38 bypass) via `adsp_default_listener` / `apps_std`.
   2. **`EpiSensors.dll` (`v1.0.0.1`, `ROOT\EPISENSORS`, UMDF2 `SensorsCx0102`):** Connects directly to ADSP `SNS_CLIENT_SVC (0x190)` over `\\.\IPC` and exposes all 5 physical sensors (`ICM4x6xx` accel/gyro, `MMC56x3x` uncalibrated mag, `Sensortek STK32660` ambient light & proximity) to Windows WinRT and `SensorService` (full 360° auto-rotation & ambient light verified live).
 
-## 9. Other Subsystems
+## 9. Haptics (`spacewar-haptics`, `PROVEN`)
 
-UFS, physical buttons, charging, battery gauge, speakers, `AMIC3`/`AMIC5` mics, Glyph LEDs, and all 5 ADSP sensors work. USB-C analog headset, haptics, cellular modem, GNSS, NFC, cameras, and fingerprint remain unavailable or planned (see [oss-roadmap.md](oss-roadmap.md)).
+- **Driver & Studio:** [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) (`EpiHaptics v1.0.0.3` + `EpiHapticsStudio v1.0.0.2`, `ROOT\EPIHAPTICS`, zero DSDT edits).
+- **Hardware:** Qualcomm **PM8350B HV Haptics** 170 Hz X-axis LRA (`HAP_CFG` `0x3F0` APID 161 EE0, `HAP_PTN` `0x3F1` APID 162 EE0, read-only `HAP_BOOST` `0x3F2` APID 40 EE3 with `HW_CTRL_FOLLOW=0xE0`) driven directly over SPMI PMIC Arbiter v5 (`0x50020000`) with fail-closed ownership/ID checks, `Vrms=1270 mV` continuous / `3600 mV` crisp preset caps, leaky-bucket thermal guard, and dual watchdogs.
+- **Features:** Global touch-tap & keyboard-typing feedback (with touch-keyboard dedup), WASAPI loopback music kick sync (up to 30 hits/s with thermal step-down, coexists with `EpiGlyphStudio`), tester pads, and tray/autostart.
+
+## 10. Other Subsystems
+
+UFS, physical buttons, charging, USB-PD, USB host OTG, battery gauge, speakers, `AMIC3`/`AMIC5` mics, Glyph LEDs, all 5 ADSP sensors, and LRA haptics work. USB-C analog headset, cellular modem, GNSS, NFC, cameras, and fingerprint remain unavailable or planned (see [oss-roadmap.md](oss-roadmap.md)).

@@ -37,10 +37,11 @@
 - DSDT `v21+` で `BTH0`（UART）と `FTSX3680`（SPI）の Serial Bus 記述子 `RevisionID` を `2→1` に変更し、Code 10 解消・検出・ペアリング・ヘッドセット音声を確認。
 - 正本は [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI)。逆コンパイル結果をそのまま再ビルドすると修正が戻りうるため生成バイトを確認すること。
 
-## 6. USB ガジェット・ホスト・Power Delivery
+## 6. USB ホスト（OTG）・Power Delivery・ガジェット（`PROVEN`）
 
-- **動作：** USB ガジェットモードで Windows / ESP を PC へ公開しオフライン保守可能（先に電話の Windows を終了すること）。
-- **未動作：** USB ホスト（`URS0` 未列挙）と USB-PD ネゴシエーション。UCSI への `_DEP` 不足が最有力仮説（**未確定**）。
+- **動作（USB-PD＆ホスト OTG）：** テスト署名済みの Kodiak パック `qcusbcucsi7325.inf`（`ACPI\QCOM0AA4` / `UCS0`）・`QcXhciFilter7325.inf`・`QcUsbFnSsFilter7325.inf` を導入すると `_DEP` が解けて `URS0`（`ACPI\QCOM0A8B` / `UrsSynopsys`）が即座に起動する。`HKLM\SYSTEM\CurrentControlSet\Control\USB\OsDefaultRoleSwitchMode = 1` に設定すると `USBXHCI`＋`USB Root Hub 3.0` が立ち上がり、USB-C OTG 機器（外付け USB キーボード＋5V VBUS 給電を実機確認済み）および USB-PD 急速充電が動作する。
+- **動作（USB ガジェット）：** U-Boot / UEFI の USB ガジェットモードで Windows / ESP を PC へ公開しオフライン保守可能（先に電話の Windows を終了すること）。
+- **電源設定の注意：** Windows の休止状態（Hibernate）は無効（`powercfg /h off`）、低残量時アクションはシャットダウンにしておくこと。SM7325 で S4 休止状態に入ると `ntoskrnl` のメモリ保存走査が TrustZone 保護領域を踏んで `BugCheck 0x124`（`ESR 0x96000010`）になる。
 
 ## 7. Glyph LED（`spacewar-glyph`、`PROVEN`）
 
@@ -54,6 +55,12 @@
   1. **`EpiSensorRpc.sys`（`ROOT\EPISENSORRPC`）：** `\Device\GLINK`（`fastrpcglink-apps-dsp`、APPS SMMU SID `0x1803` → CB38 bypass）上で `adsp_default_listener` / `apps_std` を実装し、`/vendor/etc/sensors`・`/mnt/vendor/persist/sensors`・仮想 `/sys/devices/soc0/*` を ADSP `sensor_pd` へ配信。
   2. **`EpiSensors.dll`（`v1.0.0.1`、`ROOT\EPISENSORS`、UMDF2 `SensorsCx0102`）：** `\\.\IPC` 経由で ADSP `SNS_CLIENT_SVC (0x190)` へ直接接続し、全 5 物理センサー（`ICM4x6xx` 加速度／ジャイロ、`MMC56x3x` 未キャリブレーション地磁気、`Sensortek STK32660` 照度／近接）を Windows WinRT および `SensorService` へ公開（360° 自動回転・照度・近接を実機確認済み）。
 
-## 9. その他
+## 9. ハプティクス（`spacewar-haptics`、`PROVEN`）
 
-UFS、物理ボタン、充電、バッテリー残量、スピーカー、`AMIC3`/`AMIC5` マイク、Glyph LED、および ADSP 全 5 センサーは動作確認済み。USB-C アナログヘッドセット、ハプティクス、携帯モデム、GNSS、NFC、カメラ、指紋は未動作または計画中（[oss-roadmap.ja.md](oss-roadmap.ja.md)）。
+- **ドライバ＆アプリ：** [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)（`EpiHaptics v1.0.0.3`＋`EpiHapticsStudio v1.0.0.2`、`ROOT\EPIHAPTICS`、DSDT 無変更）。
+- **ハードウェア：** Qualcomm **PM8350B HV Haptics** 170 Hz X 軸 LRA（`HAP_CFG` `0x3F0` APID 161 EE0、`HAP_PTN` `0x3F1` APID 162 EE0、読み取り専用 `HAP_BOOST` `0x3F2` APID 40 EE3・`HW_CTRL_FOLLOW=0xE0`）を SPMI PMIC Arbiter v5（`0x50020000`）経由で直接駆動。フェイルクローズ所有権・ID 検証、`Vrms=1270 mV` 連続上限／`3600 mV` プリセット上限、リーキーバケット熱保護、二重ウォッチドッグを搭載。
+- **機能：** 画面タップ・キーボード打鍵フィードバック（ソフトキーボード二重振動抑止付き）、WASAPI ループバック音楽キック連動（最大 30 回/秒・熱ステップダウン付き、`EpiGlyphStudio` と同時稼働）、テスターパッド、トレイ常駐＆自動起動。
+
+## 10. その他
+
+UFS、物理ボタン、充電、USB-PD、USB ホスト OTG、バッテリー残量、スピーカー、`AMIC3`/`AMIC5` マイク、Glyph LED、ADSP 全 5 センサー、および LRA ハプティクスは動作確認済み。USB-C アナログヘッドセット、携帯モデム、GNSS、NFC、カメラ、指紋は未動作または計画中（[oss-roadmap.ja.md](oss-roadmap.ja.md)）。

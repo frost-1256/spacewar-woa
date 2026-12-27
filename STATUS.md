@@ -19,7 +19,8 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`. “Working” 
 | **Battery & Charging** | Cold-boot battery %, voltage, charge rate, taskbar icon, and USB-PD charging (`qcusbcucsi` + `UrsSynopsys`) | Uses stock ADSP + Qualcomm PMIC Glink / UCSI (OSS replacement `PLANNED`); keep Hibernate disabled (`powercfg /h off`) |
 | **Wi-Fi** | Normal speed via `sarv2-allow` + `fwVersion=00816` + DSDT `v32+` | Automated via [spacewar-kit](tools/spacewar-kit/README.md); tied to original driver hash |
 | **Bluetooth** | Discovery, pairing, and headset audio | Separate from internal speaker/mic driver |
-| **USB Gadget / UFS / Buttons** | Offline servicing via USB gadget, internal UFS boot, physical buttons | Separate from USB host / PD |
+| **UFS & Physical Buttons** | Internal UFS boot and physical volume/power buttons | — |
+| **USB Host (OTG), PD & Gadget** | USB-C host/OTG (`qcusbcucsi` + `UrsSynopsys` + `QcXhciFilter` / `USBXHCI`, `OsDefaultRoleSwitchMode=1`), USB-PD fast charging, plus U-Boot USB gadget servicing | External USB keyboard & VBUS verified live; USB-C is hardware USB 2.0 only (no DP Alt-Mode) |
 
 ## In Progress
 
@@ -30,7 +31,7 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`. “Working” 
 
 ## Not Working / Out of Scope
 
-- **Not working (`PLANNED` as OSS):** USB-C analog headset, USB host OTG live test (`URS0` enumerated via `qcusbcucsi`, host peripheral test pending), cellular modem & VoLTE, GNSS, NFC, cameras ([oss-roadmap.md](docs/oss-roadmap.md)).
+- **Not working (`PLANNED` as OSS):** USB-C analog headset, cellular modem & VoLTE, GNSS, NFC, cameras ([oss-roadmap.md](docs/oss-roadmap.md)).
 - **Out of scope:** Under-display optical fingerprint (TrustZone/TEE biometric key boundary).
 
 ## Operational Baseline
