@@ -31,7 +31,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 | **Glyph LED** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) | 独自 OSS AW21018 KMDF/VHF `LampArray`（`v1.0.0.3`、Windows 11 動的ライティング）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・音楽ビジュアライザー） |
 | **センサー（ADSP SSC）** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | 独自 OSS FastRPC `apps_std` ファイルサーバー（`EpiSensorRpc`）＋ UMDF2 `SensorsCx`（`EpiSensors v1.0.0.1`）：加速度・ジャイロ・地磁気・照度・近接＆360° 自動回転 |
 | **ハプティクス（PM8350B LRA）** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | 独自 OSS SPMI Arbiter v5 KMDF ドライバ（`EpiHaptics v1.0.0.3`）＋ `EpiHapticsStudio`（`v1.0.0.2`）：170 Hz LRA タップ／打鍵振動＆音楽キック連動 |
-| **USB-C PD / OTG・充電制御** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | 独自 OSS KMDF ドライバ（`EpiPort v1.0.0.4`）＋ `EpiPortStudio`（`v1.0.0.1`）：UCSI PD 契約表示・OTG 自動切替（`UrsCx`）・50〜100% 充電上限・給電パススルー・24時間推移グラフ |
+| **USB-C PD / OTG・Qi・温度・PMIC GLINK** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | 独自 OSS `EpiPmicGlink v1.0.0.1`（`qcpmicglink7325.sys` 完全互換置換）＋ `EpiPort v1.0.0.7` ＋ `EpiPortStudio v1.0.0.4`：27ch TSENS 温度・Qi 受信・5 W バッテリーシェア・実測 VBUS/IBUS・mA 直指定制限・UCSI PD/OTG 自動切替・50〜100% 上限・給電パススルー・24時間グラフ |
 
 ---
 
@@ -62,9 +62,9 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 3. **PIL / PAS サブシステムローダ**：Linux `qcom_q6v5_pas` 相当（Akatsuki の SMC 基盤を流用した TZ PAS 認証・ELF ローダ・SSR 復旧）。
 4. **QRTR（Qualcomm IPC Router）**：Linux `net/qrtr` 相当（Modem / Sensors / Thermal / GNSS の QMI 通信基盤）。
 
-### Tier 4 — 電源・バッテリー残量・USB-PD / UCSI・ワイヤレス充電・熱制御（`EpiPort 制御層 PROVEN` / `BattC 完全置換・熱管理 PLANNED`）
-- **充電制御＆USB-C OTG（`PROVEN`、2026-12-28、[spacewar-port](https://github.com/frost-1256/spacewar-port) `v1.0.0.4`＋`EpiPortStudio v1.0.0.1`）**：`qcpmicglink`＋`UrsCx` 上の独自 OSS KMDF ドライバにより、UCSI PD 契約表示・USB-C OTG 自動切替・50〜100% 充電上限・ハードウェア給電パススルー・15%/3550 mV 下限保護・24時間グラフを実現。
-- **完全 OSS 置換（`PLANNED`）**：OSS GLINK 上での `qcpmicglink7325` / `qcbattminiclass` / `qcbcl` 置換（`BattC`＋`UcmUcsiCx`）、15 W Qi / 5 W リバース充電、Windows Thermal Framework（`TSENS` / `LMh`）。
+### Tier 4 — 電源・バッテリー残量・USB-PD / UCSI・ワイヤレス充電・熱制御（`EpiPmicGlink・Qi/逆充電・TSENS PROVEN` / `BattC・Windows 熱管理 PLANNED`）
+- **PMIC GLINK 置換・Qi ワイヤレス・リバース充電・TSENS（`PROVEN`、2026-12-28、[spacewar-port](https://github.com/frost-1256/spacewar-port) `EpiPmicGlink v1.0.0.1`＋`EpiPort v1.0.0.7`＋`EpiPortStudio v1.0.0.4`）**：`ACPI\QCOM0A8E`（`qcpmicglink7325.sys`）の独自 OSS 完全互換置換（全 19 IOCTL＋`qcabd`/ACPI 互換＋バッテリー符号バグ修正）により、SM7325 TSENS 全 27ch 温度、Qi 受信（`9.0 V / 628 mA`）、5 W バッテリーシェア（`STWLC38` `WLS_BOOST_EN`＋USB-PD 衝突保護＆Windows 通知）、USB 実測 VBUS/IBUS、mA 直指定充電制限（最大 `6547 mA`）、50〜100% 上限、ハードウェア給電パススルー、USB-C OTG 自動切替を実機達成。
+- **残タスク（`PLANNED`）**：任意での `qcbattminiclass`（`BattC`）OSS 置換、Windows Thermal Framework 連携（`TSENS` / `LMh`）。
 
 ### Tier 5 — Bluetooth・センサー・Glyph LED・ハプティクス・NFC・GNSS（`センサー＆Glyph＆ハプティクス PROVEN` / `その他 PLANNED`）
 - **Glyph LED（`PROVEN`、2026-12-27、[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.3`）**：Awinic AW21018（`0x20`、GPIO4/5 I2C＋GPIO18 EN）→ Windows VHF `LampArray`（動的ライティング）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・バッテリーゲージ・帯域別 AGC 音楽ビジュアライザー）。

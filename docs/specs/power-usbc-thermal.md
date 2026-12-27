@@ -82,7 +82,7 @@ EpiPort.sys ──GLINK──► PMIC_LOGS_ADSP_APPS (WLS_PROBE, STATIC/UNVERIFI
   5. `GET_CONNECTOR_STATUS` (`0x10012`) → live plugged reply `445A0B20 2CB10413` (5 V / 3 A PD contract).
   6. `SET_NOTIFICATION_ENABLE` all (`0xDBE70005`) if external power present with no partner.
 - **Cold-boot replug behavior (**PROVEN**):** After cold-booting Windows with a charger already plugged in, UCSI reports **empty connector** until the cable is replugged. `EpiPort` sets `EPIPORT_FLAG_REPLUG` and holds the current USB role so OTG host mode is not disrupted.
-- **Missing telemetry:** UCSI does not provide live VBUS voltage/current or DCP vs. CDP distinction (`EPIPORT_VALID_VBUS` is never set).
+- **Live VBUS / IBUS telemetry (**PROVEN** via `EpiPmicGlink`):** UCSI alone does not report VBUS/IBUS, but replacing `qcpmicglink7325.sys` with **`EpiPmicGlink.sys`** unlocks `BC_USB_STATUS_GET (0x32)` (`USB_VOLT_NOW`, `USB_CURR_NOW`, `USB_ADAP_TYPE` — verified live e.g. `4684 mV / 600 mA, 2.81 W, adapter 2`, `EPIPORT_VALID_VBUS`).
 - **PD contract decoding:** Fixed PDO (`pdo>>30==0`): `mV = ((pdo>>10)&0x3FF)*50`, `mA = ((rdo>>10)&0x3FF)*10`. SPR PPS APDO (`pdo>>28==0xC`): `mV = ((rdo>>9)&0x7FF)*20`, `mA = (rdo&0x7F)*50`.
 
 ---
@@ -103,9 +103,11 @@ EpiPort.sys ──GLINK──► PMIC_LOGS_ADSP_APPS (WLS_PROBE, STATIC/UNVERIFI
 
 ---
 
-## 5. `STWLC38` Wireless RX & Reverse Wireless Charging (**STATIC / UNVERIFIED**)
+## 5. `STWLC38` Wireless RX, Reverse Wireless Charging & `EpiPmicGlink` (**PROVEN**)
 
-From `qti_battery_charger.c` (`CONFIG_STWLC38_FW`, owner **`0x800A`**). Reached via `PMIC_LOGS_ADSP_APPS` in `EpiPort`'s `WLS_PROBE` (pending Stage 3 live test).
+From `qti_battery_charger.c` (`CONFIG_STWLC38_FW`, owner **`0x800A`**). Live probing proved `0x800A` does **not** answer on `PMIC_LOGS_ADSP_APPS` (only `0x800D` debug responds there), and lives exclusively on `PMIC_RTR_ADSP_APPS`. Replacing `qcpmicglink7325.sys` on `ACPI\QCOM0A8E` with **`EpiPmicGlink.sys`** (`{5b0e0c8e-6d43-4c0b-9e0f-3a2d7c51e4b6}`) unlocks all `0x30`/`0x31`/`0x32`/`0x34`/`0x35` properties (full 19-IOCTL spec in `spacewar-port/src/PMIC_GLINK_SPEC.md`):
+- **Live verified on Nothing Phone (1):** `BATT_CHG_CTRL_LIM_MAX = 6547 mA`, live Qi wireless RX **`9008 mV / 628 mA (type 3)`**, live USB input **`4684 mV / 600 mA (2.81 W)`**, direct mA limit (`1000 mA` / `max`), and **5 W Reverse Wireless Charging (Battery Share, `WLS_BOOST_EN=1`)**.
+- **Hardware hazard (**PROVEN**):** Plugging in a USB-PD charger while `WLS_BOOST_EN=1` (5 V boost) is active triggers an instant PM8350B hardware power-off (`Event 41`, no BSOD). `EpiPort 1.0.0.7` blocks Reverse Charging whenever USB/wireless power is present and monitors at 1 Hz; `EpiPortStudio 1.0.0.4` displays an inline warning banner and Windows 11 tray toast notifications.
 
 ### 5.1 PMIC GLINK Opcodes (`0x800A`)
 
@@ -128,9 +130,9 @@ From `qti_battery_charger.c` (`CONFIG_STWLC38_FW`, owner **`0x800A`**). Reached 
 
 ---
 
-## 6. SM7325 SoC Thermal Sensors — TSENS v2.6 (**STATIC / UNVERIFIED**)
+## 6. SM7325 SoC Thermal Sensors — TSENS v2.6 (**PROVEN**)
 
-Two `qcom,tsens26xx` controllers (`ver_major=2, ver_minor=6`, 27 channels total; live Windows read pending Stage 3).
+Two `qcom,tsens26xx` controllers (`ver_major=2, ver_minor=6`, all **27 channels verified live** under Windows via read-only MMIO in `EpiPort 1.0.0.5+`; live `TSENS0 CTRL=0x9D63FFF9 TRDY=0x09`, `TSENS1 CTRL=0x9D607FF9 TRDY=0x08`, idle readings `32.5–43.2 °C`).
 
 | Controller | `SROT` Phys | `TM` Phys | Channels | IRQs |
 |---|---|---|---|---|

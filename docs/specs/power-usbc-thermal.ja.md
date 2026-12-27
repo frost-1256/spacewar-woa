@@ -82,7 +82,7 @@ EpiPort.sys ──GLINK──► PMIC_LOGS_ADSP_APPS（WLS_PROBE、STATIC/未検
   5. `GET_CONNECTOR_STATUS` (`0x10012`) → 挿抜後実機 `445A0B20 2CB10413`（5 V / 3 A PD）。
   6. 外部電源あり＆パートナーなしなら `SET_NOTIFICATION_ENABLE` 全有効 (`0xDBE70005`)。
 - **コールドブート挙動（**PROVEN**）：** 充電器を挿したまま Windows 起動すると、挿し直すまで UCSI は空を返します。`EpiPort` は `EPIPORT_FLAG_REPLUG` を立て、`auto` でも現在のロールを維持。
-- **未取得項目：** 実測 VBUS 電圧／電流、DCP と CDP の区別（`EPIPORT_VALID_VBUS` は常に 0）。
+- **実測 VBUS / IBUS（`EpiPmicGlink` で **PROVEN**）：** UCSI 単体では取れませんが、`qcpmicglink7325.sys` を **`EpiPmicGlink.sys`** へ置換すると `BC_USB_STATUS_GET (0x32)` により実測 VBUS/IBUS（実機例：`4684 mV / 600 mA, 2.81 W, adapter 2`、`EPIPORT_VALID_VBUS`）を取得できます。
 - **PD 契約デコード：** Fixed PDO (`pdo>>30==0`): `mV=((pdo>>10)&0x3FF)*50`, `mA=((rdo>>10)&0x3FF)*10`。SPR PPS APDO (`pdo>>28==0xC`): `mV=((rdo>>9)&0x7FF)*20`, `mA=(rdo&0x7F)*50`。
 
 ---
@@ -103,9 +103,11 @@ EpiPort.sys ──GLINK──► PMIC_LOGS_ADSP_APPS（WLS_PROBE、STATIC/未検
 
 ---
 
-## 5. `STWLC38` ワイヤレス RX ＆ リバース給電（**STATIC / 未検証**）
+## 5. `STWLC38` ワイヤレス RX・リバース給電 ＆ `EpiPmicGlink`（**PROVEN**）
 
-`qti_battery_charger.c`（`CONFIG_STWLC38_FW`、オーナー **`0x800A`**）由来。`EpiPort` `WLS_PROBE` が `PMIC_LOGS_ADSP_APPS` 経由でプローブ予定（Stage 3）。
+`qti_battery_charger.c`（`CONFIG_STWLC38_FW`、オーナー **`0x800A`**）由来。実機プローブにより `PMIC_LOGS_ADSP_APPS` では `0x800D` のみ応答し、`0x800A` は `PMIC_RTR_ADSP_APPS` 専用と確定しました。`ACPI\QCOM0A8E` の `qcpmicglink7325.sys` を **`EpiPmicGlink.sys`**（`{5b0e0c8e-6d43-4c0b-9e0f-3a2d7c51e4b6}`）へ置換することで全 `0x30`/`0x31`/`0x32`/`0x34`/`0x35` プロパティが解放されます（全 19 IOCTL 詳細は `spacewar-port/src/PMIC_GLINK_SPEC.md`）：
+- **Nothing Phone (1) 実機確認済み：** `BATT_CHG_CTRL_LIM_MAX = 6547 mA`、Qi ワイヤレス受信 **`9008 mV / 628 mA (type 3)`**、USB 実測入力 **`4684 mV / 600 mA (2.81 W)`**、mA 直指定制限（`1000 mA` / `max`）、および **5 W リバースワイヤレス充電（バッテリーシェア、`WLS_BOOST_EN=1`）**。
+- **実機ハードウェア注意（**PROVEN**）：** `WLS_BOOST_EN=1`（5 V ブースト）ON のまま USB-PD 充電器を挿すと PM8350B の給電経路衝突により即座に電源断（`Event 41`、BSOD なし）が発生します。`EpiPort 1.0.0.7` は USB／Qi 給電中の逆充電を禁止して 1 Hz 監視し、`EpiPortStudio 1.0.0.4` は警告バーと Windows 11 トレイ通知で案内します。
 
 ### 5.1 PMIC GLINK オペコード（`0x800A`）
 
@@ -128,9 +130,9 @@ EpiPort.sys ──GLINK──► PMIC_LOGS_ADSP_APPS（WLS_PROBE、STATIC/未検
 
 ---
 
-## 6. SM7325 SoC サーマルセンサー — TSENS v2.6（**STATIC / 未検証**）
+## 6. SM7325 SoC サーマルセンサー — TSENS v2.6（**PROVEN**）
 
-`qcom,tsens26xx` ×2（`ver_major=2, ver_minor=6`、全 27 ch；Windows 実機読出は Stage 3 待ち）。
+`qcom,tsens26xx` ×2（`ver_major=2, ver_minor=6`、`EpiPort 1.0.0.5+` の読取専用 MMIO で**全 27 ch 実機取得確認済み**；実機 `TSENS0 CTRL=0x9D63FFF9 TRDY=0x09`、`TSENS1 CTRL=0x9D607FF9 TRDY=0x08`、アイドル時 `32.5–43.2 °C`）。
 
 | コントローラ | `SROT` 物理 | `TM` 物理 | チャネル数 | 割り込み |
 |---|---|---|---|---|

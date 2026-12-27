@@ -265,13 +265,14 @@ $checkCore = {
             }
         }
 
-        # Optional independent OSS drivers (EpiAudio, EpiGlyph, EpiSensorRpc, EpiSensors, EpiHaptics, EpiPort)
+        # Optional independent OSS drivers (EpiAudio, EpiGlyph, EpiSensorRpc, EpiSensors, EpiHaptics, EpiPmicGlink, EpiPort)
         foreach ($oss in @(
             @{ Label = 'Audio (EpiAudio)';         Test = { param($d) $d.Service -eq 'EpiAudio' -or $d.InstanceId -like 'ROOT\EPIAUDIO*' } },
             @{ Label = 'Glyph (EpiGlyph)';         Test = { param($d) $d.Service -eq 'EpiGlyph' -or $d.FriendlyName -like '*EpiGlyph*' } },
             @{ Label = 'Sensors (EpiSensorRpc)';   Test = { param($d) $d.Service -eq 'EpiSensorRpc' } },
             @{ Label = 'Sensors (EpiSensors)';     Test = { param($d) $d.InstanceId -like 'ROOT\SENSOR\*' -or $d.FriendlyName -like '*EpiSensors*' } },
             @{ Label = 'Haptics (EpiHaptics)';     Test = { param($d) $d.Service -eq 'EpiHaptics' } },
+            @{ Label = 'PMIC GLINK (QCOM0A8E)';    Test = { param($d) $d.InstanceId -like 'ACPI\QCOM0A8E*' } },
             @{ Label = 'USB-C/Power (EpiPort)';    Test = { param($d) $d.Service -eq 'EpiPort' } }
         )) {
             $found = $allPnp | Where-Object { & $oss.Test $_ } | Select-Object -First 1

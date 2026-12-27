@@ -16,7 +16,7 @@ Documentation, patch specs, and tooling for running **Windows 11 ARM64 (22H2)** 
 | **Glyph LEDs** | Working | Independent open-source **[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)**: 15-zone `LampArray` (Dynamic Lighting) + `EpiGlyphStudio` (Hyper music sync, silent battery fallback, tray/autostart) |
 | **Sensors** | Working | Independent open-source **[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)**: 6 WinRT sensors (Accel/Gyro/Mag/ALS/Proximity/Orientation) + 360° auto-rotation |
 | **Haptics** | Working | Independent open-source **[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)**: PM8350B 170 Hz LRA + `EpiHapticsStudio` (touch/key feedback, up to 30 hits/s music sync) |
-| **Battery & USB-C** | Working | Independent open-source **[spacewar-port](https://github.com/frost-1256/spacewar-port)** (`EpiPort` + `EpiPortStudio`): live W/mA/V/°C & 24h graphs, USB-PD contract, 80% charge limit, bypass charging, automatic USB-C OTG role switch; Wi-Fi, Bluetooth, buttons, UFS |
+| **Battery, Qi & USB-C** | Working | Independent open-source **[spacewar-port](https://github.com/frost-1256/spacewar-port)** (`EpiPmicGlink` + `EpiPort` + `EpiPortStudio`): OSS `qcpmicglink` replacement, 27ch SoC TSENS temps, Qi wireless RX (`9 V`), 5 W Battery Share (reverse wireless), live USB VBUS/IBUS, mA current limit, 80% limit, bypass charging, automatic USB-C OTG; Wi-Fi, Bluetooth, buttons, UFS |
 | **Not working** | — | Deep display standby / S4 Hibernate (keep Hibernate OFF), USB-C analog headset, cellular modem, cameras, GNSS, NFC; **fingerprint is out of scope** |
 
 ## Documentation

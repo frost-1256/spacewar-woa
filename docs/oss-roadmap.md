@@ -31,7 +31,7 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 | **Glyph LEDs** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) | Independent AW21018 KMDF/VHF `LampArray` driver (`v1.0.0.3`, Windows 11 Dynamic Lighting) + `EpiGlyphStudio` (Raw 16ch, Sequencer, Music Visualizer) |
 | **Sensors (ADSP SSC)** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | Independent FastRPC `apps_std` file server (`EpiSensorRpc`) + UMDF2 `SensorsCx` (`EpiSensors v1.0.0.1`): accel, gyro, mag, ALS, proximity & 360° auto-rotation |
 | **Haptics (PM8350B LRA)** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | Independent SPMI Arbiter v5 KMDF driver (`EpiHaptics v1.0.0.3`) + `EpiHapticsStudio` (`v1.0.0.2`): 170 Hz LRA touch/typing feedback & music kick sync |
-| **USB-C PD / OTG & Charging** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | Independent KMDF driver (`EpiPort v1.0.0.4`) + `EpiPortStudio` (`v1.0.0.1`): UCSI PD contract, automatic OTG role switch (`UrsCx`), 50–100% charge limit, bypass charging, 24h graphs |
+| **USB-C PD / OTG, Qi, Thermal & PMIC GLINK** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | Independent OSS `EpiPmicGlink v1.0.0.1` (replaces `qcpmicglink7325.sys`) + `EpiPort v1.0.0.7` + `EpiPortStudio v1.0.0.4`: 27ch TSENS SoC temps, Qi wireless RX, 5 W Battery Share, live VBUS/IBUS, direct mA limit, UCSI PD/OTG auto switch, 50–100% limit, bypass charging, 24h graphs |
 
 ---
 
@@ -62,9 +62,9 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 3. **PIL / PAS Subsystem Loader** — mainline `qcom_q6v5_pas` equivalent (TrustZone PAS SMC authentication + ELF segment loader + SSR crash recovery, reusing Akatsuki's SMC infrastructure).
 4. **QRTR (Qualcomm IPC Router)** — mainline `net/qrtr` equivalent (required for QMI services: Modem, Sensors, Thermal, GNSS).
 
-### Tier 4 — Power, Battery Gauge, USB-PD / UCSI, Wireless Charging & Thermal (`EpiPort Control PROVEN` / `Full BattC & Thermal PLANNED`)
-- **Control & OTG (`PROVEN`, 2026-12-28, [spacewar-port](https://github.com/frost-1256/spacewar-port) `v1.0.0.4` + `EpiPortStudio v1.0.0.1`):** Independent KMDF driver over `qcpmicglink` + `UrsCx` providing UCSI PD contract telemetry, automatic USB-C OTG role switching, 50–100% charge limit, hardware bypass charging, 15%/3550 mV safety floor, and 24h battery/power graphs.
-- **Full proprietary replacement (`PLANNED`):** Replace `qcpmicglink7325` / `qcbattminiclass` / `qcbcl` directly over OSS GLINK (`BattC` + `UcmUcsiCx`), plus 15 W Qi / 5 W reverse wireless charging and Windows Thermal Framework (`TSENS` / `LMh`).
+### Tier 4 — Power, Battery Gauge, USB-PD / UCSI, Wireless Charging & Thermal (`EpiPmicGlink + Qi/Reverse + TSENS PROVEN` / `BattC & Windows Thermal Framework PLANNED`)
+- **PMIC GLINK, Qi Wireless, Reverse Charging & TSENS (`PROVEN`, 2026-12-28, [spacewar-port](https://github.com/frost-1256/spacewar-port) `EpiPmicGlink v1.0.0.1` + `EpiPort v1.0.0.7` + `EpiPortStudio v1.0.0.4`):** Full independent OSS drop-in replacement for `qcpmicglink7325.sys` on `ACPI\QCOM0A8E` (`PMIC_RTR_ADSP_APPS`, all 19 IOCTLs + `qcabd`/ACPI compatibility + inverted battery rate sign fix), unlocking 27ch SM7325 TSENS SoC temperatures, live Qi RX (`9.0 V / 628 mA`), 5 W Battery Share (`STWLC38` `WLS_BOOST_EN` with USB-PD safety guard & Windows notifications), live USB VBUS/IBUS, direct mA charge current limit (`6547 mA` max), 50–100% charge limit, hardware bypass charging, and automatic USB-C OTG role switching.
+- **Remaining Tier 4 (`PLANNED`):** Optional OSS `BattC` miniclass (`qcbattminiclass` replacement) and Windows Thermal Framework (`TSENS` / `LMh` cooling zones).
 
 ### Tier 5 — Bluetooth, Sensors, Glyph LEDs, Haptics & Remaining Peripherals (`Sensors, Glyph & Haptics PROVEN` / `Others PLANNED`)
 - **Glyph LEDs (`PROVEN`, 2026-12-27, [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.3`):** Awinic AW21018 (`0x20`, GPIO4/5 I2C + GPIO18 EN) → Windows VHF `LampArray` (Dynamic Lighting) + `EpiGlyphStudio` (Raw 16ch, Sequencer, Battery gauge, per-band AGC Music Visualizer).
