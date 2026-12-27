@@ -17,8 +17,7 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`, Windows 11 ARM
 - **Architecture:** Independent open-source Windows **PortCls WaveRT** driver based on reverse engineering (`EpiAudio.sys`, `ROOT\EPIAUDIO`, zero DSDT edits):
   - **GLINK → Q6APR:** Shared ref-counted hub over `\Device\GLINK` (`SMEM/lpass/apr_audio_svc`) implementing `Q6Core`, `Q6AFE` (`PRIMARY_MI2S_RX` `0x1000` on `SD1` GPIO99, 48 kHz `S32_LE`, plus `TX_CDC_DMA_TX_3`), `Q6ASM` (`PA | (1<<32)` contiguous ring on APPS SMMU SID `0x1801` → CB22 bypass), and `Q6ADM`.
   - **Speakers (`PROVEN`):** Dual NXP/Goodix **TFA9873** (`0x34` Left/Top, `0x35` Right/Bottom, rev `0x0B73`, GPIO101 active-HIGH reset) over open-drain TLMM GPIO8/9 I2C (avoids `qci2c7325`), with 3-stage pure-integer dynamic speaker protection DSP (180 Hz HPF + thermal RMS ducking + stereo-linked peak limiter).
-  - **Microphone & Full-Duplex (`PROVEN` on `AMIC5`):** **WCD9385** SoundWire TX (`0x03230000`, Reset GPIO83) + Bolero TX macro verified live with simultaneous speaker + mic (`v1.1.0.0`).
-  - **In progress / `PLANNED`:** `v1.1.0.1` (exact mono `PlanFrames` alignment, `AMIC5` default, `AMIC3` + `epiaudioprobe micscan`) is built and host-tested, pending phone verification; `AMIC1` silence is `OPEN`; USB-C analog headset (`FSA4480` + WCD938x RX) is `PLANNED`.
+  - **Microphone & Full-Duplex (`PROVEN`, `v1.1.0.1`):** **WCD9385** SoundWire TX (`0x03230000`, Reset GPIO83) + Bolero TX macro verified live with simultaneous speaker + mic, 1ch exclusive (`4096` frames) & shared capture, and dual-mic stereo (**`AMIC3`** primary + **`AMIC5`** secondary; `AMIC1` silent on test hardware). USB-C analog headset (`FSA4480` + WCD938x RX) is `PLANNED`.
 
 ## 3. ADSP & Battery (`PROVEN`)
 
@@ -45,4 +44,4 @@ Snapshot: **2026-12-27** — Nothing Phone (1) `A063` / `SM7325`, Windows 11 ARM
 
 ## 7. Other Subsystems
 
-UFS, physical buttons, charging, battery gauge, speakers, and `AMIC5` mic work. Multi-mic (`AMIC1`/`AMIC3`) tuning, USB-C analog headset, cellular modem, GNSS, NFC, cameras, sensors, and fingerprint remain unavailable or in progress (see [oss-roadmap.md](oss-roadmap.md)).
+UFS, physical buttons, charging, battery gauge, speakers, and `AMIC3`/`AMIC5` mics work. USB-C analog headset, cellular modem, GNSS, NFC, cameras, sensors, and fingerprint remain unavailable or planned (see [oss-roadmap.md](oss-roadmap.md)).

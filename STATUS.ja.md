@@ -10,9 +10,9 @@
 |---|---|---|
 | **マルチブート（Das U-Boot）** | `boot_<slot>` 常駐で Android（LineageOS 24.0）＋ Windows 11 ＋ Recovery を起動 | PC なしで単体起動。純正 `boot_<slot>` で復元可（[手順](docs/uboot-multiboot.ja.md)） |
 | **UEFI / CPU** | 全 8 コア稼働、Silicium BGRT ロゴ付きサイレント `v36 RELEASE` UEFI | `Mu-Silicium` `main`（`200bed8` 以降）を使用 |
-| **表示・GPU** | OSS **Akatsuki / Epinephrine**（`v20.0.2.194`）：60/90/120 Hz DWM、D3D11 FL 11_0、Vulkan 1.3（Turnip）、GMU DVFS、2 GB アパーチャ、TDR、輝度、0 nit OLED 消灯復帰 | サインイン直後にシェーダコンパイル由来の軽い引っかかりあり（[既知の問題 §6](docs/known-issues.ja.md)）。自動 WARP／表示専用フォールバックあり |
+| **表示・GPU** | OSS **Akatsuki / Epinephrine**（`v20.0.2.195`）：60/90/120 Hz DWM、D3D11 FL 11_0、Vulkan 1.3（Turnip）、ディスク永続化 `VkPipelineCache`、GMU DVFS、2 GB アパーチャ、TDR、輝度、0 nit OLED 消灯復帰 | `v20.0.2.195` で `SlowSubmit` 詰まり解消（W-2b 平均 0.19 ms）。自動 WARP／表示専用フォールバックあり |
 | **タッチ** | `spacewar-ft3680 v24.0.0.4`：ハードウェア SPI＋`GpioInt` IRQ、画面連動スリープ復帰 | ビットバンギングはフォールバックのみ。Wi-Fi と共存 |
-| **スピーカー＆マイク** | 独自 OSS `spacewar-audio`：デュアル TFA9873 ステレオスピーカー（保護 DSP 付き）＋ WCD9385 マイク（`AMIC5`）同時フルデュプレックス | モノラル／複数マイク（`micscan`）の `v1.1.0.1` は実機検証待ち、`AMIC1` 無音は `OPEN`（[詳細](docs/subsystems.ja.md)） |
+| **スピーカー＆マイク** | 独自 OSS `spacewar-audio`（`v1.1.0.1`）：デュアル TFA9873 ステレオスピーカー（保護 DSP 付き）＋ WCD9385 デュアルマイク（`AMIC3`＋`AMIC5`）モノラル／ステレオ＆フルデュプレックス | 1ch 排他 4096 フレーム＆共有録音も実機確認済み、`AMIC1` は無音（`OPEN`、[詳細](docs/subsystems.ja.md)） |
 | **バッテリー＆充電** | コールドブートから残量 %・電圧・充電電力・タスクバーアイコンを自動表示 | 純正 ADSP＋Qualcomm PMIC Glink 使用（独自 OSS 化は `PLANNED`） |
 | **Wi-Fi** | `sarv2-allow` ＋ `fwVersion=00816` ＋ DSDT `v32+` で通常速度稼働 | [spacewar-kit](tools/spacewar-kit/README.ja.md) で自動化可能。原本ハッシュ一致が前提 |
 | **Bluetooth** | 検出・ペアリング・ヘッドセット音声が動作 | 内蔵スピーカー／マイクとは別経路 |
@@ -22,8 +22,8 @@
 
 | 分野 | 現状 | 次 |
 |---|---|---|
-| **Akatsuki GPU** | 60/90/120 Hz、FL 11_0、2 GB アパーチャ、TDR、OLED 消灯復帰 | `VkPipelineCache` 永続化、MDSS GDSC 深い待機、FL 11_1＋Sparse VMA、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ D3D12 |
-| **オーディオ（`spacewar-audio`）** | スピーカー＋`AMIC5` マイク同時フルデュプレックス実機確認済み、`v1.1.0.1` ホストテスト済み | `v1.1.0.1` モノラル＆`micscan` 実機確認、`AMIC1` 無音調査、USB-C アナログヘッドセット（`PLANNED`） |
+| **Akatsuki GPU** | 60/90/120 Hz、FL 11_0、`VkPipelineCache` 永続化、2 GB アパーチャ、TDR、OLED 消灯復帰 | MDSS GDSC 深い待機（`W-7b-2`）、FL 11_1＋Sparse VMA、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ D3D12 |
+| **オーディオ（`spacewar-audio`）** | スピーカー＋`AMIC3`/`AMIC5` モノラル／ステレオ＆フルデュプレックス実機確認済み（`v1.1.0.1`） | USB-C アナログヘッドセット（`FSA4480`＋WCD938x RX、`PLANNED`） |
 
 ## 未動作・対象外
 

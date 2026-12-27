@@ -101,11 +101,8 @@ Preserve available probe output and logs before another capture overwrites them.
 - Do not sweep Android display MMIO via `/dev/mem`: two silent resets ended that route. Mapped addresses do not guarantee powered/clocked hardware.
 - Disabling/re-enabling the GPU is not proven to fully power-cycle the panel. Controller/FIFO reset, PHY preparation, panel init/PPS and physical reset/rails are separate scopes; skip flags and callbacks affect what actually runs.
 
-## 6. Transient post-sign-in UI stall (Epinephrine / `epiumd_vk`)
+## 6. Transient post-sign-in UI stall (Epinephrine / `epiumd_vk` — RESOLVED in `v20.0.2.195`)
 
-During the first few minutes after boot/sign-in (while `MsMpEng`, `StartMenuExperienceHost`, `SearchHost`, `TabTip`, etc. start concurrently), WinUI/XAML apps such as Settings or Notepad may briefly freeze and the desktop translucent blue selection marquee (DWM composited layer) may temporarily fail to appear. Normal responsiveness returns once startup activity settles.
-
-- **Observed telemetry (2026-12-27, Epinephrine `v20.0.2.194`):** 0 TDRs, 0 SMMU faults, 0 `DEVICE_LOST`, and 0 WARP fallbacks. `C:\ProgramData\Epinephrine\umd_vk.log` recorded **`dwm.exe [vk] SlowPipeline` (228 ms)** (first-draw Turnip shader compilation with no persistent on-disk pipeline cache yet) and simultaneous **`SlowSubmit` stalls in `dwm.exe` (103 ms) and `Explorer.EXE` (92 ms)** at the same timestamp (multi-process contention on the single GPU ring).
-- **Planned follow-ups (Akatsuki Phase 4):** persistent on-disk **`VkPipelineCache`** in `epiumd_vk.dll` and profiling multi-process concurrent GPU submission stalls.
+- **Cause & fix (`v20.0.2.195`, 2026-12-27):** KMD previously called `ZwFlushKey` five times per W-2b TLB flush on the single GPU owner thread (synchronously flushing the SYSTEM hive to storage), and `epiumd_vk.dll` had no on-disk `VkPipelineCache`. Removing per-job registry writes, boosting the GPU worker/owner thread priority, and adding a persistent per-exe on-disk `VkPipelineCache` (working around Turnip's `tu_pipeline.cc` false `APPLICATION_PIPELINE_CACHE_HIT_BIT`) reduced W-2b average latency to `0.19 ms`, eliminated `SlowSubmit` stalls (`0` observed), and enabled 0 ms warm cache loads (`epid3dtest` 38/38 PASS).
 
 The [install guide](install.md) gives the safe baseline; the [display record](display-investigation.md) explains why full decoder recovery and FIFO causality remain open.

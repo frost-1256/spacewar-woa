@@ -101,11 +101,8 @@ HKLM\SYSTEM\ControlSet001\Control\CrashControl
 - Android の `/dev/mem` から表示 MMIO を総当たりしない。サイレントリセット2回で中止済み。アドレスがマップ済みでも給電・クロック有効とは限らない。
 - GPU の無効化／再有効化がパネル全電源断を行うとは未証明。コントローラ／FIFO reset、PHY 準備、パネル init／PPS、物理 reset／電源は別範囲で、skip flag と callback にも依存する。
 
-## 6. サインイン直後の一時的な UI 引っかかり（Epinephrine / `epiumd_vk`）
+## 6. サインイン直後の一時的な UI 引っかかり（Epinephrine / `epiumd_vk` — `v20.0.2.195` で解消）
 
-起動・サインイン直後の数分間（`MsMpEng` / `StartMenuExperienceHost` / `SearchHost` / `TabTip` などが一斉起動している間）、設定アプリ（WinUI / XAML）やメモ帳が一時的に固まる・デスクトップの青い選択枠（DWM 合成レイヤ）が一時的に表示されない現象が起きることがある。バックグラウンド負荷が落ち着くと自然に解消する。
-
-- **観測ログ（2026-12-27、Epinephrine `v20.0.2.194`）**：TDR・SMMU Fault・`DEVICE_LOST`・WARP フォールバックはいずれも **0 件**。一方で `C:\ProgramData\Epinephrine\umd_vk.log` に **`dwm.exe [vk] SlowPipeline`（228 ms）**（ディスクキャッシュ未実装のため起動ごとの初回描画で Turnip のシェーダコンパイルが走る）および **`dwm.exe`（103 ms）＋`Explorer.EXE`（92 ms）の同一時刻 `SlowSubmit`**（単一 GPU リングのマルチプロセス競合）が記録された。
-- **今後の対策候補（Akatsuki Phase 4）**：`epiumd_vk.dll` への **`VkPipelineCache` ディスク永続化**、および複数プロセス同時 Submit 競合の待ち時間改善。
+- **原因と修正（2026-12-27、`v20.0.2.195`）**：KMD の単一 GPU オーナースレッドが W-2b（TLB フラッシュ）ごとに `ZwFlushKey` を 5 回呼んで SYSTEM ハイブをディスクへ同期フラッシュしていた点と、`epiumd_vk.dll` の `VkPipelineCache` 未永続化が主因だった。ジョブごとのレジストリ書き込み廃止・GPU スレッド優先度引き上げ・exe 別ディスク永続化 `VkPipelineCache`（Turnip `tu_pipeline.cc` の誤ヒットフラグ回避込み）により、W-2b 平均 `0.19 ms`・`SlowSubmit` **0 件**・キャッシュ再読込 0 ms（`epid3dtest` 38/38 PASS）を確認した。
 
 [導入ガイド](install.ja.md)に安全な基準構成を、[表示調査](display-investigation.ja.md)にデコーダ全復旧と FIFO 因果関係が未確定な理由を記す。

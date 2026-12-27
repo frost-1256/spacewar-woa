@@ -25,9 +25,9 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 |---|---|---|
 | **Multiboot Bootloader** | `u-boot-spacewar` | Standalone Das U-Boot (`boot_<slot>`) for Android & Windows 11, Recovery/Fastboot, USB live-boot |
 | **UEFI & ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 8-core silent BGRT UEFI + DSDT `v36` |
-| **Display & WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | 60/90/120 Hz DWM, D3D11 FL 11_0, Vulkan 1.3 (Turnip), GMU DVFS, 2 GB aperture, TDR, OLED sleep/wake |
+| **Display & WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | 60/90/120 Hz DWM, D3D11 FL 11_0, Vulkan 1.3 (Turnip), persistent `VkPipelineCache`, GMU DVFS, 2 GB aperture, TDR, OLED sleep/wake |
 | **Touchscreen** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | Native 6 MHz SPB SPI + `GpioInt` IRQ + display-state sleep/wake |
-| **Internal Audio (Speakers + Mic)** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | Independent PortCls WaveRT driver: dual TFA9873 speakers + WCD9385 mic (`AMIC5`) full-duplex (`v1.1.0.1` mono/`micscan` pending live test) |
+| **Internal Audio (Speakers + Mic)** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | Independent PortCls WaveRT driver (`v1.1.0.1`): dual TFA9873 speakers + WCD9385 dual-mic (`AMIC3` + `AMIC5`) mono/stereo & full-duplex |
 
 ---
 
@@ -41,8 +41,8 @@ Building from the bottom up removes proprietary dependencies layer by layer so e
   - **Transport & DSP:** Independent Q6APR (`apr_audio_svc` over `\Device\GLINK`) implementing `Q6Core`, `Q6AFE` (`PRIMARY_MI2S_RX` `0x1000` on `SD1` GPIO99, 48 kHz S32_LE, 3.072 MHz), `Q6ADM` (V5/V8), and `Q6ASM` (`PA | 1<<32` contiguous ring verified on SMMU CB22 Stage-1 bypass).
   - **Smart Amps:** Independent dual NXP/Goodix **TFA9873** (`rev 0x0B73`) register driver (`0x34` upper/left slot 0, `0x35` lower/right slot 1 over open-drain TLMM GPIO8/9 I2C + GPIO101 active-HIGH reset; no proprietary DSP firmware required).
   - **Windows Audio:** PortCls WaveRT + Topology driver (`EpiAudio.sys`, `ROOT\EPIAUDIO` / future `ACPI\AKAT0002`, WASAPI, OS volume/mute, lazy power-down, 3-stage pure-integer dynamic speaker protection DSP).
-- **Stage 2 (Internal Microphones `PROVEN on AMIC5` / `v1.1.0.1 IN PROGRESS`, USB-C Analog Headset `PLANNED`):**
-  - **WCD9385** SoundWire TX (`0x03230000`, Reset GPIO83) + Bolero TX macro → `TX_CDC_DMA_TX_3` sharing the ref-counted GLINK/APR hub with speakers: `AMIC5` capture & simultaneous full-duplex verified live (`v1.1.0.0`); `v1.1.0.1` (exact mono `PlanFrames`, `AMIC5` default, `AMIC3` + `micscan`) built & host-tested pending live verification (`AMIC1` silence `OPEN`).
+- **Stage 2 (Internal Microphones `PROVEN`, `v1.1.0.1`; USB-C Analog Headset `PLANNED`):**
+  - **WCD9385** SoundWire TX (`0x03230000`, Reset GPIO83) + Bolero TX macro → `TX_CDC_DMA_TX_3` sharing the ref-counted GLINK/APR hub with speakers: verified live on real silicon for 1ch exclusive (`4096` frames) & shared capture, simultaneous full-duplex, and dual-mic stereo (**`AMIC3`** primary + **`AMIC5`** secondary; `AMIC1` silent).
   - **FSA4480** USB-C analog switch (`0x42` on I2C1 `0x00984000`) + WCD938x RX headset endpoint (`PLANNED`).
 
 ### Tier 2 — SoC Low-Level Bus & Pin Drivers (`PLANNED`)
@@ -83,8 +83,7 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
    - Open-source SIP / IMS / VoLTE voice & SMS stack integrated with ADSP Q6Voice / Q6APR audio path.
 
 ### Tier 8 — Remaining Akatsuki GPU / Display Goals (`IN PROGRESS` / `PLANNED`)
-- **DONE (`PROVEN`, 2026-12-27, `v20.0.2.194`):** **60 / 90 / 120 Hz dynamic refresh rate** (`EpiDsiBoost=2` 687 Mbps/lane DSI link, `7.59 ms` TX frame time, 120 Hz sleep/wake verified).
-- Persistent on-disk **`VkPipelineCache`** in `epiumd_vk.dll` + multi-process concurrent `SlowSubmit` profiling (see `docs/known-issues.md` §6).
+- **DONE (`PROVEN`, 2026-12-27, `v20.0.2.194`–`v20.0.2.195`):** **60 / 90 / 120 Hz dynamic refresh rate** (`EpiDsiBoost=2`, `7.59 ms` TX frame time), persistent on-disk **`VkPipelineCache`** in `epiumd_vk.dll`, and KMD W-2b `SlowSubmit` elimination (`0.19 ms` avg).
 - System-wide Vulkan WSI/ICD + `vkd3d-proton` (D3D12 over Turnip).
 - D3D11 FL 11_1 + Turnip Sparse VMA.
 - `W-7b-2`: PoFx F1 / MDSS GDSC power collapse + full cold DSI/MDP/RM692E5 re-init (deep standby DRIPS).

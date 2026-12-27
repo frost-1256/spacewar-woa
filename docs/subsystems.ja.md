@@ -17,8 +17,7 @@
 - **構成：** リバースエンジニアリングに基づく独自 OSS の Windows **PortCls WaveRT** ドライバ（`EpiAudio.sys`、`ROOT\EPIAUDIO`、DSDT 無変更）：
   - **GLINK → Q6APR：** `\Device\GLINK`（`SMEM/lpass/apr_audio_svc`）上の参照カウント共有ハブで `Q6Core`、`Q6AFE`（`PRIMARY_MI2S_RX` `0x1000` `SD1` GPIO99・48 kHz `S32_LE`、および `TX_CDC_DMA_TX_3`）、`Q6ASM`（APPS SMMU SID `0x1801` → CB22 bypass 上の `PA | (1<<32)` 連続リング）、`Q6ADM` を実装。
   - **スピーカー（`PROVEN`）：** デュアル NXP/Goodix **TFA9873**（`0x34` 左/上、`0x35` 右/下、rev `0x0B73`、GPIO101 active-HIGH リセット）を TLMM GPIO8/9 オープンドレイン I2C で制御（`qci2c7325` 回避）。純整数 3 段動的スピーカー保護 DSP（180 Hz HPF＋熱 RMS ダッキング＋ステレオリンクピークリミッタ）を搭載。
-  - **マイク＆フルデュプレックス（`AMIC5` で `PROVEN`）：** **WCD9385** SoundWire TX（`0x03230000`・Reset GPIO83）＋ Bolero TX マクロをスピーカーと同時に実機確認済み（`v1.1.0.0`）。
-  - **進行中／`PLANNED`：** `v1.1.0.1`（モノラル `PlanFrames` 厳密整合、`AMIC5` 既定化、`AMIC3`＋`epiaudioprobe micscan`）はビルド・ホストテスト済みで実機確認待ち。`AMIC1` 無音は `OPEN`、USB-C アナログヘッドセット（`FSA4480`＋WCD938x RX）は `PLANNED`。
+  - **マイク＆フルデュプレックス（`PROVEN`、`v1.1.0.1`）：** **WCD9385** SoundWire TX（`0x03230000`・Reset GPIO83）＋ Bolero TX マクロをスピーカーと同時実機確認済み。1ch 排他（`4096` フレーム）＆共有録音、および **`AMIC3`**（メイン）＋ **`AMIC5`**（サブ）のデュアルマイク・ステレオを確認済み（`AMIC1` は無音）。USB-C アナログヘッドセット（`FSA4480`＋WCD938x RX）は `PLANNED`。
 
 ## 3. ADSP とバッテリー（`PROVEN`）
 
@@ -45,4 +44,4 @@
 
 ## 7. その他
 
-UFS、物理ボタン、充電、バッテリー残量、スピーカー、`AMIC5` マイクは動作確認済み。複数マイク（`AMIC1`/`AMIC3`）調整、USB-C アナログヘッドセット、携帯モデム、GNSS、NFC、カメラ、センサー、指紋は進行中または未動作（[oss-roadmap.ja.md](oss-roadmap.ja.md)）。
+UFS、物理ボタン、充電、バッテリー残量、スピーカー、`AMIC3`/`AMIC5` マイクは動作確認済み。USB-C アナログヘッドセット、携帯モデム、GNSS、NFC、カメラ、センサー、指紋は未動作または計画中（[oss-roadmap.ja.md](oss-roadmap.ja.md)）。
