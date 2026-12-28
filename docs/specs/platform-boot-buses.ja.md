@@ -102,8 +102,18 @@
 | `0.5` (SE 5) | `0x00994000` | `606 → 638` | `0x4E` | 22, 23 | `QCOM0A16\6` `UARD` (`qcuart` `OK`) | Debug UART（2-wire） |
 | `0.7` (SE 7) | `0x0099C000` | `608 → 640` | `0x52` | 28–31 | `QCOM0A16\8` `UAR8` (`qcuart` `OK`) | **WCN6750 Bluetooth HCI UART**（`BTH0` = `QCOM0A6B` は `UAR8` の子、4-wire、115.2k → 3.2 Mbps） |
 
-- **GCC クロック投票バンク（`0x00152008` = `GCC + 0x52008`）：** 対象 6 SE と wrapper の `m-ahb`/`s-ahb`/`core`/`core-2x` が単一 APCS 投票レジスタ **`0x00152008`** に集約（Goodix `1.6` のみ `0x00152000` bit 13）。保守的合成マスク：`0.1 = 0x0BC0`、`0.2 = 0x13C0`、`1.1 = 0xBC0000`、`1.5 = 0x083C0000`、`0.5 = 0x83C0`、`0.7 = 0x203C0`。SE MMIO 読出前に `CBCR` `CLK_OFF` (bit 31) と DFS（`CMD + 0x14` bit 0, レベル `[4:1]`）の確認が必須。
-- **OTA `tz` / `devcfg` / `qupfw` 権限解析（**STATIC**）：** `tz` (`+0x139820`) の `qupv3_se_hw` が全 6 SE と一致し、`qupfw` に I²C (`3`) / SPI (`1`) / UART (`2`) ペイロードを収録。`devcfg` の `qupv3_perms`（`0x9DAC`、`gpii_perms`）では I²C 3 SE（`1, 2, 9`）が共通タプル `(idx, 3, 0, 3)`、UART が `(5,2,0,3)` / `(7,18,0,3)`、SPI（`13, 14`）が `(idx, 1, 2, 3)`。実機では `QCOM0A88\0..1`（`qcGPI`, GUID `{8574a19c-c3c0-4818-9c71-175657a5a9bc}`）が両方 `Status=OK` 稼働中。FIFO 対 GPI-DMA の実効モードは実機 `+0x64`（`GENI_IF_FIFO_DISABLE_RO`）bit 0 で確定する。
+- **GCC クロック投票バンク（`0x00152008` = `GCC + 0x52008`、2026-12-28 実機確定）：** 対象 6 SE と wrapper の `m-ahb`/`s-ahb`/`core`/`core-2x` が単一 APCS 投票レジスタ **`0x00152008`** に集約（Goodix `1.6` のみ `0x00152000` bit 13）。保守的合成マスク：`0.1 = 0x0BC0`、`0.2 = 0x13C0`、`1.1 = 0xBC0000`、`1.5 = 0x083C0000`、`0.5 = 0x83C0`、`0.7 = 0x203C0`。実機 Stage 0A/0B（`EpiQupProbe`）で以下を確定：
+  - アイドル時は `0x00152008 = 0x00000000`（全 6 SE 動的クロック停止；BT `0.7` 通信中のみ `0x000203C0` 点灯）。`s-ahb` は `HWCG=1`（`0x8000000A`）。
+  - APPS からの `0x00152008` 直接投票で **`<50 µs` 以内に `core` / `core-2x` / `SE_CBCR` (`CLK_OFF=0`)・`CMD` (`ROOT_OFF=0`) が起動、TZ/XPU フォルトなし**。
+  - ハードウェア既定 DFS/MND 周波数：**`0.1`/`0.2`/`1.1` I²C = `19.200 MHz`**（`DFS en=1, lvl=0`）、**`1.5` SPI = `48.000 MHz`**（`DFS en=1, lvl=2`, `0x2601 M=4 N=0xFFEA`）、**`0.5` UART = `7.3728 MHz` MND**、**`0.7` BT UART = `48 MHz` MND**。
+- **実機 Stage 0B（`+0x68` / `+0x64` / FIFO vs GPI 判定、2026-12-28 `PROVEN`）：** 全 6 SE とも TrustZone/XPU ブロックなし！OTA `devcfg` `qupv3_perms`（`0x9DAC`）第 3 ワードと完全一致（`0` = FIFO/SE-DMA、`2` = GPI-DMA 専用）：
+  - **`0.1`（`0x00984000`, Glyph/FSA4480）：** `FW=0x0303`（I²C 0.3）、**`+0x64 = 0x0`（FIFO 有効！）**、TX `16×32` / RX `16×32`。
+  - **`0.2`（`0x00988000`, TFA9873）：** `FW=0x0303`（I²C 0.3）、**`+0x64 = 0x0`（FIFO 有効！）**、TX `16×32` / RX `16×32`。
+  - **`1.1`（`0x00A84000`, NFC）：** `FW=0x0303`（I²C 0.3）、**`+0x64 = 0x0`（FIFO 有効！）**、TX `16×32` / RX `16×32`。
+  - **`1.5`（`0x00A94000`, FT3680 タッチ）：** `FW=0x0102`（SPI 0.2）、**`+0x64 = 0x1`（FIFO 無効 → GPI-DMA 専用！）**。
+  - **`0.5`（`0x00994000`, Debug UART）：** `FW=0x0204`（UART 0.4）、**`+0x64 = 0x0`（FIFO 有効！）**、TX `16×32` / RX `16×32`。
+  - **`0.7`（`0x0099C000`, BT UART）：** `FW=0x0204`（UART 0.4）、**`+0x64 = 0x0`（FIFO 有効！）**、TX `16×32` / **RX `32×32`**。
+  - 実機では `QCOM0A88\0..1`（`qcGPI`, GUID `{8574a19c-c3c0-4818-9c71-175657a5a9bc}`）が両方 `Status=OK` 稼働中。
 - **Bluetooth 独自 `qcuart` IOCTL（**STATIC**、`SerCx2` 置換の必須要件）：** `qcbtfmuart_hsp7325.sys` は `ntddser.h` 外のプライベート IOCTL **`0x001B00CC`**（func 51, `UART_CLOCKS OFF`, `+0x1354` クリア, 状態 `8`）と **`0x001B00D0`**（func 52, `UART_CLOCKS ON`, `+0x1354=1`, 状態 `1`）を `qcuart7325.sys` に直接発行する（`0x001B00C8` func 50 も存在）。標準 `SerCx2` のみでは BT 電源管理が破綻する。
 - **`qci2c7325.sys`（`ACPI\QCOM0A10`, `Start=4` 維持必須）：** 1 始まり `_UID`（`2, 4, 9, 10, 11`；うち `I2C4`/`I2C9`/`IC11` = `0.3`/`1.0`/`1.2` は DTS 無効）で `BSRC_I2CR/ICRS.bin` を選択。`PrepareHardware` (`0x38A0`) が無条件に `+0x64` を読み、2000 ms S0 アイドル D3 でクロック/BUSARB を落とし、QUP 番号フィルタなしで先頭 GPI を開くため有効化すると `WHEA 0x124`。ハードウェア GENI I²C 化により AW21018 の 16〜18ch 更新は 10〜40 ms ビジーウェイトから **`765–877.5 µs`（400 kHz）** に短縮見込み。
 
