@@ -273,7 +273,9 @@ $checkCore = {
             @{ Label = 'Sensors (EpiSensors)';     Test = { param($d) $d.InstanceId -like 'ROOT\SENSOR\*' -or $d.FriendlyName -like '*EpiSensors*' } },
             @{ Label = 'Haptics (EpiHaptics)';     Test = { param($d) $d.Service -eq 'EpiHaptics' } },
             @{ Label = 'PMIC GLINK (QCOM0A8E)';    Test = { param($d) $d.InstanceId -like 'ACPI\QCOM0A8E*' } },
-            @{ Label = 'USB-C/Power (EpiPort)';    Test = { param($d) $d.Service -eq 'EpiPort' } }
+            @{ Label = 'USB-C/Power (EpiPort)';    Test = { param($d) $d.Service -eq 'EpiPort' } },
+            @{ Label = 'Flash LED (EpiFlash)';     Test = { param($d) $d.Service -eq 'EpiFlash' } },
+            @{ Label = 'Cameras (EpiCamAvs)';      Test = { param($d) $d.Service -eq 'EpiCamAvs' } }
         )) {
             $found = $allPnp | Where-Object { & $oss.Test $_ } | Select-Object -First 1
             if ($found -and $found.Status -eq 'OK') {

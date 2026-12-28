@@ -32,6 +32,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 | **センサー（ADSP SSC）** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | 独自 OSS FastRPC `apps_std` ファイルサーバー（`EpiSensorRpc`）＋ UMDF2 `SensorsCx`（`EpiSensors v1.0.0.1`）：加速度・ジャイロ・地磁気・照度・近接＆360° 自動回転 |
 | **ハプティクス（PM8350B LRA）** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | 独自 OSS SPMI Arbiter v5 KMDF ドライバ（`EpiHaptics v1.0.0.3`）＋ `EpiHapticsStudio`（`v1.0.0.2`）：170 Hz LRA タップ／打鍵振動＆音楽キック連動 |
 | **USB-C PD / OTG・Qi・温度・PMIC GLINK** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | 独自 OSS `EpiPmicGlink v1.0.0.1`（`qcpmicglink7325.sys` 完全互換置換）＋ `EpiPort v1.0.0.7` ＋ `EpiPortStudio v1.0.0.4`：27ch TSENS 温度・Qi 受信・5 W バッテリーシェア・実測 VBUS/IBUS・mA 直指定制限・UCSI PD/OTG 自動切替・50〜100% 上限・給電パススルー・24時間グラフ |
+| **3眼カメラ＆PM8350C フラッシュ** | [spacewar-camera](https://github.com/frost-1256/spacewar-camera) | 独自 OSS `EpiFlash v1.0.0.2`（PM8350C LED 0 ch 0+3）＋ `EpiCam v1.0.1.0`（全14モード実機検証）＋ `EpiCamAvs v1.0.0.7`（Windows 11 ネイティブ 3眼 AVStream：50 MP 工場出荷 QSC 補正付 / 16 MP / 12.5 MP / 4K 30fps / 1080p 60fps / 120fps プロファイル、8スレッド純整数 ISP、無発振 AE/AWB、3段階精密 AF、ネイティブフラッシュ＆トーチ連動） |
 
 ---
 
@@ -73,8 +74,8 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 - **Bluetooth（`btqca` / HCI UART、`PLANNED`）**：QUPv3 UART 上の Linux `hci_qca` 相当 → Windows `BthMini` / `SerCx2`。
 - **NFC & GNSS（`PLANNED`）**：NFC は I2C NCI ドライバ、GNSS は QRTR 上の QMI `LOC` クライアント（`SensorsCx` / 位置情報）。
 
-### Tier 6 — カメラパイプライン・フラッシュ・ハードウェア動画デコード／エンコード（`PLANNED`）
-- **カメラ（`camss` ＋センサー＋ OIS/AF ＋フラッシュ）**：Linux メインライン Qualcomm `camss`（CCI I2C + CSIPHY + CSID + IFE/ISP）＋背面 IMX766（50 MP OIS）/ JN1（50 MP 超広角）/ 前面 IMX471（16 MP）＋ VCM AF/OIS アクチュエータ＋ `qcom,pm8350c-flash-led` フラッシュ／ライト → Windows AVStream（`ks.sys`）カメラドライバ。
+### Tier 6 — カメラパイプライン・フラッシュ・ハードウェア動画デコード／エンコード（`3眼カメラ＆フラッシュ PROVEN` / `Venus & CDSP PLANNED`）
+- **3眼カメラ＆PM8350C フラッシュ（`PROVEN`、2026-12-28、[spacewar-camera](https://github.com/frost-1256/spacewar-camera) `EpiFlash v1.0.0.2`＋`EpiCam v1.0.1.0`＋`EpiCamAvs v1.0.0.7`）**：Titan CAMCC・CCI0/1・CSIPHY0/2/3（D-PHY / 3トリオ C-PHY）・Lite0 CSID/VFE WM0（64 KiB ヘッダ専用ページ＋`qcsmmu7325` `CB19` Stage-1）の独自 OSS ドライバにより、Windows 11 標準カメラで Front `IMX471`（16 MP）・Rear Wide `IMX766`（50 MP 工場出荷 QSC `0x1E30→0xC800` / 4K30 / 1080p60 / 120fps プロファイル）・Rear UW `S5KJN1`（50 MP Quad-Bayer / 4K30 / 1080p60）、`AK7377`/`DW9800W` 3段階精密 AF、無発振 AE/AWB、PM8350C ネイティブフラッシュ＆トーチ連動をすべて実機達成。
 - **ハードウェア動画エンコード／デコード（`qcom,venus@aab0000`）**：Qualcomm Venus VPU（H.264 / HEVC / VP9 ハードウェア動画処理、PIL Venus ファーム使用）の独自 OSS ドライバ → Windows Media Foundation MFT / D3D11 Video / Vulkan Video。
 - **CDSP / Hexagon NPU（`FastRPC`）**：GLINK 経由の独自 OSS FastRPC トランスポートによる CDSP オフロード。
 
@@ -105,4 +106,5 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 
 ## 5. 番外編・サイドアイデア
 
+- **統合コントロールセンター（Lenovo Vantage 風オールインワンアプリ）**：`EpiPortStudio` / `EpiGlyphStudio` / `EpiHapticsStudio` および `EpiFlash`・`EpiCam`・表示リフレッシュレート（60/90/120 Hz）・センサー・ヘルスチェックを 1 本の Nothing 風モノクロ＋`#D71921` UI・単一トレイ常駐・単一自動起動へ統合（ダッシュボード＋電源/USB-C/温度グラフ・Glyph・ハプティクス・懐中電灯/カメラ・システム設定タブ）。
 - **Android 版 `EpiGlyphStudio`（LineageOS + KernelSU）**：`spacewar-glyph` の Windows 非依存 C++17 コア（`audio_analysis.hxx` / `engine.hxx` / `settings.hxx`）を NDK で流用し、Android の `/sys/class/leds/aw210xx_led` と音声キャプチャに繋いで同じ `HYPER SPLIT`・Raw 16ch・シーケンサー・無音時バッテリー表示を動かす。

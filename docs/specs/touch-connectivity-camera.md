@@ -48,29 +48,65 @@ Two mandatory start gates over the Kodiak driver pack:
 
 ---
 
-## 3. Triple Camera Subsystem & PM8350C Flash (**STATIC / UNVERIFIED**)
+## 3. Triple Camera Subsystem & PM8350C Flash (**`EpiFlash 1.0.0.2` / `EpiCam 1.0.1.0` / `EpiCamAvs 1.0.0.7` LIVE `PROVEN`**)
 
 > [!NOTE]
-> Derived strictly from `spacewar.dts` (`review-camera-spec/report_camera.md`). Sensor model numbers, pixel counts, CSI lane counts, I2C slave addresses, and OIS presence are **not** present in `spacewar.dts` (kept in Android CAMX userspace) and are marked **STATIC / UNVERIFIED**.
+> Decoded from `spacewar.dts`, all four stock sensor blobs (`com.qti.sensormodule.abra_*.bin`), `camcc-yupik.ko`, `camera.ko`, `camera.qcom.so`, `com.qti.eeprom.*imx766*.so`, UEFI `v36` DSDT/IORT, Windows `qcsmmu7325.sys`/`qcpep7325.sys`/`qccam*7325.sys`, and **live-proven on Nothing Phone (1) Windows 11 ARM64** via [spacewar-camera](https://github.com/frost-1256/spacewar-camera) (`EpiFlash 1.0.0.2`, `EpiCam 1.0.1.0`, `EpiCamAvs 1.0.0.7`): PM8350C torch & flash, all 3 cameras across all 14 stock modes (up to 4K 60fps, 120.23 fps, and 50 MP), `AK7377`/`DW9800W` AF (EEPROM `0x92`/`0x94`), `IMX766` factory QSC (EEPROM `0x1E30` 3,072 B → `0xC800`), and native Windows 11 Camera 3-camera AVStream.
 
-### 3.1 Camera Sensors, Clocks & GPIOs
+### 3.1 Camera Sensors, I2C Probe Contract, Power Sequences & Proven Bayer Orders (**PROVEN**)
 
-| Role | DT Node (`cell-index`) | CSIPHY (`qcom,csiphy-v1.2.1`) | MCLK (19.2 MHz) | CCI / Master | Reset | VANA | VDIG | VIO (shared) | AF (VCM) / Flash | Mount (R/P/Y) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| **Rear Wide** | `cci1/cam-sensor0` (`0`) | `CSIPHY3` (`0xACE6000`) | MCLK3 (GPIO67) | `cci1` / m1 (GPIO75/76) | GPIO78 | GPIO79 | GPIO108 | GPIO49 | `actuator0` (1.8 V, EN GPIO96) / `flash@0` | `90 / 0 / 180` |
-| **Rear UW** | `cci1/cam-sensor2` (`2`) | `CSIPHY2` (`0xACE4000`) | MCLK2 (GPIO66) | `cci1` / m0 (GPIO73/74) | GPIO77 | GPIO68 | GPIO50 | GPIO49 | `actuator2` (1.8 V, EN GPIO71) / `flash@2` | `90 / 0 / 180` |
-| **Front** | `cci0/cam-sensor1` (`1`) | `CSIPHY0` (`0xACE0000`) | MCLK0 (GPIO64) | `cci0` / m0 (GPIO69/70) | GPIO20 | GPIO40 (via `eeprom1`) | GPIO35 | GPIO49 | None / None | `270 / 0 / 0` |
+| Role | Sensor / Slot | CCI.master (SDA/SCL) | MCLK (19.2 MHz) | CSIPHY (`v1.2.1`) | 7-bit I2C / WHOAMI (10/10 Live) | Proven Bayer / Stride | Power & Reset GPIOs (`VIO` shared GPIO49) | AF / EEPROM |
+|---|---|---|---|---|---|---|---|---|
+| **Rear Wide** | **Sony `IMX766`** (50 MP, slot `0`, QTech) | `cci1.1` (GPIO75/76) | MCLK3 (GPIO67) | `CSIPHY3` (`0xACE6000`) | **`0x10`** / `0x0016 → 0x0766` | **`BGGR`** / `2560 B/line` (`2048×1152`) | `X1` 72, `VANA` 79, `VDIG` 108, `RST` 78 | `AK7377` (VAF GPIO96) / `P24C128E` |
+| **Rear UW** | **Samsung `S5KJN1`** (50 MP, slot `2`, QTech) | `cci1.0` (GPIO73/74) | MCLK2 (GPIO66) | `CSIPHY2` (`0xACE4000`) | **`0x2D`** / `0x0000 → 0x38E1` | **`GBRG`** / **`2544 B/line`** (16B padded, `2032×1536`) | `VANA` 68, `VDIG` 50, `RST` 77 | `DW9800W` (VAF GPIO71) / `P24C128E` |
+| **Front** | **Sony `IMX471`** (16 MP, slot `1`, QTech / Truly) | `cci0.0` (GPIO69/70) | MCLK0 (GPIO64) | `CSIPHY0` (`0xACE0000`) | **`0x1A`** / `0x0016 → 0x0471` | **`BGGR`** / `2880 B/line` (`2304×1728`) | `X2` 43, `VDIG` 35, `RST` 20 | None / `P24C64F` |
 
-- Extra custom pins: wide `GPIO72` (`CAM_CUSTOM0`), front `GPIO43` (`CAM_CUSTOM1`). Unused PHYs: `CSIPHY1` (`0xACE2000`), `CSIPHY4` (`0xACE8000`).
-- **CSID / VFE blocks:** 3 full (`csid0..2` + `vfe0..2`, `qcom,csid165_204`/`vfe165_160`) + 2 lite (`csid-lite0..1` + `vfe-lite0..1`). Power domain: `cam_cc_titan_top_gdsc`.
-- **EEPROM:** `eeprom0` (wide, `cci1` m1), `eeprom2` (UW, `cci1` m0), `eeprom1` (front, `cci0` m0).
+- **Power-up / power-down order** (`+`/`−` assert/deassert, `()` post-step delay in ms, `M` = 19.2 MHz MCLK, live-verified):
+  - **Front (`IMX471`)**: Up `X2+ D+ I+(1) M+ R+(1)` / Down `M− R−(1) I− D− X2−`
+  - **Rear Wide (`IMX766`)**: Up `X1+ A+ D+ I+(1) R+ M+(2)` / Down `R− M− I− D− A− X1−`
+  - **Rear UW (`S5KJN1`)**: Up `R−(1) I+ D+(1) A+(1) R+(1) M+(10)` / Down `M−(1) R−(1) A−(1) D−(1) I−` (WHOAMI & capture succeed without VAF GPIO71)
+- **Mount (`R/P/Y`)**: Rear wide/UW **`90 / 0 / 180`**, front **`270 / 0 / 0`** (raw frames are landscape when holding the phone portrait; AVStream handles `_PLD` rotation or 90°/270° rotation). Unused PHYs: `CSIPHY1` (`0xACE2000`), `CSIPHY4` (`0xACE8000`).
 - **DT label quirks:** `cam-sensor0` labels GPIO67 as `CAMIF_MCLK0` (pinctrl is `mclk3`); `eeprom0` swaps `CAM_CUSTOM0`/`CAM_VDIG0` labels vs. `cam-sensor0`; `actuator0` has `rgltr-load-current = 0x1B7740` (copy of voltage).
 
-### 3.2 PM8350C Camera Flash LED (`qcom,flash_led@ee00`, **STATIC**)
+### 3.2 Resolution & Frame-Rate Modes (Decoded from Stock `.bin` Blobs)
 
-- Node: `/soc/qcom,pm8350c@2/qcom,flash_led@ee00` (`qcom,pm8350c-flash-led`, SID 2, reg `0xEE00`).
-- Used by both wide and UW: `flash_0` / `flash_1` (max **`1500 mA`**, duration **`1280 ms`**), `torch_0` / `torch_1` (max **`500 mA`**), `led:switch_2` (`led-mask = 0x0F`), HW strobe `PM8350C GPIO1`. (`flash_2/3`, `torch_2/3` unused.)
-- Note: separate `qcom,tri-led` exists at PM8350C `0xEF00` (not camera, not Glyph).
+All primary streams are 10-bit RAW (`RAW10`, VC0 DT `0x2B`); stream-on `0x0100 ← 0x0103` (16-bit), stream-off `0x0100 ← 0x00` (8-bit).
+
+| Sensor | Mode | Resolution | FPS | Binning | CSI Link / Lane Assign | Pixel Clock | Notes |
+|---|---:|---|---:|---|---|---:|---|
+| **Front `IMX471`** | 0 | `4608 × 3456` (16 MP 4:3) | **24.00** | 1×1 | 4L D-PHY (`3210`) | 512.5 MHz | Full-res still (identical QTech/Truly) |
+| | **1** | **`2304 × 1728` (4 MP 4:3)** | **30.00** | 2×2 | 4L D-PHY (`3210`) | 129.5 MHz | **Recommended first capture** (settle `21`, 1 stream) |
+| | 2 | `2304 × 1296` (16:9) | **30.02** | 2×2 | 4L D-PHY (`3210`) | 98.3 MHz | 16:9 video / webcam |
+| **Rear Wide `IMX766`** | 0 | `8192 × 6144` (50 MP 4:3) | **24.00** | 1×1 | 3L C-PHY (`0210`) | 1352.8 MHz | Full 50 MP still |
+| | 1 | `4096 × 3072` (12.5 MP 4:3) | **30.10** | 2×2 | 3L C-PHY (`0210`) | 676.3 MHz | Standard photo (2 streams) |
+| | 2 / 8 | `4096 × 2304` (16:9) | **30.10** | 2×2 | 3L C-PHY (`0210`) | 579.5 MHz | 4K+ 30 fps (2 streams) |
+| | **4** | **`4096 × 2304` (16:9)** | **60.20** | 2×2 | 3L C-PHY (`0210`) | 1352.7 MHz | **4K+ 60 fps video** (2 streams) |
+| | 5 | `3840 × 2160` (4K UHD) | **30.10** | 2×2 | 3L C-PHY (`0210`) | 380.9 MHz | 4K UHD 30 fps (2 streams) |
+| | **3 / 7** | **`2048 × 1152` (16:9)** | **30.02** | 4×4 | 3L C-PHY (`0210`) | 211.8 MHz | Lightweight preview (settle `26`, 2/3 streams) |
+| | **6** | **`2048 × 1152` (16:9)** | **120.00** | 4×4 | 3L C-PHY (`0210`) | 1388.8 MHz | **120 fps high-speed** (2 streams) |
+| **Rear UW `S5KJN1`** | 0 | `8160 × 6144` (50 MP 4:3) | **15.00** | 1×1 | 4L D-PHY (`3210`) | 558.4 MHz | Full 50 MP still |
+| | 1 | `4080 × 3072` (12.5 MP 4:3) | **30.00** | 2×2 | 4L D-PHY (`3210`) | 542.7 MHz | Standard photo (2 streams) |
+| | 2 | `4080 × 2296` (16:9) | **30.00** | 2×2 | 4L D-PHY (`3210`) | 491.5 MHz | 16:9 30 fps (2 streams) |
+| | **3** | **`3840 × 2160` (4K UHD)** | **60.01** | 2×2 | 4L D-PHY (`3210`) | 696.3 MHz | **4K 60 fps video** (2 streams) |
+| | **4** | **`2032 × 1536` (3.1 MP 4:3)** | **30.07** | 4×4 | 4L D-PHY (`3210`) | 322.6 MHz | Lightweight preview (settle `27`, 2 streams) |
+
+### 3.3 Clocks, Power Domain, Receiver Pipeline & SMMU (`CB19`) (**PROVEN**)
+
+- **GCC (`0x00100000`)**: `camera_ahb` `+0x26004` (`HW_CTL` bit 1 set → reads `0x8000000B` when enabled at idle), `camera_hf_axi` `+0x26010`, `camera_sf_axi` `+0x2601C`, `camera_xo` `+0x26028`.
+- **SMMU TBU Power & Clocks (`GCC +0x7D0xx`)**: GDS `tbu_hf0` `0x0017D050` / `tbu_hf1` `0x0017D058` / `tcu` `0x0017D068`; CBCRs `mmu_tbu_hf0_clk` `0x0017D018` / `mmu_tbu_hf1_clk` `0x0017D01C` / `mmu_tcu_clk` `0x0017D02C` (running when `(val & 0xD0000000) == 0`).
+- **CAMCC (`0x0AD00000`)**:
+  - **`cam_cc_titan_top_gdsc` (`0x0AD0C194`)** is already powered on at boot (`0xF822F000`), `gdsc_clk` `+0xC1BC` (`CLK_IS_CRITICAL`); `ife_0_gdsc` (`0x0AD0A004`) starts off (`0x0022F001`) and powers on cleanly (`0xF822F000`).
+  - `PLL0` (Lucid `+0x0000`, 1200/600/400 MHz, locks in 10 µs) → `CCI0/1` `37.5 MHz`, `slow_ahb` `80 MHz`, `camnoc_axi` `150 MHz`, `csid`/`cphy_rx`/`csi*phytimer` `300 MHz`, `ife_lite_0` `400 MHz` (`PLL0_OUT_ODD / 1`).
+  - `PLL2` (Zonda `+0x2000`, 1440 MHz, locks in 20 µs) → `MCLK0/2/3` `19.2 MHz` (`/1 × 1/75`).
+- **CCI / CPAS / CSID / VFE (live versions)**: `CPAS` `0x0AC40000` (`camera 0x00010605`, `CPAS 0x10000000`), `CCI0/1` `0x0AC4A000`/`0x0AC4B000` (`0x10070000`), `Lite0 VFE` `0x0ACC4000` (`0x10060000`, `Bus 0x00020000`), `Lite0 CSID` `0x0ACC8000` (`0x20000004`), `refgen` `0x088E7000` (`+0x80 = 0x01010101`, already active).
+- **Critical `WM0` 16-Byte Header Write (`0x220C`)**: `Lite0 VFE WM0` writes **16 bytes** per frame to `HEADER_ADDRESS (0x220C)`. Leaving `0x220C = 0` under physical DMA writes to PA `0x0` and triggers an immediate hardware reset. Map a dedicated 64 KiB header scratch page (e.g., IOVA `0x00100000`) and start `VcmCreate` at `0x00100000` so IOVA `0x0` remains unmapped.
+- **APPS SMMU (`0x15000000`) & `qcsmmu7325.sys` `MMUI`**: All 16 IFE SIDs (`0x800..0x8E0`, `0xC00..0xCE0`) route via `SMR19 = 0x84E00800 → CB19`. Query class `{36079AE4-78E8-452D-AF50-0CFF78B2F1CA}` with `IRP_MN_QUERY_INTERFACE` `{B7DDB2A6-7C10-4129-81CC-4BC52B48ED95}` (size `0x190`, tag `0x49554D4D`), call `GetContextBankConfig` (`0x128`-byte buffer) → `VcmCreate` → `Assoc(CB19)` → `SetState(TRUE)` → `Activate` → `Reserve` → `Back` → `GetDevAddr` for active Stage-1 translation (`SCTLR 0x00200069 M=1`).
+
+### 3.4 PM8350C Camera Flash LED (`qcom,flash_led@ee00`, `EpiFlash 1.0.0.2` **PROVEN**)
+
+- **Live SPMI readout**: PMIC Arbiter v5 (`0x50020000`), PPID **`0x2EE`**, **APID `152`**, **owner `EE0`** (`1 mapped, 1 owned`), `REVISION1/2 = 0x01/0x00`, `PERPH_TYPE = 0x18`, `PERPH_SUBTYPE = 0x07`, `TORCH_CLAMP = 0x27` (`500 mA`).
+- **PCB wiring (live-proven)**: Nothing Phone (1) populates a single rear flash LED on **LED 0 = channels 0 + 3 (`CHANNEL_ENABLE = 0x09`)**. Channels 1 + 2 (`0x06`) are unpopulated open circuits and immediately raise `STATUS1 = 0x28` if enabled.
+- **Verified illumination**: Torch `10 / 50 / 150 mA` (capped at `300 mA`, 10-min limit, auto-off on display off) and flash strobe `100 mA / 50 ms` & `300 mA / 100 ms` (hardware safety timer clean shutoff, capped at `1000 mA / 500 ms`), 0 faults, 0 SPMI errors.
 
 ---
 

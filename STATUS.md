@@ -17,6 +17,7 @@ Snapshot: **2026-12-28** — Nothing Phone (1) `A063` / `SM7325`. “Working” 
 | **Sensors** | Independent OSS [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) (`EpiSensorRpc` + `EpiSensors v1.0.0.1`): ADSP SSC FastRPC file server + UMDF2 `SensorsCx` (accel, gyro, mag, ambient light, proximity) | Full 360° Windows auto-rotation & ambient light / proximity verified live; magnetometer uncalibrated |
 | **Haptics (LRA)** | Independent OSS [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) (`EpiHaptics v1.0.0.3` + `EpiHapticsStudio v1.0.0.2`): PM8350B HV Haptics (170 Hz X-axis LRA) over SPMI Arbiter v5 | Touch/typing haptic feedback, up to 30 hits/s music kick sync with thermal step-down, `Vrms`/watchdog protection |
 | **Battery, Qi, Thermal & USB-C** | Independent OSS [spacewar-port](https://github.com/frost-1256/spacewar-port) (`EpiPmicGlink v1.0.0.1` + `EpiPort v1.0.0.7` + `EpiPortStudio v1.0.0.4`) replacing `qcpmicglink7325.sys` on `ACPI\QCOM0A8E`: 27ch SoC TSENS temps, Qi wireless RX (`9.0 V / 628 mA`), 5 W Battery Share (reverse wireless), live USB VBUS/IBUS, direct mA limit (`6547 mA` max), 50–100% limit, bypass charging, automatic USB-C OTG | Turn Battery Share OFF before plugging in a USB-PD charger (Studio warns & notifies); 15%/3550 mV safety floor; keep Hibernate OFF; USB-C is USB 2.0 only |
+| **Cameras & Flash** | Independent OSS [spacewar-camera](https://github.com/frost-1256/spacewar-camera) (`EpiFlash v1.0.0.2` + `EpiCamAvs v1.0.0.7` + `EpiCam v1.0.1.0`): native Windows 11 3-camera AVStream (Front `IMX471` 16 MP, Rear Wide `IMX766` 50 MP with factory QSC calibration, Rear UW `S5KJN1` 50 MP Quad-Bayer, 4K 30fps / 1080p 60fps / 120fps profiles, 8-thread integer ISP, damped AE/AWB, 3-pass precision AF, PM8350C native Flash & Torch) | Uses `qcsmmu7325` `CB19` (never run `EpiCam` and `EpiCamAvs` simultaneously); 120fps is published via `KSCAMERAPROFILE_HighFrameRate` for MF/OBS apps (Windows 11 Camera UI itself caps its video dropdown at 60fps) |
 | **Wi-Fi** | Normal speed via `sarv2-allow` + `fwVersion=00816` + DSDT `v32+` | Automated via [spacewar-kit](tools/spacewar-kit/README.md); tied to original driver hash |
 | **Bluetooth** | Discovery, pairing, and headset audio | Separate from internal speaker/mic driver |
 | **UFS & Physical Buttons** | Internal UFS boot and physical volume/power buttons | Disable `HID\CONVERTEDDEVICE&COL01` only (`spacewar-apply.ps1 -DisableVirtualButtonKeyboard`) so Windows 11 auto touch keyboard pops up |
@@ -30,7 +31,7 @@ Snapshot: **2026-12-28** — Nothing Phone (1) `A063` / `SM7325`. “Working” 
 
 ## Not Working / Out of Scope
 
-- **Not working (`PLANNED` as OSS):** USB-C analog headset, cellular modem & VoLTE, GNSS, NFC, cameras ([oss-roadmap.md](docs/oss-roadmap.md)).
+- **Not working (`PLANNED` as OSS):** USB-C analog headset, cellular modem & VoLTE, GNSS, NFC ([oss-roadmap.md](docs/oss-roadmap.md)).
 - **Out of scope:** Under-display optical fingerprint (TrustZone/TEE biometric key boundary).
 
 ## Operational Baseline

@@ -32,6 +32,7 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 | **Sensors (ADSP SSC)** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | Independent FastRPC `apps_std` file server (`EpiSensorRpc`) + UMDF2 `SensorsCx` (`EpiSensors v1.0.0.1`): accel, gyro, mag, ALS, proximity & 360° auto-rotation |
 | **Haptics (PM8350B LRA)** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | Independent SPMI Arbiter v5 KMDF driver (`EpiHaptics v1.0.0.3`) + `EpiHapticsStudio` (`v1.0.0.2`): 170 Hz LRA touch/typing feedback & music kick sync |
 | **USB-C PD / OTG, Qi, Thermal & PMIC GLINK** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | Independent OSS `EpiPmicGlink v1.0.0.1` (replaces `qcpmicglink7325.sys`) + `EpiPort v1.0.0.7` + `EpiPortStudio v1.0.0.4`: 27ch TSENS SoC temps, Qi wireless RX, 5 W Battery Share, live VBUS/IBUS, direct mA limit, UCSI PD/OTG auto switch, 50–100% limit, bypass charging, 24h graphs |
+| **3-Camera Stack & PM8350C Flash** | [spacewar-camera](https://github.com/frost-1256/spacewar-camera) | Independent OSS `EpiFlash v1.0.0.2` (PM8350C LED 0 ch 0+3) + `EpiCam v1.0.1.0` (all 14 modes live-proven) + `EpiCamAvs v1.0.0.7` (native Windows 11 3-camera AVStream: 50 MP with factory QSC / 16 MP / 12.5 MP / 4K30 / 1080p60 / 120fps profiles, 8-thread integer ISP, damped AE/AWB, 3-pass precision AF, native Flash & Torch) |
 
 ---
 
@@ -73,8 +74,8 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 - **Bluetooth (`btqca` / HCI UART, `PLANNED`):** Mainline `hci_qca` over QUPv3 UART → Windows Bluetooth HCI (`BthMini` / `SerCx2`).
 - **NFC & GNSS (`PLANNED`):** I2C NCI driver for NFC; QMI `LOC` client over QRTR for GNSS (`SensorsCx` / Geolocation).
 
-### Tier 6 — Camera Pipeline, Flash & Hardware Video Codec (`PLANNED`)
-- **Cameras (`camss` + sensors + OIS/AF + Flash):** Mainline Qualcomm `camss` (CCI I2C + CSIPHY + CSID + IFE/ISP) + rear IMX766 (50 MP OIS) / JN1 (50 MP ultrawide) / front IMX471 (16 MP) sensors + VCM autofocus/OIS actuators + `qcom,pm8350c-flash-led` torch/flash → Windows AVStream (`ks.sys`) camera driver.
+### Tier 6 — Camera Pipeline, Flash & Hardware Video Codec (`3-Camera & Flash PROVEN` / `Venus & CDSP PLANNED`)
+- **3-Camera Stack & PM8350C Flash (`PROVEN`, 2026-12-28, [spacewar-camera](https://github.com/frost-1256/spacewar-camera) `EpiFlash v1.0.0.2` + `EpiCam v1.0.1.0` + `EpiCamAvs v1.0.0.7`):** Independent OSS Titan CAMCC, CCI0/1, CSIPHY0/2/3 (D-PHY & 3-trio C-PHY), and Lite0 CSID/VFE WM0 (dedicated 64 KiB header page + `qcsmmu7325` `CB19` Stage-1) stack exposing Front `IMX471` (16 MP), Rear Wide `IMX766` (50 MP with factory QSC `0x1E30→0xC800`, 4K30, 1080p60, 120fps profiles), and Rear UW `S5KJN1` (50 MP Quad-Bayer, 4K30, 1080p60) natively to Windows 11 Camera with 3-pass `AK7377`/`DW9800W` AF, damped AE/AWB, and PM8350C Flash/Torch.
 - **Hardware Video Encode / Decode (`qcom,venus@aab0000`):** Independent OSS Qualcomm Venus VPU driver (H.264 / HEVC / VP9 hardware decode & encode via PIL Venus firmware) → Windows Media Foundation MFT / D3D11 Video / Vulkan Video.
 - **CDSP / Hexagon NPU (`FastRPC`):** Optional OSS FastRPC transport over GLINK for CDSP compute offload.
 
@@ -105,4 +106,5 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 
 ## 5. Bonus / Side Ideas
 
+- **Unified Spacewar Control Center (Lenovo Vantage-style all-in-one app):** Consolidate `EpiPortStudio`, `EpiGlyphStudio`, `EpiHapticsStudio`, `EpiFlash`, `EpiCam`, display refresh rate (60/90/120 Hz), live sensors, and system health into a single Nothing monochrome + `#D71921` app with one tray icon and one autostart (Dashboard + Power/USB-C/Thermal Graphs, Glyph, Haptics, Flash/Camera, and System tabs).
 - **Android port of `EpiGlyphStudio` (LineageOS + KernelSU):** Reuse `spacewar-glyph`'s platform-independent C++17 core (`audio_analysis.hxx` / `engine.hxx` / `settings.hxx`) via NDK wired to `/sys/class/leds/aw210xx_led` and Android audio capture for the same `HYPER SPLIT`, Raw 16ch, Sequencer, and silent battery fallback on Android.
