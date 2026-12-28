@@ -5,7 +5,7 @@ English | [日本語](oss-roadmap.ja.md)
 
 Snapshot: **2026-12-28**, Nothing Phone (1) A063 / SM7325 (`spacewar`).
 
-This document records the long-term architectural roadmap whose ultimate goal is to bring up **virtually every hardware feature on the Nothing Phone (1)** on Windows 11 ARM64 — writing **independent open-source drivers based on reverse engineering** and mainline Linux (`sm7325` / `kodiak` / `sc7280`) hardware descriptions wherever needed, stopping only at true hardware/TrustZone walls (such as under-display optical fingerprint TEE attestation).
+This document records the long-term architectural roadmap whose ultimate goal is to bring up **virtually every hardware feature on the Nothing Phone (1)** on Windows 11 ARM64 — writing **independent open-source drivers based on reverse engineering** and mainline Linux (`sm7325` / `kodiak` / `sc7280`) hardware descriptions wherever needed, stopping only at true physical hardware boundaries (such as USB-C USB 2.0-only wiring and SoC Secure Boot signatures on remote coprocessor/TA binaries).
 
 > **Scope note:** Labels follow the repository convention (**PROVEN**, **IN PROGRESS**, **PLANNED**, **OUT OF SCOPE**). `PLANNED` items are research/engineering targets, not promises or currently supported installation paths.
 
@@ -87,6 +87,7 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 2. **Cellular Modem + IMS / VoLTE:** Full Akatsuki-style independent open-source modem stack on Windows ARM64:
    - MPSS PIL boot + QRTR + QMI (`DMS`/`NAS`/`WDS`/`UIM`/`VOICE`/`IMS`) + IPA hardware data path (`qcom-ipa`) → Windows `MBBCx` / `NetAdapterCx`.
    - Open-source SIP / IMS / VoLTE voice & SMS stack integrated with ADSP Q6Voice / Q6APR audio path.
+3. **Under-Display Optical Fingerprint (`Goodix` via QSEE Bridge + Windows Hello WBF, `PLANNED` / Research Boss Tier):** Inspired by `UniXNU/NativeTouchID`'s QSEE TA bridge architecture, instead of touching TZ-locked `QUP1 SE6` directly from Windows, load Nothing's stock signed **`goodixfp64`** TA (`.mdt`+`.b00..b07`, loaded from user firmware at runtime, never committed) into TrustZone via a kernel **Qualcomm QSEE SMC (`SMCInvoke` / `QSEECom`)** bridge so the TA itself drives secure SPI capture, matching, and TZ-sealed template storage. Combine with REE Goodix LDO/reset/IRQ control, **`FT3680` FOD** finger-down detection (`0x26` `GESTURE_FINGER` / `fts_read_fod_info`), **`RM692E5` OLED HBM/LHBM** spotlight illumination (via `Epinephrine` DSI), and a **Windows Biometric Framework (`WBDI` / WBF)** adapter for native **Windows Hello Fingerprint** unlock.
 
 ### Tier 8 — Remaining Akatsuki GPU / Display Goals (`IN PROGRESS` / `PLANNED`)
 - **DONE (`PROVEN`, 2026-12-27, `v20.0.2.194`–`v20.0.2.195`):** **60 / 90 / 120 Hz dynamic refresh rate** (`EpiDsiBoost=2`, `7.59 ms` TX frame time), persistent on-disk **`VkPipelineCache`** in `epiumd_vk.dll`, and KMD W-2b `SlowSubmit` elimination (`0.19 ms` avg).
@@ -101,8 +102,7 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 
 | Component | Reason |
 |---|---|
-| **Fingerprint sensor** | Optical under-display sensor bound to TrustZone / TEE biometric attestation keys; cannot be replicated on Windows |
-| **Remote coprocessor firmware binaries** | Signed `.mbn` / `.bin` / `.elf` images verified by SM7325 hardware Secure Boot / TZ PAS; host drivers remain 100% OSS while loading stock firmware at runtime |
+| **Remote coprocessor & TrustZone TA binaries** | Signed `.mbn` / `.bin` / `.elf` / `.mdt` images (`a660_*`, `adsp/wpss/modem.mbn`, `goodixfp64.mbn`) verified by SM7325 hardware Secure Boot / TZ PAS & QSEE; host drivers remain 100% OSS while loading stock firmware/TAs at runtime |
 | **USB-C DisplayPort Alt-Mode / USB 3.x** | Hardware limitation: Nothing Phone (1) wires USB-C as USB 2.0 only (no SuperSpeed / DP lanes) |
 
 ---

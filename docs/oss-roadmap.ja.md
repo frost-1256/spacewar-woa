@@ -5,7 +5,7 @@
 
 スナップショット：**2026-12-28**、Nothing Phone (1) A063 / SM7325（`spacewar`）。
 
-本文書の最終目標は、TrustZone / TEE 等の越えられないハードウェア障壁（画面内光学指紋認証の生体鍵境界など）を除き、**Nothing Phone (1) のほぼすべてのハードウェア機能を Windows 11 ARM64 上で動作させること**である。**[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** と同じ手法（Linux メインライン `sm7325` / `kodiak` / `sc7280` のハードウェア記述・レジスタ仕様・リバースエンジニアリングによるプロトコル解析）を用い、必要なドライバを可能な限りすべてリバースエンジニアリングに基づく独自の OSS 実装で書き直す全体ロードマップを記録する。
+本文書の最終目標は、物理的なハードウェア制約（USB-C の USB 2.0 専用配線や Secure Boot によるコプロセッサ／TA バイナリ署名検証など）を除き、**Nothing Phone (1) のほぼすべてのハードウェア機能を Windows 11 ARM64 上で動作させること**である。**[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** と同じ手法（Linux メインライン `sm7325` / `kodiak` / `sc7280` のハードウェア記述・レジスタ仕様・リバースエンジニアリングによるプロトコル解析）を用い、必要なドライバを可能な限りすべてリバースエンジニアリングに基づく独自の OSS 実装で書き直す全体ロードマップを記録する。
 
 > **ラベル方針**：本文書でも本リポジトリ共通の **PROVEN（実機確定）**・**IN PROGRESS（進行中）**・**PLANNED（計画）**・**OUT OF SCOPE（対象外）** を厳密に区別する。`PLANNED` 項目は研究・開発目標であり、現時点の導入経路や完成保証ではない。
 
@@ -87,6 +87,7 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 2. **携帯モデム ＋ IMS / VoLTE**：Akatsuki 流独自オープンソース実装のラスボス枠：
    - MPSS PIL 起動 ＋ QRTR ＋ QMI（`DMS`/`NAS`/`WDS`/`UIM`/`VOICE`/`IMS`）＋ IPA ハードウェアデータパス（`qcom-ipa`）→ Windows `MBBCx` / `NetAdapterCx`。
    - オープンソース SIP / IMS / VoLTE 通話・SMS スタックを ADSP Q6Voice / Q6APR 音声経路と統合。
+3. **画面内光学指紋認証（`Goodix` QSEE Bridge ＋ Windows Hello WBF、`PLANNED` / 研究ボス枠）**：`UniXNU/NativeTouchID` の QSEE TA ブリッジ設計に着想を得て、TZ 保護された `QUP1 SE6` を Windows から直接叩くのではなく、カーネルの **Qualcomm QSEE SMC（`SMCInvoke` / `QSEECom`）ブリッジ** 経由で純正署名済み **`goodixfp64`** TA（`.mdt`＋`.b00..b07`、実行時にユーザー所有ファームからロード・リポ非収録）を TrustZone へロードし、セキュア SPI 取得・照合・暗号化テンプレート管理を TA 本体へ委譲する。REE 側の Goodix 電源／リセット／IRQ 制御、**`FT3680` FOD** 接触検知（`0x26` `GESTURE_FINGER` / `fts_read_fod_info`）、**`RM692E5` OLED HBM/LHBM** スポット発光（`Epinephrine` DSI 連携）、および **Windows Biometric Framework（`WBDI` / WBF）** アダプタを統合してネイティブ **Windows Hello 指紋ログイン** を目指す。
 
 ### Tier 8 — Akatsuki GPU / 表示の残マイルストーン（`IN PROGRESS` / `PLANNED`）
 - **完了（`PROVEN`、2026-12-27、`v20.0.2.194`〜`v20.0.2.195`）**：**60 / 90 / 120 Hz 動的リフレッシュレート**（`EpiDsiBoost=2`、フレーム転送 `7.59 ms`）、`epiumd_vk.dll` のディスク永続化 **`VkPipelineCache`**、および KMD W-2b `SlowSubmit` 解消（平均 `0.19 ms`）。
@@ -101,8 +102,7 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 
 | 項目 | 理由 |
 |---|---|
-| **指紋認証** | 画面内光学センサー＋TrustZone / TEE 生体認証鍵境界のため、Windows 側での再現は技術的に不可 |
-| **コプロセッサ署名済みファームウェア本体** | `.mbn` / `.bin` / `.elf` 自体は SM7325 Secure Boot / TZ PAS により署名検証されるため、ホスト側ドライバを 100% OSS 化しつつ実行時に純正ファームを読み込む形となる |
+| **コプロセッサ＆TrustZone TA の署名済みバイナリ本体** | `.mbn` / `.bin` / `.elf` / `.mdt`（`a660_*`, `adsp/wpss/modem.mbn`, `goodixfp64.mbn`）自体は SM7325 Secure Boot / TZ PAS・QSEE により署名検証されるため、ホスト側ドライバを 100% OSS 化しつつ実行時に純正ファーム／TA を読み込む形となる |
 | **USB-C DisplayPort Alt-Mode / USB 3.x** | ハードウェア仕様上の制限：Nothing Phone (1) の USB-C 端子は物理的に USB 2.0 のみ配線（SuperSpeed / DP レーンなし） |
 
 ---
