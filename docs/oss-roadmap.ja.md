@@ -56,7 +56,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 Linux メインラインに完全なレジスタ仕様がある小〜中規模 MMIO ドライバ群。ここを OSS 化するとタッチ・音声・BT・NFC・PMIC から Qualcomm プロプラバスドライバを追い出せる：
 1. **TLMM GPIO（`pinctrl-sc7280` 相当）**：`qcgpio7325` 置換。`0x0F000000` GPIO / 割り込みコントローラ（`GPIOClx`）。
 2. **SPMI PMIC Arbiter（`spmi-pmic-arb` 相当）**：`qcspmi` / `qcpmic` 置換。PM7325 / PM8350B / PM8350C / PMK8350 のレギュレータ・ボタン・HV ハプティクス・充電 IC を直接制御可能に。
-3. **QUPv3 GENI I2C / SPI / UART（I2C は [spacewar-qup](https://github.com/frost-1256/spacewar-qup) `EpiI2c v1.0.0.1` で `PROVEN`、`SpbCx` / `EpiUart` / `EpiGpi`+`EpiSpi` は `IN PROGRESS`）**：`qci2c7325` / `qcspi7325` / `qcuart7325` 置換（`SpbCx` / `SerCx2` ＋ BT 独自クロック IOCTL `0x001B00CC`/`0x001B00D0`）。Stage 1B で `EpiGlyph`（1 フレーム `912 µs`）と `EpiAudio`（平均 `285 µs`）の完全脱ビットバンキングを実機達成。
+3. **QUPv3 GENI I2C / UART / SPI（I2C & UART は [spacewar-qup](https://github.com/frost-1256/spacewar-qup) `EpiI2c v1.0.0.3`＋`EpiUart v1.0.0.5` で `PROVEN`、`I2C SpbCx`・`EpiGpi`+`EpiSpi` は `IN PROGRESS`）**：`qci2c7325` / `qcuart7325` / `qcspi7325` 置換。Stage 1B で `EpiGlyph`（1 フレーム `912 µs`）と `EpiAudio`（平均 `285 µs`）の完全脱ビットバンキングを達成、さらに Stage 2A/2B で `COM1`（`0.5`、`3.2 Mbps` 64 KiB `310.9 KB/s`）および **WCN6750 Bluetooth HCI UART**（`0.7` `COM2`、FW 転送＋BLE HID＋独自クロック IOCTL `0x001B00CC`/`0x001B00D0`）の両方で `qcuart7325.sys` を完全置換済み（`\Device\EpiQupVote2_v1` で `EpiI2c` と安全共存）。
 
 ### Tier 3 — Qualcomm IPC・共有メモリ・サブシステムローダ基盤（`PLANNED`）
 ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直すと `qcipcc` / `qcsmem` / `qcglink` / `qcpil` / `qcsubsys` / `qcrpen` / `qcipcrouter` を丸ごとプロプラ 0 本で置き換えられる：
