@@ -2,9 +2,9 @@
 
 # 電源・バッテリー・USB-C PD/OTG・ワイヤレス充電・TSENS サーマル仕様
 
-最終更新：**2026-12-28** — 対象：**Nothing Phone (1)**（`spacewar` / `SM7325`、`spacewar_adsp.mbn`＋`EpiPort` `v1.0.0.4`）。
+最終更新：**2026-12-28** — 対象：**Nothing Phone (1)**（`spacewar` / `SM7325`、`spacewar_adsp.mbn`＋`EpiPmicGlink v1.0.0.1`＋`EpiPort v1.0.0.8`）。
 
-リバースエンジニアリングに基づく独自 OSS リファレンス。バッテリー監視・充電上限・ハードウェアパススルー・USB-PD 契約・`UrsCx` OTG 自動切替は実機 **PROVEN**、`STWLC38` ワイヤレス/逆給電制御と `TSENS` 実機読み出しは **STATIC / 未検証**（Stage 3 待ち）です。
+リバースエンジニアリングに基づく独自 OSS リファレンス。`EpiPmicGlink`（`qcpmicglink7325` 互換置換）・バッテリー監視・充電上限・ハードウェアパススルー・mA 充電制限・USB-PD 契約・`UrsCx` OTG 自動切替・`STWLC38` Qi ワイヤレス受信＆5W 逆充電・全 27ch `TSENS` 温度・`EpiFlash 1.0.0.3` とのカーネル間昇圧相互保護はすべて実機 **PROVEN** です。
 
 ---
 
@@ -126,7 +126,10 @@ EpiPort.sys ──GLINK──► PMIC_LOGS_ADSP_APPS（WLS_PROBE、STATIC/未検
 - **`usb_property_id` (`0x32`/`0x33`)：** `0` `ONLINE`, `1` `VOLT_NOW`, `2` `VOLT_MAX`, `3` `CURR_NOW`, `4` `CURR_MAX`, `5` `INPUT_CURR_LIMIT`, `6` `TYPE`, `7` `ADAP_TYPE`, `8` `MOISTURE_DET_EN`, `9` `MOISTURE_DET_STS`, `10` `TEMP`, `11` `REAL_TYPE`, `12` `TYPEC_COMPLIANT`, `13` `SCOPE`, `14` `CONNECTOR_TYPE`, `15` `CHARGE_PUMP_ENABLE`, `16` `CC_ORIENTATION`, `17` `CHARGE_ENABLE`, `18` `SLOWCHARGE_ENABLE`, `19` `CHARGE_POWER`。
 - **`wireless_property_id` (`0x34`/`0x35`, `CONFIG_STWLC38_FW`)：** `0` `WLS_ONLINE`, `1` `WLS_VOLT_NOW`, `2` `WLS_VOLT_MAX`, `3` `WLS_CURR_NOW`, `4` `WLS_CURR_MAX`, `5` `WLS_TYPE`, **`6` `WLS_BOOST_EN`**, `7` `WLS_VOLT_TX`, `8` `WLS_CURR_TX`, `9` `WLS_ST38_REG`, `10` `WLS_ST38_DATA`, **`11` `WLS_REVERSE_STATUS`**, `12` `WLS_REVERSE_FOD`, **`13` `WLS_ST38_EN`**。
 
-**`EpiPort` 逆給電安全ガード：** ON 許可は `>=25%` / `>=3650 mV`、自動停止は **`<20%` / `<3600 mV`**・バッテリー `>45.0 °C`・SoC `>85.0 °C`。
+**`EpiPort 1.0.0.8` 逆給電安全ガード（`PROVEN`）：**
+- ON 許可は `>=25%` / `>=3650 mV`、自動停止は **`<20%` / `<3600 mV`**・バッテリー `>45.0 °C`・SoC `>85.0 °C`・USB 電力 (`VBUS >= 1000 mV`)・Qi 受信・スリープ。
+- **PMIC 昇圧相互保護（`EpiPort 1.0.0.8` ⇔ `EpiFlash 1.0.0.3`）：** 5W 逆充電と背面ライト（最大 300 mA）を同時駆動すると PMIC 昇圧競合で瞬断リセット（`BugcheckCode = 0`）を起こすため、逆充電 ON 前後と監視タイマでロック外 `PASSIVE_LEVEL` から `\Device\EpiFlash` を任意照会し、ライト点灯中なら拒否・自動停止する（`EPIPORT_REVERSE_FLASH = 10`）。
+- **物理ケーブル注意：** 逆充電 ON 中に USB-PD 充電器を物理挿入すると数 ms で PMIC 競合瞬断が起きるため、ケーブル接続前に OFF 必須（`Spacewar Manager` で赤帯警告＋UI/ワーカー二重ブロック）。
 
 ---
 
@@ -178,6 +181,6 @@ EpiPort.sys ──GLINK──► PMIC_LOGS_ADSP_APPS（WLS_PROBE、STATIC/未検
 
 ---
 
-## 7. `\\.\EpiPort` IOCTL（`v5`, `CTL_CODE(0x8E64, 0x800 + fn, METHOD_BUFFERED, access)`）
+## 7. `\\.\EpiPort` IOCTL（`v7`, `CTL_CODE(0x8E64, 0x800 + fn, METHOD_BUFFERED, access)`）
 
-`0` `PROBE`（読取専用）、`1` `STATUS`、`2` `SET_CHARGE` (`NORMAL=0`, `LIMIT=1`, `BYPASS=2`)、`3` `SET_ROLE` (`DEFAULT=0`, `AUTO=1`, `HOST=2`, `DEVICE=3`)、`4` `START_UCSI`、`5` `THERMAL`（TSENS 読取専用）、`6` `WLS_PROBE` (`PMIC_LOGS_ADSP_APPS`)、`7` `SET_REVERSE` (`ULONG 0/1`)。
+`0` `PROBE`（読取専用）、`1` `STATUS`（`236 B`、`EPIPORT_REVERSE_FLASH = 10` 含む）、`2` `SET_CHARGE` (`NORMAL=0`, `LIMIT=1`, `BYPASS=2`, `MaxCurrentMa 500..6500`)、`3` `SET_ROLE` (`DEFAULT=0`, `AUTO=1`, `HOST=2`, `DEVICE=3`)、`4` `START_UCSI`、`5` `THERMAL`（TSENS 読取専用）、`6` `WLS_PROBE` (`PMIC_LOGS_ADSP_APPS`)、`7` `SET_REVERSE` (`ULONG 0/1`)。

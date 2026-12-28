@@ -48,10 +48,10 @@ Two mandatory start gates over the Kodiak driver pack:
 
 ---
 
-## 3. Triple Camera Subsystem & PM8350C Flash (**`EpiFlash 1.0.0.2` / `EpiCam 1.0.1.0` / `EpiCamAvs 1.0.0.7` LIVE `PROVEN`**)
+## 3. Triple Camera Subsystem & PM8350C Flash (**`EpiFlash 1.0.0.3` / `EpiCam 1.0.1.0` / `EpiCamAvs 1.0.0.7` LIVE `PROVEN`**)
 
 > [!NOTE]
-> Decoded from `spacewar.dts`, all four stock sensor blobs (`com.qti.sensormodule.abra_*.bin`), `camcc-yupik.ko`, `camera.ko`, `camera.qcom.so`, `com.qti.eeprom.*imx766*.so`, UEFI `v36` DSDT/IORT, Windows `qcsmmu7325.sys`/`qcpep7325.sys`/`qccam*7325.sys`, and **live-proven on Nothing Phone (1) Windows 11 ARM64** via [spacewar-camera](https://github.com/frost-1256/spacewar-camera) (`EpiFlash 1.0.0.2`, `EpiCam 1.0.1.0`, `EpiCamAvs 1.0.0.7`): PM8350C torch & flash, all 3 cameras across all 14 stock modes (up to 4K 60fps, 120.23 fps, and 50 MP), `AK7377`/`DW9800W` AF (EEPROM `0x92`/`0x94`), `IMX766` factory QSC (EEPROM `0x1E30` 3,072 B → `0xC800`), and native Windows 11 Camera 3-camera AVStream.
+> Decoded from `spacewar.dts`, all four stock sensor blobs (`com.qti.sensormodule.abra_*.bin`), `camcc-yupik.ko`, `camera.ko`, `camera.qcom.so`, `com.qti.eeprom.*imx766*.so`, UEFI `v36` DSDT/IORT, Windows `qcsmmu7325.sys`/`qcpep7325.sys`/`qccam*7325.sys`, and **live-proven on Nothing Phone (1) Windows 11 ARM64** via [spacewar-camera](https://github.com/frost-1256/spacewar-camera) (`EpiFlash 1.0.0.3`, `EpiCam 1.0.1.0`, `EpiCamAvs 1.0.0.7`): PM8350C torch & flash (with kernel-level `EpiPort` reverse-charging boost interlock), all 3 cameras across all 14 stock modes (up to 4K 60fps, 120.23 fps, and 50 MP), `AK7377`/`DW9800W` AF (EEPROM `0x92`/`0x94`), `IMX766` factory QSC (EEPROM `0x1E30` 3,072 B → `0xC800`), and native Windows 11 Camera 3-camera AVStream.
 
 ### 3.1 Camera Sensors, I2C Probe Contract, Power Sequences & Proven Bayer Orders (**PROVEN**)
 
@@ -102,11 +102,12 @@ All primary streams are 10-bit RAW (`RAW10`, VC0 DT `0x2B`); stream-on `0x0100 �
 - **Critical `WM0` 16-Byte Header Write (`0x220C`)**: `Lite0 VFE WM0` writes **16 bytes** per frame to `HEADER_ADDRESS (0x220C)`. Leaving `0x220C = 0` under physical DMA writes to PA `0x0` and triggers an immediate hardware reset. Map a dedicated 64 KiB header scratch page (e.g., IOVA `0x00100000`) and start `VcmCreate` at `0x00100000` so IOVA `0x0` remains unmapped.
 - **APPS SMMU (`0x15000000`) & `qcsmmu7325.sys` `MMUI`**: All 16 IFE SIDs (`0x800..0x8E0`, `0xC00..0xCE0`) route via `SMR19 = 0x84E00800 → CB19`. Query class `{36079AE4-78E8-452D-AF50-0CFF78B2F1CA}` with `IRP_MN_QUERY_INTERFACE` `{B7DDB2A6-7C10-4129-81CC-4BC52B48ED95}` (size `0x190`, tag `0x49554D4D`), call `GetContextBankConfig` (`0x128`-byte buffer) → `VcmCreate` → `Assoc(CB19)` → `SetState(TRUE)` → `Activate` → `Reserve` → `Back` → `GetDevAddr` for active Stage-1 translation (`SCTLR 0x00200069 M=1`).
 
-### 3.4 PM8350C Camera Flash LED (`qcom,flash_led@ee00`, `EpiFlash 1.0.0.2` **PROVEN**)
+### 3.4 PM8350C Camera Flash LED (`qcom,flash_led@ee00`, `EpiFlash 1.0.0.3` **PROVEN**)
 
 - **Live SPMI readout**: PMIC Arbiter v5 (`0x50020000`), PPID **`0x2EE`**, **APID `152`**, **owner `EE0`** (`1 mapped, 1 owned`), `REVISION1/2 = 0x01/0x00`, `PERPH_TYPE = 0x18`, `PERPH_SUBTYPE = 0x07`, `TORCH_CLAMP = 0x27` (`500 mA`).
 - **PCB wiring (live-proven)**: Nothing Phone (1) populates a single rear flash LED on **LED 0 = channels 0 + 3 (`CHANNEL_ENABLE = 0x09`)**. Channels 1 + 2 (`0x06`) are unpopulated open circuits and immediately raise `STATUS1 = 0x28` if enabled.
 - **Verified illumination**: Torch `10 / 50 / 150 mA` (capped at `300 mA`, 10-min limit, auto-off on display off) and flash strobe `100 mA / 50 ms` & `300 mA / 100 ms` (hardware safety timer clean shutoff, capped at `1000 mA / 500 ms`), 0 faults, 0 SPMI errors.
+- **PMIC boost mutual interlock (`EpiFlash 1.0.0.3` ↔ `EpiPort 1.0.0.8`)**: Before/after arming torch or flash (and in the torch watch timer, strictly at `PASSIVE_LEVEL` outside wait/spin locks), queries `\Device\EpiPort` via `IOCTL_EPIPORT_STATUS` (optional peer) and refuses/stops illumination (`EPIFLASH_BLOCK_REVERSE = 0x0400`, `STATUS_INVALID_DEVICE_STATE`) whenever 5 W reverse wireless charging is active.
 
 ---
 

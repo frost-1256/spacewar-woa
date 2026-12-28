@@ -48,10 +48,10 @@ Kodiak ドライバパックに対して必須の 2 ゲート：
 
 ---
 
-## 3. 3 眼カメラ＆ PM8350C フラッシュ（**`EpiFlash 1.0.0.2` / `EpiCam 1.0.1.0` / `EpiCamAvs 1.0.0.7` 実機 `PROVEN`**）
+## 3. 3 眼カメラ＆ PM8350C フラッシュ（**`EpiFlash 1.0.0.3` / `EpiCam 1.0.1.0` / `EpiCamAvs 1.0.0.7` 実機 `PROVEN`**）
 
 > [!NOTE]
-> `spacewar.dts`、純正センサーモジュールバイナリ（`com.qti.sensormodule.abra_*.bin` 4 本）、`camcc-yupik.ko`、`camera.ko`、`camera.qcom.so`、`com.qti.eeprom.*imx766*.so`、UEFI `v36` DSDT/IORT、および Windows 11 実機検証（[spacewar-camera](https://github.com/frost-1256/spacewar-camera)：`EpiFlash 1.0.0.2`・`EpiCam 1.0.1.0`・`EpiCamAvs 1.0.0.7`）により、**PM8350C フラッシュ／トーチ・全 3 眼・全 14 モード（4K 60fps / 120.23 fps / 50 MP 含む）・AK7377 / DW9800W AF（EEPROM `0x92`/`0x94`）・IMX766 工場出荷 QSC（EEPROM `0x1E30` 3,072B → `0xC800`）・Windows 11 標準カメラ 3眼 AVStream** まで実機 **PROVEN** 済みです。
+> `spacewar.dts`、純正センサーモジュールバイナリ（`com.qti.sensormodule.abra_*.bin` 4 本）、`camcc-yupik.ko`、`camera.ko`、`camera.qcom.so`、`com.qti.eeprom.*imx766*.so`、UEFI `v36` DSDT/IORT、および Windows 11 実機検証（[spacewar-camera](https://github.com/frost-1256/spacewar-camera)：`EpiFlash 1.0.0.3`・`EpiCam 1.0.1.0`・`EpiCamAvs 1.0.0.7`）により、**PM8350C フラッシュ／トーチ（`EpiPort` 逆充電とのカーネル間昇圧相互保護付）・全 3 眼・全 14 モード（4K 60fps / 120.23 fps / 50 MP 含む）・AK7377 / DW9800W AF（EEPROM `0x92`/`0x94`）・IMX766 工場出荷 QSC（EEPROM `0x1E30` 3,072B → `0xC800`）・Windows 11 標準カメラ 3眼 AVStream** まで実機 **PROVEN** 済みです。
 
 ### 3.1 カメラセンサー・I2C プローブ・電源シーケンス・実測 Bayer 配列（**PROVEN**）
 
@@ -102,11 +102,12 @@ Kodiak ドライバパックに対して必須の 2 ゲート：
 - **重要：`WM0` フレームヘッダ書き込み (`0x220C`)**：`Lite0 VFE WM0` は毎フレーム先頭で `HEADER_ADDRESS (0x220C)` へ **16 バイト** を書き込む。`0x220C = 0` のまま物理アドレス DMA を行うと物理 `0x0` への書き込みで即ハードリセットする。専用の 64 KiB ヘッダページ（例：IOVA `0x00100000`）を割り当て、`VcmCreate(0x00100000, ...)` で IOVA `0x0` を未マップに保つこと。
 - **APPS SMMU (`0x15000000`) ＆ `qcsmmu7325.sys` `MMUI` 連携**：IFE 全 16 SID（`0x800..0x8E0`, `0xC00..0xCE0`）は `SMR19 = 0x84E00800 → CB19`。クラス GUID `{36079AE4-78E8-452D-AF50-0CFF78B2F1CA}` へ `IRP_MN_QUERY_INTERFACE` (`{B7DDB2A6-7C10-4129-81CC-4BC52B48ED95}`, size `0x190`, tag `0x49554D4D`) を発行し、`GetContextBankConfig`（`0x128` バイト応答）→ `VcmCreate` → `Assoc(CB19)` → `SetState(TRUE)` → `Activate` → `Reserve` → `Back` → `GetDevAddr` で Stage-1 変換 (`SCTLR 0x00200069 M=1`) を利用可能。
 
-### 3.4 PM8350C フラッシュ LED（`qcom,flash_led@ee00`, `EpiFlash 1.0.0.2` **PROVEN**）
+### 3.4 PM8350C フラッシュ LED（`qcom,flash_led@ee00`, `EpiFlash 1.0.0.3` **PROVEN**）
 
 - **実測 SPMI 情報**：PMIC Arbiter v5 (`0x50020000`)、PPID **`0x2EE`**、**APID `152`**、**owner `EE0`**（`1 mapped, 1 owned`）、`REVISION1/2 = 0x01/0x00`、`PERPH_TYPE = 0x18`、`PERPH_SUBTYPE = 0x07`、`TORCH_CLAMP = 0x27` (`500 mA`)。
 - **基板配線（実測確定）**：Nothing Phone (1) は単色フラッシュ 1 灯のため **LED 0 = ch 0 + ch 3（`CHANNEL_ENABLE = 0x09`）のみ実装**。ch 1 + ch 2 (`0x06`) は未実装オープン回路のため、有効化すると即座に `STATUS1 = 0x28`（ch 1/2 オープンフォルト）が立つ。
 - **実機確認済み動作**：トーチ `10 / 50 / 150 mA`（上限 `300 mA`・10 分制限・画面消灯時自動消灯）およびストロボ `100 mA 50 ms` / `300 mA 100 ms`（ハードウェア安全タイマー正常終了、上限 `1000 mA / 500 ms`）ともフォルト 0・SPMI エラー 0 で点灯確認済み。
+- **PMIC 昇圧相互保護（`EpiFlash 1.0.0.3` ⇔ `EpiPort 1.0.0.8`）**：トーチ／フラッシュ点灯の前後およびトーチ監視タイマでロック外 `PASSIVE_LEVEL` から `\Device\EpiPort` の `IOCTL_EPIPORT_STATUS` を任意照会し、5W バッテリーシェア稼働中なら点灯を拒否・自動消灯（`EPIFLASH_BLOCK_REVERSE = 0x0400`、`STATUS_INVALID_DEVICE_STATE`）して同時昇圧による PMIC 瞬断を防止する。
 
 ---
 

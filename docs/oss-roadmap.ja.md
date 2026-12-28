@@ -26,13 +26,14 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 | **単体マルチブート** | `u-boot-spacewar` | 単体 Das U-Boot（`boot_<slot>`）で Android＆Windows 11・Recovery/Fastboot・USB ライブブート |
 | **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア・サイレント BGRT UEFI ＋ DSDT `v36` |
 | **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.196`：60/90/120 Hz DWM、D3D11 FL 11_0、Vulkan 1.3（Turnip）、`VkPipelineCache` 永続化、フリーズ監査 KMD/UMD 強化、GMU DVFS、2 GB アパーチャ、TDR、OLED 消灯復帰 |
-| **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | 6 MHz ハードウェア SPB SPI ＋ `GpioInt` IRQ ＋ 画面連動スリープ復帰 |
+| **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | 6 MHz ハードウェア SPB SPI ＋ `GpioInt` IRQ ＋ 画面連動スリープ復帰 *（計画: ダブルタップ画面復帰＋近接センサーポケット誤動作防止）* |
 | **内蔵オーディオ（スピーカー＆マイク）** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | 独自 OSS PortCls WaveRT（`v1.1.0.1`）：デュアル TFA9873 スピーカー＋WCD9385 デュアルマイク（`AMIC3`＋`AMIC5`）モノラル／ステレオ＆フルデュプレックス |
-| **Glyph LED** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) | 独自 OSS AW21018 KMDF/VHF `LampArray`（`v1.0.0.3`、Windows 11 動的ライティング）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・音楽ビジュアライザー） |
+| **Glyph LED** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) / [Android](https://github.com/frost-1256/spacewar-glyph-android) | 独自 OSS AW21018 KMDF/VHF `LampArray`（`v1.0.0.4`、実機配線 `wiring=7` 同期済み）＋ `EpiGlyphStudio`（`v1.0.0.6`）＋ LineageOS 24.0 ARM64 移植版（`v2.0.2`） |
 | **センサー（ADSP SSC）** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | 独自 OSS FastRPC `apps_std` ファイルサーバー（`EpiSensorRpc`）＋ UMDF2 `SensorsCx`（`EpiSensors v1.0.0.1`）：加速度・ジャイロ・地磁気・照度・近接＆360° 自動回転 |
 | **ハプティクス（PM8350B LRA）** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | 独自 OSS SPMI Arbiter v5 KMDF ドライバ（`EpiHaptics v1.0.0.3`）＋ `EpiHapticsStudio`（`v1.0.0.2`）：170 Hz LRA タップ／打鍵振動＆音楽キック連動 |
-| **USB-C PD / OTG・Qi・温度・PMIC GLINK** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | 独自 OSS `EpiPmicGlink v1.0.0.1`（`qcpmicglink7325.sys` 完全互換置換）＋ `EpiPort v1.0.0.7` ＋ `EpiPortStudio v1.0.0.4`：27ch TSENS 温度・Qi 受信・5 W バッテリーシェア・実測 VBUS/IBUS・mA 直指定制限・UCSI PD/OTG 自動切替・50〜100% 上限・給電パススルー・24時間グラフ |
-| **3眼カメラ＆PM8350C フラッシュ** | [spacewar-camera](https://github.com/frost-1256/spacewar-camera) | 独自 OSS `EpiFlash v1.0.0.2`（PM8350C LED 0 ch 0+3）＋ `EpiCam v1.0.1.0`（全14モード実機検証）＋ `EpiCamAvs v1.0.0.7`（Windows 11 ネイティブ 3眼 AVStream：50 MP 工場出荷 QSC 補正付 / 16 MP / 12.5 MP / 4K 30fps / 1080p 60fps / 120fps プロファイル、8スレッド純整数 ISP、無発振 AE/AWB、3段階精密 AF、ネイティブフラッシュ＆トーチ連動） |
+| **USB-C PD / OTG・Qi・温度・PMIC GLINK** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | 独自 OSS `EpiPmicGlink v1.0.0.1`（`qcpmicglink7325.sys` 完全互換置換）＋ `EpiPort v1.0.0.8`（カーネル間 `EpiFlash` 昇圧相互保護付）：27ch TSENS 温度・Qi 受信・5 W バッテリーシェア・実測 VBUS/IBUS・mA 直指定制限・UCSI PD/OTG 自動切替・50〜100% 上限・給電パススルー |
+| **3眼カメラ＆PM8350C フラッシュ** | [spacewar-camera](https://github.com/frost-1256/spacewar-camera) | 独自 OSS `EpiFlash v1.0.0.3`（PM8350C LED 0 ch 0+3・カーネル間 `EpiPort` 逆充電昇圧相互保護付）＋ `EpiCam v1.0.1.0`（全14モード実機検証）＋ `EpiCamAvs v1.0.0.7`（Windows 11 ネイティブ 3眼 AVStream：50 MP 工場出荷 QSC 補正付 / 16 MP / 12.5 MP / 4K 30fps / 1080p 60fps / 120fps プロファイル、8スレッド純整数 ISP、無発振 AE/AWB、3段階精密 AF、ネイティブフラッシュ＆トーチ連動） |
+| **統合コントロールセンター** | [spacewar-manager](https://github.com/frost-1256/spacewar-manager) | `Spacewar Manager v1.0.0.4`：7 タブ Nothing OS 統一アプリ＆全ドライバ診断（`23/23`）、PMIC 昇圧インターロック、共有 WASAPI 音声キャプチャ、60/90/120 Hz・DWM 再起動、1 トレイ／1 自動起動 |
 
 ---
 
@@ -68,9 +69,10 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 - **残タスク（`PLANNED`）**：任意での `qcbattminiclass`（`BattC`）OSS 置換、Windows Thermal Framework 連携（`TSENS` / `LMh`）。
 
 ### Tier 5 — Bluetooth・センサー・Glyph LED・ハプティクス・NFC・GNSS（`センサー＆Glyph＆ハプティクス PROVEN` / `その他 PLANNED`）
-- **Glyph LED（`PROVEN`、2026-12-27、[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.3`）**：Awinic AW21018（`0x20`、GPIO4/5 I2C＋GPIO18 EN）→ Windows VHF `LampArray`（動的ライティング）＋ `EpiGlyphStudio`（Raw 16ch・シーケンサー・バッテリーゲージ・帯域別 AGC 音楽ビジュアライザー）。
+- **Glyph LED（`PROVEN`、2026-12-28、[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.4`）**：Awinic AW21018（`0x20`、GPIO4/5 I2C＋GPIO18 EN）→ Windows VHF `LampArray`（動的ライティング・実機配線 `wiring=7` 同期済み）＋ `EpiGlyphStudio`（`v1.0.0.6`）。
 - **センサーハブ（`PROVEN`、2026-12-27、[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) `v1.0.0.1`）**：独自 OSS FastRPC `apps_std` ファイルサーバー（`EpiSensorRpc`）＋ QMI/SSC protobuf UMDF2 `SensorsCx`（`EpiSensors`）で加速度・ジャイロ・地磁気・照度・近接（360° 自動回転・自動輝度）を公開。
 - **ハプティクス（`PROVEN`、2026-12-27、[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) `v1.0.0.3`）**：SPMI Arbiter v5 経由の PM8350B HV Haptics（`0x3F0`/`0x3F1` EE0 ＋ 読み取り専用 `0x3F2` EE3）→ `EpiHaptics.sys` ＋ `EpiHapticsStudio`（画面タップ／打鍵振動、最大 30 回/秒音楽キック連動、`Vrms`・ウォッチドッグ保護）。
+- **ダブルタップで画面復帰（DT2W）＋近接センサー連携ポケット誤動作防止（`PLANNED`）**：`spacewar-ft3680` の画面消灯時に FocalTech `FT3680` 低電力ジェスチャ待機（`0xD0 = 0x01`、`0xD3` ジェスチャ ID 読出し）を有効化し、`EpiSensors` 近接センサーでポケット内誤復帰を抑止しつつ Windows 11 画面復帰を実現（`Spacewar Manager` に ON/OFF トグル搭載）。
 - **Bluetooth（`btqca` / HCI UART、`PLANNED`）**：QUPv3 UART 上の Linux `hci_qca` 相当 → Windows `BthMini` / `SerCx2`。
 - **NFC & GNSS（`PLANNED`）**：NFC は I2C NCI ドライバ、GNSS は QRTR 上の QMI `LOC` クライアント（`SensorsCx` / 位置情報）。
 
@@ -104,7 +106,7 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 
 ---
 
-## 5. 番外編・サイドアイデア
+## 5. 番外編・サイドプロジェクト（**達成済み `PROVEN`**）
 
-- **統合コントロールセンター（Lenovo Vantage 風オールインワンアプリ）**：`EpiPortStudio` / `EpiGlyphStudio` / `EpiHapticsStudio` および `EpiFlash`・`EpiCam`・表示リフレッシュレート（60/90/120 Hz）・センサー・ヘルスチェックを 1 本の Nothing 風モノクロ＋`#D71921` UI・単一トレイ常駐・単一自動起動へ統合（ダッシュボード＋電源/USB-C/温度グラフ・Glyph・ハプティクス・懐中電灯/カメラ・システム設定タブ）。
-- **Android 版 `EpiGlyphStudio`（LineageOS + KernelSU）**：`spacewar-glyph` の Windows 非依存 C++17 コア（`audio_analysis.hxx` / `engine.hxx` / `settings.hxx`）を NDK で流用し、Android の `/sys/class/leds/aw210xx_led` と音声キャプチャに繋いで同じ `HYPER SPLIT`・Raw 16ch・シーケンサー・無音時バッテリー表示を動かす。
+- **統合コントロールセンター（`PROVEN`、[spacewar-manager](https://github.com/frost-1256/spacewar-manager) `v1.0.0.4`）**：電源/温度・Glyph・ハプティクス・フラッシュ/カメラ・60/90/120 Hz 表示切替・DWM 再起動・PMIC 昇圧インターロック・23 項目ドライバ診断タブを 1 本の Nothing 風モノクロ＋`#D71921` UI・単一トレイ常駐・単一自動起動・共有 WASAPI 音声キャプチャへ統合。
+- **Android 版 `EpiGlyphStudio`（`PROVEN`、[spacewar-glyph-android](https://github.com/frost-1256/spacewar-glyph-android) `v2.0.2`）**：`spacewar-glyph` の C++17 コアを NDK 流用して LineageOS 24.0 + KernelSU（`/sys/class/leds/aw210xx_led`）へ移植、実機配線 `wiring=7`・ドットマトリクス OLED UI・Playback Capture＆`SCALING_MODE_AS_PLAYED` Visualizer 滑らか化まで実装・リリース済み。

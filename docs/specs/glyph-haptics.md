@@ -42,23 +42,23 @@ Both drivers (`spacewar-glyph` `v1.0.0.3` and `spacewar-haptics` `v1.0.0.3`) are
 - **Current formula:** `I_avg = (160 V / R_EXT) × (GCCR / 255) × (SL / 255) × (BR / 4096)`.
 - **Stock protection cap:** `GCCR` clamped to **`0xA0`** max; for every channel, `GCCR × SL <= 0xA0 × stock_SL` enforced even between register writes.
 
-### Per-Channel Retail `SL` Table (EVT/DVT/PVT) & 15-Zone `LampArray` Map
+### Per-Channel Retail `SL` Table (EVT/DVT/PVT) & 15-Zone `LampArray` Map (**LIVE `PROVEN`, `EpiGlyph v1.0.0.4` / `wiring=7`**)
 
 | Lamp | GDK Zone | CLI | Ch | LED | (x, y) mm | Retail `SL` | T0 `SL` |
 |---:|---|---|---:|---:|---|---:|---:|
 | 0 | A1 camera | `camera` | 6 | 7 | (13.7, 21.0) | **`0xE9`** | `0xB2` |
 | 1 | B1 diagonal | `diagonal` | 0 | 1 | (58.0, 18.5) | **`0x50`** | `0x44` |
-| 2 | C1 ring top-R | `ring1` | 1 | 2 | (56.4, 42.0) | **`0xBD`** | `0x90` |
-| 3 | C2 ring top-L | `ring2` | 2 | 3 | (18.2, 43.6) | **`0xBD`** | `0x90` |
-| 4 | C3 ring bot-L | `ring3` | 3 | 4 | (8.6, 103.2) | **`0xBF`** | `0xD6` |
-| 5 | C4 ring bot-R | `ring4` | 4 | 5 | (65.0, 107.3) | **`0xBF`** | `0x3E` |
+| 2 | C1 ring top-R | `ring1` | **3** | **4** | (56.4, 42.0) | **`0xBF`** | `0xD6` |
+| 3 | C2 ring top-L | `ring2` | **4** | **5** | (18.2, 43.6) | **`0xBF`** | `0x3E` |
+| 4 | C3 ring bot-L | `ring3` | **1** | **2** | (8.6, 103.2) | **`0xBD`** | `0x90` |
+| 5 | C4 ring bot-R | `ring4` | **2** | **3** | (65.0, 107.3) | **`0xBD`** | `0x90` |
 | 6 | E1 dot | `dot` | 15 | 16 | (37.9, 151.6) | **`0x07`** | `0x06` |
-| 7..14 | D1_1 (bot)..D1_8 (top) | `bar1`..`bar8` | `12,10,8,11,9,13,14,7` | `13,11,9,12,10,14,15,8` | x=37.9, y=145.7..129.5 | **`0x07`** | `0x06` |
+| 7..14 | D1_1 (bot)..D1_8 (top) | `bar1`..`bar8` | **`7,14,13,9,11,8,10,12`** | **`8,15,14,10,12,9,11,13`** | x=37.9, y=145.7..129.5 | **`0x07`** | `0x06` |
 | — | Red rec LED | `red` | 16 | 17 | below diagonal | **`0x2A`** | `0x46` |
 | — | Unpopulated | `ch5`, `ch17` | 5, 17 | 6, 18 | — | **`0x00`** | `0x00` |
 
 > [!NOTE]
-> White mask = `0x0FFDF`. Ring arc order C1–C4 and bar direction D1_1–D1_8 still warrant individual visual walk confirmation (`OPEN`).
+> White mask = `0x0FFDF`. Ring arc order C1–C4 and bar direction D1_1–D1_8 were live-confirmed by physical walk test on 2026-12-28 (`PROVEN`, `wiring=7`). Per-channel `SL` current limits remain indexed by physical AW21018 channel (`ch1/2=0xBD`, `ch3/4=0xBF`).
 
 ## A.3 HID `LampArray` & `\\.\EpiGlyph` IOCTLs (**PROVEN**)
 

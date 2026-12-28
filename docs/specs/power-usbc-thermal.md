@@ -2,9 +2,9 @@ English | [日本語](power-usbc-thermal.ja.md)
 
 # Power, Battery, USB-C PD/OTG, Wireless Charging & TSENS Thermal Specification
 
-Last updated: **2026-12-28** — Target: **Nothing Phone (1)** (`spacewar` / `SM7325`, `spacewar_adsp.mbn` + `EpiPort` `v1.0.0.4`).
+Last updated: **2026-12-28** — Target: **Nothing Phone (1)** (`spacewar` / `SM7325`, `spacewar_adsp.mbn` + `EpiPmicGlink v1.0.0.1` + `EpiPort v1.0.0.8`).
 
-Independent open-source reference based on reverse engineering. Battery telemetry, charge limit, hardware bypass charging, USB-PD contract, and automatic `UrsCx` OTG role switching are **PROVEN** live; `STWLC38` wireless/reverse charging control and live `TSENS` MMIO reads are **STATIC / UNVERIFIED** (pending Stage 3).
+Independent open-source reference based on reverse engineering. `EpiPmicGlink` (`qcpmicglink7325` drop-in replacement), battery telemetry, charge limit, hardware bypass charging, direct mA current limit, USB-PD contract, automatic `UrsCx` OTG role switching, `STWLC38` Qi wireless RX & 5 W reverse charging, all 27ch `TSENS` reads, and kernel-level PMIC boost mutual protection with `EpiFlash 1.0.0.3` are all **PROVEN** live on real hardware.
 
 ---
 
@@ -126,7 +126,10 @@ From `qti_battery_charger.c` (`CONFIG_STWLC38_FW`, owner **`0x800A`**). Live pro
 - **`usb_property_id` (`0x32`/`0x33`):** `0` `ONLINE`, `1` `VOLT_NOW`, `2` `VOLT_MAX`, `3` `CURR_NOW`, `4` `CURR_MAX`, `5` `INPUT_CURR_LIMIT`, `6` `TYPE`, `7` `ADAP_TYPE`, `8` `MOISTURE_DET_EN`, `9` `MOISTURE_DET_STS`, `10` `TEMP`, `11` `REAL_TYPE`, `12` `TYPEC_COMPLIANT`, `13` `SCOPE`, `14` `CONNECTOR_TYPE`, `15` `CHARGE_PUMP_ENABLE`, `16` `CC_ORIENTATION`, `17` `CHARGE_ENABLE`, `18` `SLOWCHARGE_ENABLE`, `19` `CHARGE_POWER`.
 - **`wireless_property_id` (`0x34`/`0x35`, `CONFIG_STWLC38_FW`):** `0` `WLS_ONLINE`, `1` `WLS_VOLT_NOW`, `2` `WLS_VOLT_MAX`, `3` `WLS_CURR_NOW`, `4` `WLS_CURR_MAX`, `5` `WLS_TYPE`, **`6` `WLS_BOOST_EN`**, `7` `WLS_VOLT_TX`, `8` `WLS_CURR_TX`, `9` `WLS_ST38_REG`, `10` `WLS_ST38_DATA`, **`11` `WLS_REVERSE_STATUS`**, `12` `WLS_REVERSE_FOD`, **`13` `WLS_ST38_EN`**.
 
-**`EpiPort` reverse-charging safety guards:** Allow ON only at `>=25%` / `>=3650 mV`; auto-STOP below **`20%` / `3600 mV`**, battery `>45.0 °C`, or SoC `>85.0 °C`.
+**`EpiPort 1.0.0.8` reverse-charging safety guards (`PROVEN`):**
+- Allow ON only at `>=25%` / `>=3650 mV`; auto-STOP below **`20%` / `3600 mV`**, battery `>45.0 °C`, SoC `>85.0 °C`, USB power (`VBUS >= 1000 mV`), wireless RX charger, or suspend.
+- **PMIC boost mutual interlock (`EpiPort 1.0.0.8` ↔ `EpiFlash 1.0.0.3`):** Running 5 W reverse wireless charging simultaneously with the rear LED boost (up to 300 mA) can trip an instant PMIC hardware reset (`BugcheckCode = 0`). Before/after enabling reverse charging and on periodic ticks (strictly at `PASSIVE_LEVEL` outside wait locks), `EpiPort` queries `\Device\EpiFlash` (optional peer) and refuses/stops reverse charging (`EPIPORT_REVERSE_FLASH = 10`) whenever the LED is lit.
+- **Physical cable warning:** Physically plugging in a USB-PD charger while reverse charging is active can cut power within milliseconds; always switch Battery Share OFF before plugging in a charger (`Spacewar Manager` displays a red banner and enforces UI + worker interlocks).
 
 ---
 
@@ -178,6 +181,6 @@ Two `qcom,tsens26xx` controllers (`ver_major=2, ver_minor=6`, all **27 channels 
 
 ---
 
-## 7. `\\.\EpiPort` IOCTLs (`v5`, `CTL_CODE(0x8E64, 0x800 + fn, METHOD_BUFFERED, access)`)
+## 7. `\\.\EpiPort` IOCTLs (`v7`, `CTL_CODE(0x8E64, 0x800 + fn, METHOD_BUFFERED, access)`)
 
-`0` `PROBE` (read-only), `1` `STATUS`, `2` `SET_CHARGE` (`NORMAL=0`, `LIMIT=1`, `BYPASS=2`), `3` `SET_ROLE` (`DEFAULT=0`, `AUTO=1`, `HOST=2`, `DEVICE=3`), `4` `START_UCSI`, `5` `THERMAL` (read-only TSENS), `6` `WLS_PROBE` (`PMIC_LOGS_ADSP_APPS`), `7` `SET_REVERSE` (`ULONG 0/1`).
+`0` `PROBE` (read-only), `1` `STATUS` (`236 B`, including `EPIPORT_REVERSE_FLASH = 10`), `2` `SET_CHARGE` (`NORMAL=0`, `LIMIT=1`, `BYPASS=2`, `MaxCurrentMa 500..6500`), `3` `SET_ROLE` (`DEFAULT=0`, `AUTO=1`, `HOST=2`, `DEVICE=3`), `4` `START_UCSI`, `5` `THERMAL` (read-only TSENS), `6` `WLS_PROBE` (`PMIC_LOGS_ADSP_APPS`), `7` `SET_REVERSE` (`ULONG 0/1`).
