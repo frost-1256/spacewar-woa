@@ -89,10 +89,23 @@
 - **解決済 `BugCheck 0x0A` QMI mutex 競合（**PROVEN**）：** RVA **`0x4B214`** が未初期化 QMI mutex (`image + 0x76568`, SSDD `QCOM0A20` 登録 `0xB3C50 → 0x4B6C8 → 0x48210` で初期化) で待機。
   - **修正（DSDT `v35+`）：** `WPSS._DEP = { \_SB.SSDD }`、`ADSP._DEP = { PEP0, PILC, GLNK, IPC0, RPEN, SSDD, TFTP, PDSR }`（未導入 `ARPC` 除外）。純正再結合 **`spacewar_adsp.mbn`**＋`battmgr.jsn` (`charger_pd`)＋`ADSP\Interfaces = {PIL_TZ, GLINK}` でコールドブート充電表示完了。
 
-### 3.3 `qci2c7325.sys`（`ACPI\QCOM0A10`, **`Start=4` 維持必須**）
+### 3.3 QUPv3 GENI バス（`qci2c` / `qcspi` / `qcuart` / `qcGPI`）と TZ・ファームウェア権限（**STATIC / PROVEN**）
 
-- **`_UID`（1 始まり）** で `BSRC_I2CR.bin` / `BSRC_ICRS.bin` を選択（`2, 4, 9, 10, 11`）。
-- **リスク根拠：** `PrepareHardware` (`0x38A0`) が `Shared` バス `I2C2` (`0x984000`, `qcom,critical-devices`/DP-AUX `FSA4480`) に対しても無条件に **`GENI_IF_DISABLE_RO` (`+0x64`)** を読み、`2000 ms` S0 アイドル D3 でクロック/BUSARB を落とし、GPI も QUP 番号フィルタなしで先頭を開く。有効化すると `WHEA 0x124`。
+- **Spacewar の有効 QUPv3 Serial Engine 一覧**（QUP0 wrapper `0x009C0000` / GPI `0x00900000`、QUP1 wrapper `0x00AC0000` / GPI `0x00A00000`、SE ストライド `0x4000`；`QUP1 SE6` `0x00A98000` は Goodix 指紋のため対象外）：
+
+| Wrapper.SE | SE MMIO | SPI → GSI | GCC ID | GPIO (`FUNC=1`) | ACPI / ドライバ（実機状態） | 接続デバイス・備考 |
+|---|---|---|---|---|---|---|
+| `0.1` (SE 1) | `0x00984000` | `602 → 634` | `0x46` | 4, 5 | `QCOM0A10\2` `I2C2` (`qci2c` `Start=4`) | **AW21018** (`0x20`, Glyph), **FSA4480** (`0x42`, DP-AUX), PM8008, RTC6226（`qcom,shared` + GCC critical；GPIO18 が EN/FM-INT 兼用） |
+| `0.2` (SE 2) | `0x00988000` | `603 → 635` | `0x48` | 8, 9 | DSDT 非記載（APPS 専用） | **TFA9873** (`0x34`/`0x35`, ステレオアンプ, reset GPIO101) — 最初の独立ハードウェア I²C 検証に最適 |
+| `1.1` (SE 9) | `0x00A84000` | `354 → 386` | `0x58` | 36, 37 | `QCOM0A10\A` `IC10` (`qci2c` `Start=4`) | **sn-nci** (`0x28`, NFC `NFCD`；DT 1 MHz / DSDT 400 kHz；IRQ41, VEN38, FIRM40, CLKREQ39) |
+| `1.5` (SE 13) | `0x00A94000` | `358 → 390` | `0x60` | 52–55 | `QCOM0A0E\E` `SP14` (`qcspi` `OK`) | **FT3680** タッチ SPI（6 MHz；`IOCTL_SPB_FULL_DUPLEX`＋`EXECUTE_SEQUENCE` フォールバック） |
+| `0.5` (SE 5) | `0x00994000` | `606 → 638` | `0x4E` | 22, 23 | `QCOM0A16\6` `UARD` (`qcuart` `OK`) | Debug UART（2-wire） |
+| `0.7` (SE 7) | `0x0099C000` | `608 → 640` | `0x52` | 28–31 | `QCOM0A16\8` `UAR8` (`qcuart` `OK`) | **WCN6750 Bluetooth HCI UART**（`BTH0` = `QCOM0A6B` は `UAR8` の子、4-wire、115.2k → 3.2 Mbps） |
+
+- **GCC クロック投票バンク（`0x00152008` = `GCC + 0x52008`）：** 対象 6 SE と wrapper の `m-ahb`/`s-ahb`/`core`/`core-2x` が単一 APCS 投票レジスタ **`0x00152008`** に集約（Goodix `1.6` のみ `0x00152000` bit 13）。保守的合成マスク：`0.1 = 0x0BC0`、`0.2 = 0x13C0`、`1.1 = 0xBC0000`、`1.5 = 0x083C0000`、`0.5 = 0x83C0`、`0.7 = 0x203C0`。SE MMIO 読出前に `CBCR` `CLK_OFF` (bit 31) と DFS（`CMD + 0x14` bit 0, レベル `[4:1]`）の確認が必須。
+- **OTA `tz` / `devcfg` / `qupfw` 権限解析（**STATIC**）：** `tz` (`+0x139820`) の `qupv3_se_hw` が全 6 SE と一致し、`qupfw` に I²C (`3`) / SPI (`1`) / UART (`2`) ペイロードを収録。`devcfg` の `qupv3_perms`（`0x9DAC`、`gpii_perms`）では I²C 3 SE（`1, 2, 9`）が共通タプル `(idx, 3, 0, 3)`、UART が `(5,2,0,3)` / `(7,18,0,3)`、SPI（`13, 14`）が `(idx, 1, 2, 3)`。実機では `QCOM0A88\0..1`（`qcGPI`, GUID `{8574a19c-c3c0-4818-9c71-175657a5a9bc}`）が両方 `Status=OK` 稼働中。FIFO 対 GPI-DMA の実効モードは実機 `+0x64`（`GENI_IF_FIFO_DISABLE_RO`）bit 0 で確定する。
+- **Bluetooth 独自 `qcuart` IOCTL（**STATIC**、`SerCx2` 置換の必須要件）：** `qcbtfmuart_hsp7325.sys` は `ntddser.h` 外のプライベート IOCTL **`0x001B00CC`**（func 51, `UART_CLOCKS OFF`, `+0x1354` クリア, 状態 `8`）と **`0x001B00D0`**（func 52, `UART_CLOCKS ON`, `+0x1354=1`, 状態 `1`）を `qcuart7325.sys` に直接発行する（`0x001B00C8` func 50 も存在）。標準 `SerCx2` のみでは BT 電源管理が破綻する。
+- **`qci2c7325.sys`（`ACPI\QCOM0A10`, `Start=4` 維持必須）：** 1 始まり `_UID`（`2, 4, 9, 10, 11`；うち `I2C4`/`I2C9`/`IC11` = `0.3`/`1.0`/`1.2` は DTS 無効）で `BSRC_I2CR/ICRS.bin` を選択。`PrepareHardware` (`0x38A0`) が無条件に `+0x64` を読み、2000 ms S0 アイドル D3 でクロック/BUSARB を落とし、QUP 番号フィルタなしで先頭 GPI を開くため有効化すると `WHEA 0x124`。ハードウェア GENI I²C 化により AW21018 の 16〜18ch 更新は 10〜40 ms ビジーウェイトから **`765–877.5 µs`（400 kHz）** に短縮見込み。
 
 ---
 

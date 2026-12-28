@@ -90,10 +90,23 @@ Hard-coded in `.data` table `0x1401C0AE8 → 0x1401D1030` (mapped `RW|NOCACHE` a
 - **Resolved `BugCheck 0x0A` QMI mutex race (**PROVEN**):** Call RVA **`0x4B214`** waits on uninitialized QMI mutex at `image + 0x76568` (initialized only on SSDD `QCOM0A20` registration `0xB3C50 → 0x4B6C8 → 0x48210`).
   - **Fix (DSDT `v35+`):** `WPSS._DEP = { \_SB.SSDD }`; `ADSP._DEP = { PEP0, PILC, GLNK, IPC0, RPEN, SSDD, TFTP, PDSR }` (omit uninstalled `ARPC`). Paired with Nothing's stock reassembled **`spacewar_adsp.mbn`** (`adsp.mdt` + `adsp.b00..b36` from stock `modem.img`), `battmgr.jsn` (`charger_pd`), and `ADSP\Interfaces = {PIL_TZ, GLINK}` → cold-boot battery works cleanly!
 
-### 3.3 `qci2c7325.sys` (`ACPI\QCOM0A10`, **Keep `Start=4`!**)
+### 3.3 QUPv3 GENI Buses (`qci2c`, `qcspi`, `qcuart`, `qcGPI`) & TZ/Firmware Permissions (**STATIC / PROVEN**)
 
-- Dispatches `BSRC_I2CR.bin` / `BSRC_ICRS.bin` by **1-based `_UID`** (`2, 4, 9, 10, 11`).
-- **Root risk:** In `PrepareHardware` (`0x38A0`), unconditionally reads **`GENI_IF_DISABLE_RO` (`+0x64`)** even on `Shared` `I2C2` (`0x984000`, flagged `qcom,critical-devices` / DP-AUX `FSA4480`), uses a `2000 ms` S0-idle D3 timeout that tears down clocks/BUSARB, and picks the **first** GPI interface (`{8574a19c-c3c0-4818-9c71-175657a5a9bc}`) without filtering by QUP number. Enabling `qci2c7325` triggers `WHEA 0x124`.
+- **Active Spacewar QUPv3 Serial Engines** (QUP0 wrapper `0x009C0000` / GPI `0x00900000`, QUP1 wrapper `0x00AC0000` / GPI `0x00A00000`, SE stride `0x4000`; `QUP1 SE6` `0x00A98000` is Goodix fingerprint — do not touch):
+
+| Wrapper.SE | SE MMIO | SPI → GSI | GCC ID | GPIOs (`FUNC=1`) | ACPI / Driver (`Status` live) | Peripherals & Notes |
+|---|---|---|---|---|---|---|
+| `0.1` (SE 1) | `0x00984000` | `602 → 634` | `0x46` | 4, 5 | `QCOM0A10\2` `I2C2` (`qci2c` `Start=4`) | **AW21018** (`0x20`, Glyph), **FSA4480** (`0x42`, DP-AUX), PM8008, RTC6226 (`qcom,shared` + GCC critical; GPIO18 shared EN/FM-INT) |
+| `0.2` (SE 2) | `0x00988000` | `603 → 635` | `0x48` | 8, 9 | Absent in DSDT (APPS dedicated) | **TFA9873** (`0x34`/`0x35`, stereo amps, reset GPIO101) — best isolated first hardware I²C target |
+| `1.1` (SE 9) | `0x00A84000` | `354 → 386` | `0x58` | 36, 37 | `QCOM0A10\A` `IC10` (`qci2c` `Start=4`) | **sn-nci** (`0x28`, NFC `NFCD`; 1 MHz DT / 400 kHz DSDT; IRQ41, VEN38, FIRM40, CLKREQ39) |
+| `1.5` (SE 13) | `0x00A94000` | `358 → 390` | `0x60` | 52–55 | `QCOM0A0E\E` `SP14` (`qcspi` `OK`) | **FT3680** Touch SPI (6 MHz; `IOCTL_SPB_FULL_DUPLEX` + `EXECUTE_SEQUENCE` fallback) |
+| `0.5` (SE 5) | `0x00994000` | `606 → 638` | `0x4E` | 22, 23 | `QCOM0A16\6` `UARD` (`qcuart` `OK`) | Debug UART (2-wire) |
+| `0.7` (SE 7) | `0x0099C000` | `608 → 640` | `0x52` | 28–31 | `QCOM0A16\8` `UAR8` (`qcuart` `OK`) | **WCN6750 Bluetooth HCI UART** (`BTH0` = `QCOM0A6B` child of `UAR8`, 4-wire, 115.2k → 3.2 Mbps) |
+
+- **GCC Clock Vote Bank (`0x00152008` = `GCC + 0x52008`):** All 6 active SEs and their wrapper `m-ahb` / `s-ahb` / `core` / `core-2x` branches share APCS vote register **`0x00152008`** (Goodix `1.6` is separate at `0x00152000` bit 13). Conservative combined vote masks at `0x00152008`: `0.1 = 0x0BC0`, `0.2 = 0x13C0`, `1.1 = 0xBC0000`, `1.5 = 0x083C0000`, `0.5 = 0x83C0`, `0.7 = 0x203C0`. Verify `CBCR` `CLK_OFF` (bit 31) and DFS (`CMD + 0x14` bit 0, active level `[4:1]`) before any SE MMIO read.
+- **OTA `tz` / `devcfg` / `qupfw` Permissions (**STATIC**):** `tz` (`+0x139820`) holds `qupv3_se_hw` matching all 6 SEs; `qupfw` carries I²C (`3`), SPI (`1`), and UART (`2`) SE payloads; `devcfg` (`qupv3_perms` table at `0x9DAC`, `gpii_perms`) gives matching 4×`u32` tuples across I²C SEs (`1, 2, 9` → `(idx, 3, 0, 3)`), UART (`5 → (5,2,0,3)`, `7 → (7,18,0,3)`), and SPI (`13, 14 → (idx, 1, 2, 3)`). Live phone confirms `QCOM0A88\0..1` (`qcGPI`) are both `Status=OK` (GUID `{8574a19c-c3c0-4818-9c71-175657a5a9bc}`); live `+0x64` (`GENI_IF_FIFO_DISABLE_RO`) bit 0 determines FIFO vs GPI-DMA mode per SE.
+- **Bluetooth Private `qcuart` IOCTLs (**STATIC**, critical for `SerCx2` replacement):** `qcbtfmuart_hsp7325.sys` issues two non-standard IOCTLs directly to `qcuart7325.sys` beyond `ntddser.h`: **`0x001B00CC`** (func 51, `UART_CLOCKS OFF`, clears `+0x1354`, passes state `8`) and **`0x001B00D0`** (func 52, `UART_CLOCKS ON`, sets `+0x1354 = 1`, passes state `1`), alongside `0x001B00C8` (func 50). Standard `SerCx2` IOCTLs alone cannot power-manage Bluetooth.
+- **`qci2c7325.sys` (`ACPI\QCOM0A10`, Keep `Start=4`!):** Dispatches `BSRC_I2CR.bin` / `BSRC_ICRS.bin` by 1-based `_UID` (`2, 4, 9, 10, 11`; note `I2C4`/`I2C9`/`IC11` = `0.3`/`1.0`/`1.2` are disabled in DTS). In `PrepareHardware` (`0x38A0`), unconditionally reads `GENI_IF_FIFO_DISABLE_RO` (`+0x64`), uses a `2000 ms` S0-idle D3 timeout that tears down clocks/BUSARB, and picks the **first** GPI interface without QUP filtering — enabling it triggers `WHEA 0x124`. Hardware GENI I²C cuts an AW21018 16–18ch burst from 10–40 ms CPU busy-wait down to **`765–877.5 µs` @ 400 kHz**.
 
 ---
 
