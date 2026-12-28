@@ -16,8 +16,9 @@
 | **Glyph LED** | 動作 | 独自 OSS **[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)**：15 ゾーン `LampArray`（動的ライティング）＋ `EpiGlyphStudio`（音楽連動・無音時バッテリー表示・トレイ自動起動） |
 | **センサー** | 動作 | 独自 OSS **[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)**：WinRT 6 センサー（加速度・ジャイロ・磁気・照度・近接・姿勢）＋ 360° 自動回転 |
 | **ハプティクス** | 動作 | 独自 OSS **[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)**：PM8350B 170 Hz LRA ＋ `EpiHapticsStudio`（タップ／打鍵・最大 30 hits/s 音楽連動） |
-| **バッテリー・Qi・USB-C** | 動作 | 独自 OSS **[spacewar-port](https://github.com/frost-1256/spacewar-port)**（`EpiPmicGlink`＋`EpiPort`＋`EpiPortStudio`）：`qcpmicglink` 互換 OSS 置換、27ch SoC TSENS 温度、Qi ワイヤレス充電（9 V）、5 W バッテリーシェア（逆充電）、USB 実測 VBUS/IBUS、mA 充電制限、80% 上限、給電パススルー、USB-C OTG 自動切替。Wi-Fi、Bluetooth、ボタン、UFS |
-| **カメラ＆フラッシュ** | 動作 | 独自 OSS **[spacewar-camera](https://github.com/frost-1256/spacewar-camera)**（`EpiFlash v1.0.0.2`＋`EpiCamAvs v1.0.0.7`＋`EpiCam v1.0.1.0`）：Windows 11 標準カメラ対応 3眼 AVStream（**50 MP QSC 補正付 / 16 MP / 12.5 MP / 4K 30fps / 1080p 60fps / 120fps プロファイル**）、3段階精密 AF（`AK7377`/`DW9800W`）、無発振 AE/AWB、PM8350C ネイティブフラッシュ＆トーチ連動 |
+| **バッテリー・Qi・USB-C** | 動作 | 独自 OSS **[spacewar-port](https://github.com/frost-1256/spacewar-port)**（`EpiPmicGlink`＋`EpiPort v1.0.0.8`）：`qcpmicglink` 互換 OSS 置換、27ch SoC TSENS 温度、Qi ワイヤレス充電（9 V）、5 W バッテリーシェア（逆充電・カーネル間フラッシュ昇圧相互保護付）、USB 実測 VBUS/IBUS、mA 充電制限、80% 上限、給電パススルー、USB-C OTG 自動切替。Wi-Fi、Bluetooth、ボタン、UFS |
+| **カメラ＆フラッシュ** | 動作 | 独自 OSS **[spacewar-camera](https://github.com/frost-1256/spacewar-camera)**（`EpiFlash v1.0.0.3`＋`EpiCamAvs v1.0.0.7`＋`EpiCam v1.0.1.0`）：Windows 11 標準カメラ対応 3眼 AVStream（**50 MP QSC 補正付 / 16 MP / 12.5 MP / 4K 30fps / 1080p 60fps / 120fps プロファイル**）、3段階精密 AF（`AK7377`/`DW9800W`）、無発振 AE/AWB、PM8350C ネイティブフラッシュ＆トーチ（カーネル間逆充電昇圧相互保護付） |
+| **統合コントロールセンター** | 動作 | **[spacewar-manager](https://github.com/frost-1256/spacewar-manager)**（`v1.0.0.3`）：電源・Glyph・ハプティクス・カメラ＆ライト・60/90/120 Hz・**全ドライバ診断（`23/23`）** を 1 アプリ／1 トレイ／1 自動起動に統合（PMIC 昇圧インターロック・共有オーディオキャプチャ搭載） |
 | **未動作** | — | 表示の深い待機／休止状態（Hibernate は OFF 推奨）、USB-C アナログヘッドセット、携帯モデム、GNSS、NFC。**指紋認証は対象外** |
 
 ## ドキュメント
@@ -48,6 +49,8 @@
 - [frost-1256/spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) — 独自 OSS PM8350B LRA ハプティクスドライバ＆ `EpiHapticsStudio`
 - [frost-1256/spacewar-port](https://github.com/frost-1256/spacewar-port) — 独自 OSS USB-C PD / OTG 自動切替・80% 充電上限・給電パススルードライバ＆ `EpiPortStudio`
 - [frost-1256/spacewar-camera](https://github.com/frost-1256/spacewar-camera) — 独自 OSS 3眼 AVStream カメラ（`EpiCamAvs` / `EpiCam`）＆ PM8350C フラッシュ／トーチドライバ（`EpiFlash`）
+- [frost-1256/spacewar-manager](https://github.com/frost-1256/spacewar-manager) — Windows 11 ARM64 統合コントロールセンター＆ドライバ診断アプリ（`Spacewar Manager`）
+- [frost-1256/spacewar-glyph-android](https://github.com/frost-1256/spacewar-glyph-android) — Android（LineageOS 24.0 + KernelSU）向け `EpiGlyphStudio` ARM64 移植版
 
 ## 範囲と注意
 
