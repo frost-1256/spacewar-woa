@@ -95,9 +95,9 @@
 
 | Wrapper.SE | SE MMIO | SPI → GSI | GCC ID | GPIO (`FUNC=1`) | ACPI / ドライバ（実機状態） | 接続デバイス・備考 |
 |---|---|---|---|---|---|---|
-| `0.1` (SE 1) | `0x00984000` | `602 → 634` | `0x46` | 4, 5 | `QCOM0A10\2` `I2C2` (`qci2c` `Start=4`) | **AW21018** (`0x20`, Glyph), **FSA4480** (`0x42`, DP-AUX), PM8008, RTC6226（`qcom,shared` + GCC critical；GPIO18 が EN/FM-INT 兼用） |
-| `0.2` (SE 2) | `0x00988000` | `603 → 635` | `0x48` | 8, 9 | DSDT 非記載（APPS 専用） | **TFA9873** (`0x34`/`0x35`, ステレオアンプ, reset GPIO101) — 最初の独立ハードウェア I²C 検証に最適 |
-| `1.1` (SE 9) | `0x00A84000` | `354 → 386` | `0x58` | 36, 37 | `QCOM0A10\A` `IC10` (`qci2c` `Start=4`) | **sn-nci** (`0x28`, NFC `NFCD`；DT 1 MHz / DSDT 400 kHz；IRQ41, VEN38, FIRM40, CLKREQ39) |
+| `0.1` (SE 1) | `0x00984000` | `602 → 634` | `0x46` | 4, 5 | `QCOM0A10\2` `I2C2` (**`EpiI2cSpb 1.0.0.1` `OK`**) | **AW21018** (`0x20`, Glyph), **FSA4480** (`0x42`, DP-AUX), PM8008, RTC6226（SpbCx＋GIC 634 `483 µs` **PROVEN**、ルート `EpiI2c 1.0.0.4` と `BusLock` 共存） |
+| `0.2` (SE 2) | `0x00988000` | `603 → 635` | `0x48` | 8, 9 | DSDT 非記載（`ROOT\SYSTEM\0005` **`EpiI2c 1.0.0.4` `OK`**） | **TFA9873** (`0x34`/`0x35`, ステレオアンプ, reset GPIO101；400 kHz GENI I²C **PROVEN**） |
+| `1.1` (SE 9) | `0x00A84000` | `354 → 386` | `0x58` | 36, 37 | `QCOM0A10\A` `IC10` (**`EpiI2cSpb 1.0.0.1` `OK`**) | **sn-nci** (`0x28`, NFC `NFCD`；SpbCx＋GIC 386 `408 µs` **PROVEN**） |
 | `1.5` (SE 13) | `0x00A94000` | `358 → 390` | `0x60` | 52–55 | `QCOM0A0E\E` `SP14` (`qcspi` `OK`) | **FT3680** タッチ SPI（6 MHz；`IOCTL_SPB_FULL_DUPLEX`＋`EXECUTE_SEQUENCE` フォールバック） |
 | `0.5` (SE 5) | `0x00994000` | `606 → 638` | `0x4E` | 22, 23 | `QCOM0A16\6` `UARD` (**`EpiUart 1.0.0.5` `OK`**) | Debug UART（2-wire；`115.2k`/`3.0`/`3.2 Mbps` 64 KiB ループバック＋`clock-cycle` **PROVEN**） |
 | `0.7` (SE 7) | `0x0099C000` | `608 → 640` | `0x52` | 28–31 | `QCOM0A16\8` `UAR8` (**`EpiUart 1.0.0.5` `OK`**) | **WCN6750 Bluetooth HCI UART**（`BTH0` = `QCOM0A6B` 子デバイス、4-wire、FW ロード＋BLE HID 列挙 **PROVEN**） |

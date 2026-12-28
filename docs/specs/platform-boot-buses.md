@@ -96,9 +96,9 @@ Hard-coded in `.data` table `0x1401C0AE8 → 0x1401D1030` (mapped `RW|NOCACHE` a
 
 | Wrapper.SE | SE MMIO | SPI → GSI | GCC ID | GPIOs (`FUNC=1`) | ACPI / Driver (`Status` live) | Peripherals & Notes |
 |---|---|---|---|---|---|---|
-| `0.1` (SE 1) | `0x00984000` | `602 → 634` | `0x46` | 4, 5 | `QCOM0A10\2` `I2C2` (`qci2c` `Start=4`) | **AW21018** (`0x20`, Glyph), **FSA4480** (`0x42`, DP-AUX), PM8008, RTC6226 (`qcom,shared` + GCC critical; GPIO18 shared EN/FM-INT) |
-| `0.2` (SE 2) | `0x00988000` | `603 → 635` | `0x48` | 8, 9 | Absent in DSDT (APPS dedicated) | **TFA9873** (`0x34`/`0x35`, stereo amps, reset GPIO101) — best isolated first hardware I²C target |
-| `1.1` (SE 9) | `0x00A84000` | `354 → 386` | `0x58` | 36, 37 | `QCOM0A10\A` `IC10` (`qci2c` `Start=4`) | **sn-nci** (`0x28`, NFC `NFCD`; 1 MHz DT / 400 kHz DSDT; IRQ41, VEN38, FIRM40, CLKREQ39) |
+| `0.1` (SE 1) | `0x00984000` | `602 → 634` | `0x46` | 4, 5 | `QCOM0A10\2` `I2C2` (**`EpiI2cSpb 1.0.0.1` `OK`**) | **AW21018** (`0x20`, Glyph), **FSA4480** (`0x42`, DP-AUX), PM8008, RTC6226 (**PROVEN** SpbCx + GIC 634 `483 µs`, coexisting with root `EpiI2c 1.0.0.4` via `BusLock`) |
+| `0.2` (SE 2) | `0x00988000` | `603 → 635` | `0x48` | 8, 9 | Absent in DSDT (`ROOT\SYSTEM\0005` **`EpiI2c 1.0.0.4` `OK`**) | **TFA9873** (`0x34`/`0x35`, stereo amps, reset GPIO101; **PROVEN** 400 kHz GENI I²C) |
+| `1.1` (SE 9) | `0x00A84000` | `354 → 386` | `0x58` | 36, 37 | `QCOM0A10\A` `IC10` (**`EpiI2cSpb 1.0.0.1` `OK`**) | **sn-nci** (`0x28`, NFC `NFCD`; **PROVEN** SpbCx + GIC 386 `408 µs`) |
 | `1.5` (SE 13) | `0x00A94000` | `358 → 390` | `0x60` | 52–55 | `QCOM0A0E\E` `SP14` (`qcspi` `OK`) | **FT3680** Touch SPI (6 MHz; `IOCTL_SPB_FULL_DUPLEX` + `EXECUTE_SEQUENCE` fallback) |
 | `0.5` (SE 5) | `0x00994000` | `606 → 638` | `0x4E` | 22, 23 | `QCOM0A16\6` `UARD` (**`EpiUart 1.0.0.5` `OK`**) | Debug UART (2-wire; **PROVEN** 64 KiB loopback @ `115.2k`/`3.0`/`3.2 Mbps` + `clock-cycle`) |
 | `0.7` (SE 7) | `0x0099C000` | `608 → 640` | `0x52` | 28–31 | `QCOM0A16\8` `UAR8` (**`EpiUart 1.0.0.5` `OK`**) | **WCN6750 Bluetooth HCI UART** (`BTH0` = `QCOM0A6B` child, 4-wire, **PROVEN** FW download + BLE HID enumeration) |
