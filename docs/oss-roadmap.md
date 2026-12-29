@@ -40,7 +40,7 @@ Everything running on the **Windows ARM64 host OS** (kernel drivers, bus drivers
 
 ## 3. Dependency-Ordered OSS Replacement Ladder
 
-Building from the bottom up removes proprietary dependencies layer by layer so each subsystem unlocks the next.
+Building from the bottom up removes proprietary dependencies layer by layer so each subsystem unlocks the next. Detailed implementation-grade `PLANNED` / `STATIC` design specifications for all remaining tiers (Tiers 1–9 plus SMMU/USB/UCSI and `QcTrEE` ABI) are archived in **[docs/specs/planned/](specs/planned/README.md)**.
 
 ### Tier 1 — Internal Audio & Microphone (`Stage 1 & Full-Duplex Mic PROVEN` / `Multi-Mic & Headset IN PROGRESS / PLANNED`)
 - **Replaces:** `qcadcm7325` (incompatible GPR vs stock APR ADSP), `qcaucd7325`, `qcaudminiport7325`, `qcslimbus7325`, missing TFA9873 amp driver.
@@ -95,6 +95,14 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 - D3D11 FL 11_1 + Turnip Sparse VMA.
 - `W-7b-2`: PoFx F1 / MDSS GDSC power collapse + full cold DSI/MDP/RM692E5 re-init (deep standby DRIPS).
 - Phase 5 (`M5`): Native WDDM D3D12 UMD (`epiumd12_vk.dll` / `OpenAdapter12` + `dxil-spirv`).
+
+### Tier 9 — Final Boss Tier: Windows PEP (`qcpep7325.sys` Full OSS Replacement, `PLANNED`)
+- **Target:** `qcpep7325.sys` (`Start=0` boot-critical SoC power, clock, and interconnect coordinator).
+- **Subsystems (all register/protocol specs documented in mainline Linux `sm7325` / `sc7280`):**
+  1. **Clock trees & PLLs** (GCC / DISPCC / GPUCC / CAMCC / VIDEOCC) + **GDSC power domains**.
+  2. **RPMh (CMD-DB / RSC / BCS / VRM)** voltage/regulator voting (CX / MX / EBI / PMIC) and **ICB / NoC interconnect bandwidth voting (`BUSARB`)**.
+  3. **CPU idle (PSCI / LPM / cluster collapse / CPPC DVFS)** integrated with Windows `PoFx` and Modern Standby (DRIPS).
+  4. **Staged rollout:** Undertake after Tier 1–7 drivers are open-sourced (minimizing proprietary private PEP contracts); boot a minimal OSS PEP first (clocks + GDSCs + RPMh + ICB + basic PSCI idle), then layer deep LPM/DRIPS power savings on top.
 
 ---
 

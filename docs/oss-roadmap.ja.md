@@ -40,7 +40,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 
 ## 3. 依存関係順・完全 OSS 書き直しラダー
 
-下の土台から順に書き直すことで、プロプラドライバ依存をドミノ倒しで取り除ける構成になっている。
+下の土台から順に書き直すことで、プロプラドライバ依存をドミノ倒しで取り除ける構成になっている。未実装ティア（Tier 1〜9・SMMU/USB/UCSI・`QcTrEE` ABI）の実装着手レベルの詳細設計書（`PLANNED` / `STATIC`、全 12 本）は **[docs/specs/planned/](specs/planned/README.ja.md)** にまとめている。
 
 ### Tier 1 — 内蔵オーディオ / マイク（`第 1 段階＆フルデュプレックスマイク PROVEN` / `マルチマイク＆ヘッドセット IN PROGRESS・PLANNED`）
 - **置換対象**：`qcadcm7325`（純正 APR ADSP と非互換の GPR ドライバ）/ `qcaucd7325` / `qcaudminiport7325` / `qcslimbus7325` ＋ 未実装の TFA9873 アンプドライバ。
@@ -95,6 +95,14 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 - D3D11 FL 11_1 拡張 ＋ Turnip Sparse VMA。
 - `W-7b-2`：PoFx F1 / MDSS GDSC 完全遮断 → コールド DSI/MDP/RM692E5 フル再初期化（深い待機省電力 DRIPS）。
 - Phase 5（`M5`）：ネイティブ WDDM D3D12 UMD（`epiumd12_vk.dll` / `OpenAdapter12` + `dxil-spirv`）。
+
+### Tier 9 — 最終ボス枠：Windows PEP（`qcpep7325.sys` 完全 OSS 置換、`PLANNED`）
+- **置換対象**：`qcpep7325.sys`（`Start=0` ブート必須、SoC 全体のクロック・電源・バス総司令塔）。
+- **構成要素（すべて Linux メインライン `sm7325` / `sc7280` に仕様あり）**：
+  1. **クロックツリー＆PLL**（GCC / DISPCC / GPUCC / CAMCC / VIDEOCC）＋ **GDSC 電源ドメイン**。
+  2. **RPMh（CMD-DB / RSC / BCS / VRM）** による CX / MX / EBI / PMIC 電圧投票、および **ICB / NoC インターコネクト帯域投票（`BUSARB`）**。
+  3. **CPU アイドル（PSCI / LPM / クラスタ電源遮断 / CPPC DVFS）** と Windows `PoFx` / Modern Standby（DRIPS）統合。
+  4. **段階的移行**：Tier 1〜7 のドライバ群が OSS 化して純正専用のプライベート PEP 契約への依存が減った後、まず「クロック＋GDSC＋RPMh＋ICB＋最小 PSCI アイドル」で安全にブート可能な最小 OSS PEP を立ち上げ、その上に深い省電力（LPM / DRIPS）を積み上げる。
 
 ---
 

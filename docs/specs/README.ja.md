@@ -17,6 +17,7 @@
 | **[power-usbc-thermal.ja.md](power-usbc-thermal.ja.md)** | PMIC GLINK（`PMIC_RTR_ADSP_APPS` / `PMIC_LOGS_ADSP_APPS`）、`qcpmicglink7325.sys` IOCTL ＆罠、`spacewar_adsp.mbn` 電力符号反転、UCSI 1.x メールボックス、`UrsCx` OTG ロール切替、`STWLC38` Qi RX / 逆給電、TSENS v2.6（全 27 ch） | バッテリー/PD/OTG/上限/バイパス **PROVEN**；`STWLC38` ＆ TSENS 実機読み出し **STATIC/未検証** |
 | **[platform-boot-buses.ja.md](platform-boot-buses.ja.md)** | 純正 `abl`/`xbl`/`xbl_config`、単体 Das U-Boot `boot_<slot>`、`qcpep`/`apps_rsc` DRV2/`cmd-db`/`qcabd`/`qcppx`、`qcglink`/`qcspmi`/`qcpil`/`qcsubsys`/`qci2c`、UFS 3.x、DSDT `v36` 未割当 42 ノード、Windows 固有注意点（`0x124`/`0x10E`/`COL01`/`0x10D`） | U-Boot/UFS/ADSP/`0x124` **PROVEN**；`qcpep`/XBL/ABL 内部 **STATIC** |
 | **[touch-connectivity-camera.ja.md](touch-connectivity-camera.ja.md)** | `spacewar-ft3680`（6 MHz SPB SPI＋`GpioInt`）、WCN6750 Wi-Fi（`sarv2-allow`, `fwVersion=00816`）＆ BT (`BTH0`)、3 眼カメラ/CCI/CSIPHY/PM8350C フラッシュ、NFC（`nq@28`/`st21nfc`）、Venus (`PAS 9`) | タッチ/Wi-Fi/BT **PROVEN**；カメラ/フラッシュ/NFC/Venus **STATIC/未検証** |
+| **[planned/](planned/README.ja.md)** | Tier 1〜9 の独自 OSS ドライバ実装向け詳細設計書 12 本（ヘッドセット/Batt/Thermal、GPIO/SPMI、SMMU/USB/UCSI、IPC/PIL/QRTR、BT/NFC/GNSS、Venus/CDSP、UDFPS/`QcTrEE`、Wi-Fi `ath11k`、Modem/VoLTE、Akatsuki Tier 8、`EpiPep`） | **PLANNED** / **STATIC**（全 12 本） |
 
 ## 根拠ステータスラベル
 
