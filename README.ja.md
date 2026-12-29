@@ -4,13 +4,13 @@
 
 **Nothing Phone (1)**（`A063` / `spacewar` / Snapdragon 778G `SM7325`）で **Windows 11 ARM64 (22H2)** を動かすためのドキュメント・パッチ仕様・補助ツール集です。
 
-## 現状まとめ（2026-12-29）
+## 現状まとめ（2026-12-30）
 
 | 項目 | 状態 | 概要 |
 |---|---|---|
 | **デュアルブート** | 動作 | 単体 **Das U-Boot** メニューから Android（LineageOS 24.0）と Windows 11 を起動（[手順](docs/uboot-multiboot.ja.md)） |
 | **UEFI / CPU** | 動作 | 全 8 コア稼働、Silicium BGRT ロゴ付きサイレント UEFI 起動（`Mu-Silicium` `main` / DSDT `v36`） |
-| **表示・GPU** | 動作 | OSS **[Akatsuki](https://github.com/frost-1256/akatsuki)**（`v20.0.2.209`）：60/90/120 Hz DWM、D3D11 FL 11_1（45/45・720 ms・Chrome/Electron 向け最適化済）、OS 全体 Vulkan 1.3 ICD/WSI＋Sparse VMA＋HW PRR（`prr=1`・4/4）＋Turnip 遅延ゾンビ BO キュー、D3D12 SM 6.0（`vkd3d-proton v3.2`＆Windows 11 標準 `d3d12.dll` ネイティブ `epiumd12_vk.dll` `--all`）、動的マルチ SoC/パネルプロファイル、輝度調整、OLED 消灯復帰、**W-7b-2 常時＆時間差（`EpiDeepStandbyDelaySec`）PoFx F1 MDSS GDSC 電源断→R1〜R7 コールド復帰→GPU/W-4b 自動復帰**、**W-5a CB0 自動 Warm Restart 復旧** |
+| **表示・GPU** | 動作 | OSS **[Akatsuki](https://github.com/frost-1256/akatsuki)**（`v20.0.2.209`＋FL 12.0 UMD）：60/90/120 Hz DWM、**D3D11＋Windows 11 標準 `d3d12.dll` ネイティブ Feature Level 12.0**（`epiumd_vk.dll`＋`epiumd12_vk.dll`、タスクマネージャー `DirectX 12 (FL 12.0)`・`dxdiag` `DDI Version: 12` / `Feature Levels: 12_0,...`、Tiled Resources Tier 2＋HW PRR＋`TypedUAVLoadAdditionalFormats`、Chrome/Electron 向け最適化済）、OS 全体 Vulkan 1.3 ICD/WSI＋Sparse VMA＋HW PRR（`prr=1`・4/4）＋Turnip 遅延ゾンビ BO キュー、`vkd3d-proton v3.2`、動的マルチ SoC/パネルプロファイル、輝度調整、OLED 消灯復帰、**W-7b-2 常時＆時間差（`EpiDeepStandbyDelaySec`）PoFx F1 MDSS GDSC 電源断→R1〜R7 コールド復帰→GPU/W-4b 自動復帰**、**W-5a CB0 自動 Warm Restart 復旧** |
 | **QUPv3 バス** | 動作 | 独自 OSS **[spacewar-qup](https://github.com/frost-1256/spacewar-qup)**（`EpiI2c` / `EpiI2cSpb` / `EpiUart` / `EpiGpi` / `EpiSpi`）：純正 `qci2c` / `qcuart` / `qcgpi` / `qcspi` を完全置換・削除 |
 | **タッチ** | 動作 | **[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)**（`v24.0.0.8`）：10 点マルチタッチ対応、ハードウェア `EpiSpi`＋IRQ、画面連動スリープ復帰、DT2W＋近接ポケット誤動作防止 |
 | **オーディオ** | 動作 | 独自 OSS **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)**（`v1.1.0.2`）：ステレオスピーカー（`EpiI2c`）＋デュアル内蔵マイク（`AMIC3`/`AMIC5`）同時フルデュプレックス |
@@ -21,7 +21,8 @@
 | **カメラ＆フラッシュ** | 動作 | 独自 OSS **[spacewar-camera](https://github.com/frost-1256/spacewar-camera)**（`EpiFlash v1.0.0.3`＋`EpiCamAvs v1.0.0.7`＋`EpiCam v1.0.1.0`）：Windows 11 標準カメラ対応 3眼 AVStream（**50 MP QSC 補正付 / 16 MP / 12.5 MP / 4K 30fps / 1080p 60fps / 120fps プロファイル**）、3段階精密 AF（`AK7377`/`DW9800W`）、無発振 AE/AWB、PM8350C ネイティブフラッシュ＆トーチ（カーネル間逆充電昇圧相互保護付） |
 | **画面内指紋認証（Windows Hello）** | 動作 | 独自 OSS **[spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint)**（`SpacewarFpWbdi v1.0.0.3`＋`SpacewarEngineAdapter.dll`＋WinUI 3 `SpacewarFodOverlay.exe`）：Goodix GW9578 ネイティブ Windows Hello（20/20 登録・UAC・ロック画面スワイプ無し即解除・4方向回転対応・Android デュアルブート完全分離） |
 | **統合アプリ＆PC ツール** | 動作 | **[spacewar-manager](https://github.com/frost-1256/spacewar-manager)**（`v1.0.0.10`、Nothing OS 風 7 タブ統合アプリ＆OSS QUPv3・指紋認証対応診断・DT2W・サインイン設定ショートカット）＆ **[woa-toolbox](https://github.com/frost-1256/woa-toolbox)**（PC 側 Rust＋egui 診断・修復・GPU 切替・UEFI / GPT 復旧ツール） |
-| **未動作** | — | 休止状態 S4（Hibernate は OFF 推奨）、携帯モデム。USB-C アナログヘッドセット・GNSS・NFC・CDSP・OSS GPIO/Batt/Thermal/BT/UCSI は PC ビルド＆テスト署名済み（実機検証待ち） |
+| **携帯モデム（Stage 0）** | 立ち上げ中 | 独自 OSS `spacewar-modem` Stage 0（`EpiRmtfsMem.sys v1.0.0.3` 3-VMID `{HLOS, MSS_MSA, NAV=0x2B}`＋前後 XPU ガードページ＋Copy-on-Write `epirmtfs.exe`＋`epimodemprobe.exe`）：純正署名 MPSS 実機起動、2.62 MiB CoW EFS 読み書き（UFS LUN 5 書き込みゼロ）、30 以上の QMI サービス稼働（`DMS`/`UIM`/`NAS`/`WDS`/`VOICE`/`WMS`/`PDC`/`DPM`/`LOC`）、Dual SIM（`USIM READY`＋`ISIM DETECTED`）＆DMS/UIM 情報読取を実機確認済み。RF `ONLINE`・`EpiIpa`/`EpiMbb`（MBBCx）データ通信は次段 Stage 1 |
+| **未動作** | — | 休止状態 S4（Hibernate は OFF 推奨）、携帯モバイルデータ通信／VoLTE（Stage 1 MBBCx/IPA 次段）。USB-C アナログヘッドセット・GNSS・NFC・CDSP・OSS GPIO/Batt/Thermal/BT/UCSI は PC ビルド＆テスト署名済み（実機検証待ち） |
 
 ## ドキュメント
 
