@@ -14,7 +14,8 @@
 3. [Section 3 — Milestone B: D3D11 Feature Level 11_1 + Turnip Sparse VMA](#section-3--milestone-b-d3d11-feature-level-11_1--turnip-sparse-vma)
 4. [Section 4 — Milestone C: `W-7b-2` Deep Standby DRIPS (PoFx F1 + MDSS GDSC Power Collapse + Cold DSI/MDP/RM692E5 Re-Init + FOD HBM Shared DCS IOCTL)](#section-4--milestone-c-w-7b-2-deep-standby-drips-pofx-f1--mdss-gdsc-power-collapse--cold-dsimdprm692e5-re-init)
 5. [Section 5 — Milestone D: Phase 5 (`M5`) Native WDDM D3D12 UMD (`epiumd12_vk.dll` / `OpenAdapter12` + `dxil-spirv`)](#section-5--milestone-d-phase-5-m5-native-wddm-d3d12-umd-epiumd12_vkdll--openadapter12--dxil-spirv)
-6. [Section 6 — Prioritized Staged Implementation Blueprint & Verification Gates](#section-6--prioritized-staged-implementation-blueprint--verification-gates)
+6. [Section 6 — Milestone E: Akatsuki Multi-SoC / Multi-Device Generalization (Adreno 6xx / 7xx / 8xx WoA)](#section-6--milestone-e-akatsuki-multi-soc--multi-device-generalization-adreno-6xx--7xx--8xx-woa)
+7. [Section 7 — Prioritized Staged Implementation Blueprint & Verification Gates](#section-7--prioritized-staged-implementation-blueprint--verification-gates)
 
 ---
 
@@ -436,19 +437,39 @@ Building **`epiumd12_vk.dll`** (modeled directly on the proven `epiumd_vk.dll` a
 
 ---
 
-## Section 6 — Prioritized Staged Implementation Blueprint & Verification Gates
+## Section 6 — Milestone E: Akatsuki Multi-SoC / Multi-Device Generalization (Adreno 6xx / 7xx / 8xx WoA)
 
-### 6.1 Recommended Execution Order & Risk Matrix
+Roughly **70% of Akatsuki** (`epiumd_vk.dll`, Mesa Turnip which already supports Adreno 6xx/7xx/8xx upstream, `tu_knl_epinephrine.cc`, and the WDDM 2.2 KMD VidPn/VidMm/Paging/Fence/W-5 pipeline) is already device-agnostic. Generalizing Akatsuki from a Nothing Phone (1) (`SM7325` / Adreno 642L) build into a reusable Windows on ARM64 driver platform requires factoring the remaining ~30% hardware-specific constants into declarative profiles:
+
+1. **SoC / GPU Profile Abstraction (`epi_soc_profile.hxx` + ACPI `_DSD` / INF Selection)**:
+   - Move hardcoded SM7325 constants out of `epi_gmu.cxx`, `epi_smmu.cxx`, `epi_zap.cxx`, and `wddm/adapter.inc` into a `const EPI_SOC_PROFILE` descriptor table (with optional ACPI `_DSD` overrides):
+     - `chip_id` / `gpu_id` (e.g., `0x06030500` A642L / SM7325, `0x06050002` A650 / SM8250, `0x06060001` A660 / SM8350, `0x07030001` A730 / SM8450, `0x07040001` A740 / SM8550), GMEM size, CCU count, adapter display name.
+     - GMU / GPU_CC / RSCC / RBBM / GX MMIO base addresses, IRQ vectors, HFI `PERF_TABLE` OPP entries, ZAP PAS ID & firmware filenames (`a660_*`, `a650_*`, `a740_*`, etc.).
+     - Adreno SMMU & Apps SMMU Context Bank indices, Stream IDs, and `sCR0`/TLB flush parameters.
+2. **Dynamic KMD → Turnip Capability Handshake (`tu_knl_epinephrine.cc`)**:
+   - Add a read-only KMD Escape / PrivateDriverData query returning `{ chip_id, gpu_id, gmem_size, gmem_base, ccu_count, va_bits, max_freq_hz, flags }` so `vulkan_freedreno.dll` initializes Mesa Turnip dynamically for the attached Adreno silicon instead of hardcoding `0x06030500` / `635` / `512 KiB GMEM`.
+3. **Display / Panel Profile Abstraction (`epi_panel_profile.hxx`)**:
+   - Separate generic UEFI GOP / MDP `VIG0` zero-copy scanout (works on any DPU 5.x–9.x with minimal base/offset table) from board-specific DSI command-mode/video-mode panel sequences (RM692E5 DCS brightness/refresh/sleep commands, DSI PHY/PLL boost parameters, TE sync divisor).
+   - Provide a **safe generic fallback display profile** (UEFI GOP + MDP `VIG0` scanout without panel-specific DCS writes) so new WoA devices can bring up accelerated WDDM 2.2 + Turnip Vulkan/D3D11 on day 1 before authoring panel DCS tables `[UNVERIFIED ON LIVE HW]`.
+4. **Packaging & ACPI Hardware ID Strategy**:
+   - Keep `ACPI\AKAT0001` (`spacewar` default) while supporting per-SoC/board INF hardware IDs (e.g. `ACPI\AKATxxxx` or `ACPI\VEN_AKAT&DEV_...&SUBSYS_...`) and single-binary profile selection, verified by host unit tests for every added SoC profile table.
+
+---
+
+## Section 7 — Prioritized Staged Implementation Blueprint & Verification Gates
+
+### 7.1 Recommended Execution Order & Risk Matrix
 
 | Priority | Milestone | Complexity | Hardware/Crash Risk | Dependency Chain | Estimated Scope (Files / LOC) |
 |---|---|---|---|---|---|
 | **1 (Highest ROI)** | **Milestone A — System-Wide Vulkan WSI/ICD + `vkd3d-proton`** | Medium | **Low** (user-mode only; zero kernel risk; instant rollback) | Independent (builds on proven `v20.0.2.196` + Turnip 1.3.370) | ~5 files (`Epinephrine.inf`, `epinephrine_icd.arm64.json`, `tu_device.cc`, `tu_knl_epinephrine.cc`, `wsi_common_win32.cpp`) + `vkd3d-proton` build scripts (~600–900 LOC) |
 | **2 (High Value, Clean Win)** | **Milestone B1 — D3D11 FL 11_1 in `epiumd_vk.dll`** | Low–Medium | **Low** (user-mode only; WARP fallback intact) | Independent of Sparse VMA! | ~4 files (`epiumd_vk_entry.cpp`, `epiumd_vk_dev.cpp`, `epiumd_vk_pipe.inc`, `epiumd_vk_res.inc`) + `epid3dtest` FL 11_1 tests (~300–500 LOC) |
 | **3 (Unlocks D3D12/D3D11 Tiled)** | **Milestone B2 — Turnip Sparse VMA + KMD Sparse GpuMmu** | Medium–High | **Medium** (KMD GpuMmu PTEs + SMMU TLB/PRR — guarded by host `smmu_test` + 2-strike fallback) | `B2a` (`sparseBinding`) needs KMD `ZeroInPteSupported`; `B2b` (`sparseResidency`) needs live HW PRR probe | ~4 files (`wddm/adapter.inc`, `wddm/paging.inc`, `tu_knl_epinephrine.cc`, `tu_knl.h`) + host tests (~500–800 LOC) |
-| **4 (Highest Battery Impact, Highest HW Risk)** | **Milestone C — `W-7b-2` Deep Standby DRIPS (PoFx F1 + MDSS GDSC + Cold Re-Init + FOD HBM Escape)** | **High** | **High** (SError `0x124` on unclocked MDSS MMIO; black screen on wake if DSC/PLL/RM692E5 fails — MUST gate behind one-shot `EpiDeepStandby` + strike rollback!) | Independent; shares `m_Dsi.Lock` with FOD HBM Escape (Op 3 can land **immediately** in Step 0!) | ~8 files (`epi_dsi.cxx`, `epi_dsi_cold.inc` [new], `epi_mdss_snap.inc` [new], `wddm/adapter.inc`, `wddm/control.inc`, `wddm/display.inc`, `bdd.cxx`, `epi_vsync.cxx`) + host tests (~1,200–1,800 LOC) |
-| **5 (Long-Term OS-Native Goal)** | **Milestone D — Phase 5 (`M5`) Native WDDM D3D12 UMD (`epiumd12_vk.dll`)** | **Very High** | **Low–Medium** (user-mode only; per-app `D3d12Apps` opt-in + WARP fallback) | Benefits from Milestone A (`vkd3d-proton` / `dxil-spirv` ARM64 build proven) and Milestone B2 (Sparse VMA for `CreateReservedResource`) | New `src/epinephrine/umd12_vk/` module (~4,000–6,000 LOC) + `Epinephrine.inf` slot 3 |
+| **4 (Platform Multiplier)** | **Milestone E — Akatsuki Multi-SoC / Multi-Device Generalization** | Medium–High | **Low on `spacewar`** (pure refactor + profile table verified by host tests & `spacewar` parity; new targets tested separately) | Independent (cleanest after `v20.0.2.197` KMD stabilization; zero regression gate on `spacewar`) | New `epi_soc_profile.hxx` / `epi_panel_profile.hxx` + KMD/Turnip capability query (~800–1,400 LOC) |
+| **5 (Highest Battery Impact, Highest HW Risk)** | **Milestone C — `W-7b-2` Deep Standby DRIPS (PoFx F1 + MDSS GDSC + Cold Re-Init + FOD HBM Escape)** | **High** | **High** (SError `0x124` on unclocked MDSS MMIO; black screen on wake if DSC/PLL/RM692E5 fails — MUST gate behind one-shot `EpiDeepStandby` + strike rollback!) | Independent; shares `m_Dsi.Lock` with FOD HBM Escape (Op 3 can land **immediately** in Step 0!) | ~8 files (`epi_dsi.cxx`, `epi_dsi_cold.inc` [new], `epi_mdss_snap.inc` [new], `wddm/adapter.inc`, `wddm/control.inc`, `wddm/display.inc`, `bdd.cxx`, `epi_vsync.cxx`) + host tests (~1,200–1,800 LOC) |
+| **6 (Long-Term OS-Native Goal)** | **Milestone D — Phase 5 (`M5`) Native WDDM D3D12 UMD (`epiumd12_vk.dll`)** | **Very High** | **Low–Medium** (user-mode only; per-app `D3d12Apps` opt-in + WARP fallback) | Benefits from Milestone A (`vkd3d-proton` / `dxil-spirv` ARM64 build proven) and Milestone B2 (Sparse VMA for `CreateReservedResource`) | New `src/epinephrine/umd12_vk/` module (~4,000–6,000 LOC) + `Epinephrine.inf` slot 3 |
 
-### 6.2 Concrete Verification Gates & Host-Test Coverage
+### 7.2 Concrete Verification Gates & Host-Test Coverage
 
 Before ANY live-device deployment, every milestone follows Akatsuki's established host-test + zero-FP/stack-check + fail-closed discipline:
 

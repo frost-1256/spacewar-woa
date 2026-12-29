@@ -29,7 +29,7 @@
 
 | 分野 | 現状 | 次 |
 |---|---|---|
-| **Akatsuki GPU** | 60/90/120 Hz、FL 11_0、`VkPipelineCache` 永続化、2 GB アパーチャ、TDR、OLED 消灯復帰 | MDSS GDSC 深い待機（`W-7b-2`）、FL 11_1＋Sparse VMA、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ D3D12 |
+| **Akatsuki GPU** | 60/90/120 Hz、FL 11_0、`VkPipelineCache` 永続化、2 GB アパーチャ、TDR、OLED 消灯復帰 | MDSS GDSC 深い待機（`W-7b-2`）、FL 11_1＋Sparse VMA、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ D3D12、マルチ SoC／他機種汎用化（Adreno 6xx/7xx/8xx） |
 | **オーディオ（`spacewar-audio`）** | スピーカー＋`AMIC3`/`AMIC5` モノラル／ステレオ＆フルデュプレックス実機確認済み（`v1.1.0.2`） | USB-C アナログヘッドセット（`FSA4480`＋WCD938x RX、`PLANNED`） |
 
 ## 未動作・対象外

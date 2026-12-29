@@ -96,6 +96,7 @@ The backbone shared by ADSP, WPSS, CDSP, and MPSS — replacing this tier elimin
 - D3D11 FL 11_1 + Turnip Sparse VMA.
 - `W-7b-2`: PoFx F1 / MDSS GDSC power collapse + full cold DSI/MDP/RM692E5 re-init (deep standby DRIPS).
 - Phase 5 (`M5`): Native WDDM D3D12 UMD (`epiumd12_vk.dll` / `OpenAdapter12` + `dxil-spirv`).
+- **Akatsuki Multi-SoC / Multi-Device Generalization:** Extract SM7325 / Adreno 642L hardcoded constants (GMU/GPU_CC/RSCC MMIO bases, OPP tables, firmware filenames, SMMU CB/SID, MDP/DSI/panel DCS sequences, `chip_id`, ACPI HID) into SoC/board profiles (table / ACPI `_DSD`) plus dynamic KMD-to-Turnip `chip_id`/GMEM capability handshakes so one unified driver stack portable across other Adreno 6xx (SM8250, SM8350, etc.), 7xx, and 8xx WoA devices.
 
 ### Tier 9 — Final Boss Tier: Windows PEP (`qcpep7325.sys` Full OSS Replacement, `PLANNED`)
 - **Target:** `qcpep7325.sys` (`Start=0` boot-critical SoC power, clock, and interconnect coordinator).

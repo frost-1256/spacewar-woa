@@ -96,6 +96,7 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 - D3D11 FL 11_1 拡張 ＋ Turnip Sparse VMA。
 - `W-7b-2`：PoFx F1 / MDSS GDSC 完全遮断 → コールド DSI/MDP/RM692E5 フル再初期化（深い待機省電力 DRIPS）。
 - Phase 5（`M5`）：ネイティブ WDDM D3D12 UMD（`epiumd12_vk.dll` / `OpenAdapter12` + `dxil-spirv`）。
+- **Akatsuki 汎用化（マルチ SoC／他 Snapdragon WoA 端末対応）**：SM7325 / Adreno 642L 固有ハードコード（GMU/GPU_CC/RSCC ベース・OPP・FW 名・SMMU CB/SID・MDP/DSI/パネル DCS・`chip_id`・ACPI HID）を SoC／ボードプロファイル（テーブル／ACPI `_DSD`）と KMD→Turnip 動的 `chip_id`/GMEM 問い合わせへ切り出し、同じドライバ基盤で他の Adreno 6xx（SM8250 / SM8350 等）・7xx・8xx WoA 端末へ横展開可能にする。
 
 ### Tier 9 — 最終ボス枠：Windows PEP（`qcpep7325.sys` 完全 OSS 置換、`PLANNED`）
 - **置換対象**：`qcpep7325.sys`（`Start=0` ブート必須、SoC 全体のクロック・電源・バス総司令塔）。

@@ -29,7 +29,7 @@ Snapshot: **2026-12-29** — Nothing Phone (1) `A063` / `SM7325`. “Working” 
 
 | Area | Current | Next |
 |---|---|---|
-| **Akatsuki GPU** | 60/90/120 Hz, FL 11_0, persistent `VkPipelineCache`, 2 GB aperture, TDR, OLED sleep | Deep MDSS GDSC standby (`W-7b-2`), FL 11_1 + Sparse VMA, Vulkan WSI/ICD + `vkd3d-proton`, native D3D12 |
+| **Akatsuki GPU** | 60/90/120 Hz, FL 11_0, persistent `VkPipelineCache`, 2 GB aperture, TDR, OLED sleep | Deep MDSS GDSC standby (`W-7b-2`), FL 11_1 + Sparse VMA, Vulkan WSI/ICD + `vkd3d-proton`, native D3D12, multi-SoC/device generalization (Adreno 6xx/7xx/8xx) |
 | **Audio (`spacewar-audio`)** | Speakers + `AMIC3`/`AMIC5` mono/stereo & full-duplex live (`v1.1.0.2`) | USB-C analog headset (`FSA4480` + WCD938x RX, `PLANNED`) |
 
 ## Not Working / Out of Scope
