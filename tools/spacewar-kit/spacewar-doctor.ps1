@@ -3,7 +3,8 @@
 # Checks reinstall traps (BCD, boot-disabled subsystems, ADSP, qci2c/cnghwassist, QcTrEE,
 # PILC/WPSS Wi-Fi chain, WCN6750 fwVersion=00816, SleepStudyDisabled, HibernateEnabled,
 # ConvertibleSlateMode, SAM PwdLastSet) plus live PnP checks (Epinephrine, Touch, Audio,
-# Glyph, Sensors, Haptics, USB-C UCSI/URS, Battery, Bluetooth, Wi-Fi).
+# Glyph, Sensors, Haptics, Flash LED, Cameras, OSS QUPv3 spacewar-qup, Windows Hello
+# Fingerprint spacewar-fingerprint, USB-C UCSI/URS, Battery, Bluetooth, Wi-Fi).
 #
 # Usage (online via WinRM):
 #   powershell -ExecutionPolicy Bypass -File spacewar-doctor.ps1 -ComputerName <PHONE_IP> -CredentialXml "$env:USERPROFILE\phone_cred.xml"
@@ -103,13 +104,17 @@ $checkCore = {
 
     # 3. Critical service Start values
     foreach ($svc in @(
-        @{ Name = 'qci2c';       Want = 4; Why = 'Start!=4 risks WHEA 0x124' },
-        @{ Name = 'cnghwassist'; Want = 4; Why = 'Start!=4 causes boot issues' },
-        @{ Name = 'QcTrEE';      Want = 3; Why = 'Required for PIL/Wi-Fi chain' }
+        @{ Name = 'qci2c';       Want = 4; MissingOk = $true;  MissingDetail = 'absent / removed - normal with OSS QUPv3 spacewar-qup'; Why = 'Start!=4 risks WHEA 0x124' },
+        @{ Name = 'cnghwassist'; Want = 4; MissingOk = $false; Why = 'Start!=4 causes boot issues' },
+        @{ Name = 'QcTrEE';      Want = 3; MissingOk = $false; Why = 'Required for PIL/Wi-Fi chain' }
     )) {
         $sp = Get-ItemProperty "$SysPrefix\Services\$($svc.Name)" -Name Start -ErrorAction SilentlyContinue
         if (-not $sp) {
-            Add-Check "Service $($svc.Name)" 'WARN' "Service key missing ($($svc.Why))"
+            if ($svc.MissingOk) {
+                Add-Check "Service $($svc.Name)" 'PASS' $svc.MissingDetail
+            } else {
+                Add-Check "Service $($svc.Name)" 'WARN' "Service key missing ($($svc.Why))"
+            }
         } elseif ($sp.Start -eq $svc.Want) {
             Add-Check "Service $($svc.Name)" 'PASS' "Start=$($sp.Start)"
         } else {
@@ -252,8 +257,7 @@ $checkCore = {
             @{ Label = 'Bluetooth UART';  Match = 'ACPI\QCOM0A6B\*';              Required = $true },
             @{ Label = 'Wi-Fi (WCN6750)'; Match = 'WPSS\VEN_QCOM&DEV_0A28*';      Required = $true },
             @{ Label = 'USB-C UCSI';      Match = 'ACPI\QCOM0AA4\*';              Required = $false },
-            @{ Label = 'USB-C Role URS0'; Match = 'ACPI\QCOM0A8B\*';              Required = $false },
-            @{ Label = 'USB Host xHCI';   Match = 'URS\*&HOST*';                  Required = $false }
+            @{ Label = 'USB-C Role URS0'; Match = 'ACPI\QCOM0A8B\*';              Required = $false }
         )) {
             $found = $allPnp | Where-Object { $_.InstanceId -like $dev.Match } | Select-Object -First 1
             if ($found -and $found.Status -eq 'OK') {
@@ -265,7 +269,90 @@ $checkCore = {
             }
         }
 
-        # Optional independent OSS drivers (EpiAudio, EpiGlyph, EpiSensorRpc, EpiSensors, EpiHaptics, EpiPmicGlink, EpiPort)
+        # USB Host xHCI (URS\*&HOST*): when unplugged, URS0 is OK while xHCI is absent or Status=Unknown (CM_PROB_PHANTOM)
+        $urs0 = $allPnp | Where-Object { $_.InstanceId -like 'ACPI\QCOM0A8B\*' } | Select-Object -First 1
+        $urs0Ok = ($null -ne $urs0 -and $urs0.Status -eq 'OK')
+        $xhci = $allPnp | Where-Object { $_.InstanceId -like 'URS\*&HOST*' } | Sort-Object {
+            if ($_.Status -eq 'OK') { 0 } elseif ($_.Status -eq 'Error') { 1 } else { 2 }
+        } | Select-Object -First 1
+        if ($xhci -and $xhci.Status -eq 'OK') {
+            Add-Check 'USB Host xHCI' 'PASS' "Status=OK ($($xhci.FriendlyName))"
+        } elseif ($xhci -and $xhci.Status -eq 'Error') {
+            Add-Check 'USB Host xHCI' 'WARN' "Status=$($xhci.Status) Problem=$($xhci.Problem) ($($xhci.InstanceId))"
+        } elseif ($urs0Ok -and (-not $xhci -or $xhci.Status -eq 'Unknown')) {
+            Add-Check 'USB Host xHCI' 'PASS' 'Idle / no USB-C cable attached (URS0=OK)'
+        } elseif ($xhci) {
+            Add-Check 'USB Host xHCI' 'WARN' "Status=$($xhci.Status) ($($xhci.InstanceId))"
+        } else {
+            Add-Check 'USB Host xHCI' 'WARN' 'Device not found (URS\*&HOST*)'
+        }
+
+        # OSS QUPv3 drivers (spacewar-qup: EpiI2c, EpiI2cSpb, EpiUart, EpiGpi, EpiSpi)
+        foreach ($qup in @(
+            @{ Label = 'QUPv3 I2C (EpiI2c)';        Service = 'EpiI2c' },
+            @{ Label = 'QUPv3 I2C SPB (EpiI2cSpb)'; Service = 'EpiI2cSpb' },
+            @{ Label = 'QUPv3 UART (EpiUart)';      Service = 'EpiUart' },
+            @{ Label = 'QUPv3 GPI DMA (EpiGpi)';    Service = 'EpiGpi' },
+            @{ Label = 'QUPv3 SPI (EpiSpi)';        Service = 'EpiSpi' }
+        )) {
+            $devs = @($allPnp | Where-Object { $_.Service -eq $qup.Service })
+            if ($devs.Count -eq 0) {
+                Add-Check $qup.Label 'WARN' 'Not installed (optional OSS QUPv3 driver)'
+                continue
+            }
+            $ok = @($devs | Where-Object { $_.Status -eq 'OK' })
+            $disabled = @($devs | Where-Object { $_.Status -ne 'OK' -and ("$($_.Problem)" -eq 'CM_PROB_DISABLED' -or "$($_.Problem)" -eq '22') })
+            $fault = @($devs | Where-Object { $_.Status -ne 'OK' -and -not ("$($_.Problem)" -eq 'CM_PROB_DISABLED' -or "$($_.Problem)" -eq '22') })
+            $verTarget = if ($ok.Count -gt 0) { $ok[0] } else { $devs[0] }
+            $ver = (Get-PnpDeviceProperty -InstanceId $verTarget.InstanceId -KeyName 'DEVPKEY_Device_DriverVersion' -ErrorAction SilentlyContinue).Data
+            $verStr = if ($ver) { " Version=$ver" } else { '' }
+            if ($fault.Count -gt 0) {
+                $faultDesc = ($fault | ForEach-Object { "$($_.InstanceId)($($_.Status)/$($_.Problem))" }) -join ', '
+                Add-Check $qup.Label 'FAIL' "Faults: $faultDesc$verStr"
+            } elseif ($ok.Count -gt 0) {
+                $disStr = if ($disabled.Count -gt 0) { ", $($disabled.Count) disabled" } else { '' }
+                Add-Check $qup.Label 'PASS' "Status=OK ($($ok.Count) active$disStr)$verStr"
+            } else {
+                Add-Check $qup.Label 'WARN' "All $($disabled.Count) instance(s) disabled$verStr"
+            }
+        }
+
+        # Windows Hello Fingerprint (spacewar-fingerprint: SpacewarFpWbdi + WBF EngineAdapter + FOD overlay)
+        $fpDev = $allPnp | Where-Object { $_.Service -eq 'SpacewarFpWbdi' -or $_.InstanceId -like 'ROOT\BIOMETRIC\*' } | Sort-Object { $_.Status -ne 'OK' } | Select-Object -First 1
+        if ($fpDev) {
+            $fpVer = (Get-PnpDeviceProperty -InstanceId $fpDev.InstanceId -KeyName 'DEVPKEY_Device_DriverVersion' -ErrorAction SilentlyContinue).Data
+            $fpVerStr = if ($fpVer) { " Version=$fpVer" } else { '' }
+            if ($fpDev.Status -eq 'OK') {
+                Add-Check 'Fingerprint (SpacewarFpWbdi)' 'PASS' "Status=OK$fpVerStr ($($fpDev.FriendlyName))"
+            } else {
+                Add-Check 'Fingerprint (SpacewarFpWbdi)' 'FAIL' "Status=$($fpDev.Status)$fpVerStr ($($fpDev.InstanceId))"
+            }
+
+            $engineDll = Join-Path $env:SystemRoot 'System32\WinBioPlugIns\SpacewarEngineAdapter.dll'
+            $hasDll = Test-Path $engineDll
+            $wbfDbPath = "$SysPrefix\Services\WbioSrvc\Databases\{7C4A8E10-9F5B-4B6D-8E2A-314159265359}"
+            $wbfDbProps = Get-ItemProperty $wbfDbPath -ErrorAction SilentlyContinue
+            $hasWbfDb = ($null -ne $wbfDbProps) -and (-not [string]::IsNullOrWhiteSpace([string]$wbfDbProps.Format))
+            $wbioSvc = Get-Service -Name 'WbioSrvc' -ErrorAction SilentlyContinue
+            $fodSvc  = Get-Service -Name 'SpacewarFodOverlay' -ErrorAction SilentlyContinue
+            $wbioSt  = if ($wbioSvc) { [string]$wbioSvc.Status } else { 'Missing' }
+            $fodSt   = if ($fodSvc)  { [string]$fodSvc.Status }  else { 'Missing' }
+
+            $fpMissing = @()
+            if (-not $hasDll)   { $fpMissing += 'SpacewarEngineAdapter.dll missing' }
+            if (-not $hasWbfDb) { $fpMissing += 'WBF DB key/Format missing' }
+            if ($fpMissing.Count -gt 0) {
+                Add-Check 'Fingerprint WBF & FOD' 'FAIL' (($fpMissing -join '; ') + " (WbioSrvc=$wbioSt, SpacewarFodOverlay=$fodSt)")
+            } elseif ($wbioSt -ne 'Running' -or $fodSt -ne 'Running') {
+                Add-Check 'Fingerprint WBF & FOD' 'WARN' "EngineAdapter + WBF DB present, but WbioSrvc=$wbioSt, SpacewarFodOverlay=$fodSt"
+            } else {
+                Add-Check 'Fingerprint WBF & FOD' 'PASS' 'EngineAdapter + WBF DB + WbioSrvc=Running + SpacewarFodOverlay=Running'
+            }
+        } else {
+            Add-Check 'Fingerprint (SpacewarFpWbdi)' 'WARN' 'Not installed (optional OSS driver)'
+        }
+
+        # Optional independent OSS drivers (EpiAudio, EpiGlyph, EpiSensorRpc, EpiSensors, EpiHaptics, EpiPmicGlink, EpiPort, EpiFlash, EpiCamAvs)
         foreach ($oss in @(
             @{ Label = 'Audio (EpiAudio)';         Test = { param($d) $d.Service -eq 'EpiAudio' -or $d.InstanceId -like 'ROOT\EPIAUDIO*' } },
             @{ Label = 'Glyph (EpiGlyph)';         Test = { param($d) $d.Service -eq 'EpiGlyph' -or $d.FriendlyName -like '*EpiGlyph*' } },

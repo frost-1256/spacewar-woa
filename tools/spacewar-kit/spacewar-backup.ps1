@@ -136,7 +136,11 @@ $onlineScript = {
             }
         )
         services = @(
-            foreach ($svc in @('qci2c', 'cnghwassist', 'QcTrEE', 'qcwlan7325', 'qcsubsys7325', 'Epinephrine', 'ft3680', 'SpacewarTouch', 'qcdxkm7325')) {
+            foreach ($svc in @(
+                'qci2c', 'cnghwassist', 'QcTrEE', 'qcwlan7325', 'qcsubsys7325', 'Epinephrine', 'ft3680', 'SpacewarTouch', 'qcdxkm7325',
+                'EpiI2c', 'EpiI2cSpb', 'EpiUart', 'EpiGpi', 'EpiSpi', 'EpiPort', 'EpiPmicGlink', 'EpiGlyph', 'EpiHaptics',
+                'EpiFlash', 'EpiCamAvs', 'EpiSensorRpc', 'EpiAudio', 'SpacewarFpWbdi', 'SpacewarFodOverlay', 'WbioSrvc'
+            )) {
                 $sp = Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$svc" -ErrorAction SilentlyContinue
                 if ($sp) { [ordered]@{ name = $svc; start = $sp.Start; image = $sp.ImagePath } }
             }

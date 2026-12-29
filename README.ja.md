@@ -4,22 +4,24 @@
 
 **Nothing Phone (1)**（`A063` / `spacewar` / Snapdragon 778G `SM7325`）で **Windows 11 ARM64 (22H2)** を動かすためのドキュメント・パッチ仕様・補助ツール集です。
 
-## 現状まとめ（2026-12-28）
+## 現状まとめ（2026-12-29）
 
 | 項目 | 状態 | 概要 |
 |---|---|---|
 | **デュアルブート** | 動作 | 単体 **Das U-Boot** メニューから Android（LineageOS 24.0）と Windows 11 を起動（[手順](docs/uboot-multiboot.ja.md)） |
 | **UEFI / CPU** | 動作 | 全 8 コア稼働、Silicium BGRT ロゴ付きサイレント UEFI 起動（`Mu-Silicium` `main` / DSDT `v36`） |
-| **表示・GPU** | 動作 | OSS **[Akatsuki](https://github.com/frost-1256/akatsuki)**（`v20.0.2.196`）：60/90/120 Hz DWM、D3D11、Vulkan 1.3（Turnip）、輝度調整、OLED 消灯復帰 |
-| **タッチ** | 動作 | **[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)** ハードウェア SPI＋IRQ、画面連動スリープ復帰 |
-| **オーディオ** | 動作 | 独自 OSS **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)**：ステレオスピーカー＋内蔵マイク（`AMIC5`）同時フルデュプレックス |
-| **Glyph LED** | 動作 | 独自 OSS **[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)**：15 ゾーン `LampArray`（動的ライティング）＋ `EpiGlyphStudio`（音楽連動・無音時バッテリー表示・トレイ自動起動） |
+| **表示・GPU** | 動作 | OSS **[Akatsuki](https://github.com/frost-1256/akatsuki)**（`v20.0.2.197`）：60/90/120 Hz DWM、D3D11、Vulkan 1.3（Turnip）、輝度調整、OLED 消灯復帰 |
+| **QUPv3 バス** | 動作 | 独自 OSS **[spacewar-qup](https://github.com/frost-1256/spacewar-qup)**（`EpiI2c` / `EpiI2cSpb` / `EpiUart` / `EpiGpi` / `EpiSpi`）：純正 `qci2c` / `qcuart` / `qcgpi` / `qcspi` を完全置換・削除 |
+| **タッチ** | 動作 | **[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)**（`v24.0.0.6`）：ハードウェア `EpiSpi`＋IRQ、画面連動スリープ復帰、DT2W＋近接ポケット誤動作防止 |
+| **オーディオ** | 動作 | 独自 OSS **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)**（`v1.1.0.2`）：ステレオスピーカー（`EpiI2c`）＋デュアル内蔵マイク（`AMIC3`/`AMIC5`）同時フルデュプレックス |
+| **Glyph LED** | 動作 | 独自 OSS **[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)**（`v1.0.0.5`）：ハードウェア `EpiI2c` 駆動 15 ゾーン `LampArray`（動的ライティング） |
 | **センサー** | 動作 | 独自 OSS **[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)**：WinRT 6 センサー（加速度・ジャイロ・磁気・照度・近接・姿勢）＋ 360° 自動回転 |
-| **ハプティクス** | 動作 | 独自 OSS **[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)**：PM8350B 170 Hz LRA ＋ `EpiHapticsStudio`（タップ／打鍵・最大 30 hits/s 音楽連動） |
+| **ハプティクス** | 動作 | 独自 OSS **[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)**：PM8350B 170 Hz LRA（タップ／打鍵・最大 30 hits/s 音楽連動） |
 | **バッテリー・Qi・USB-C** | 動作 | 独自 OSS **[spacewar-port](https://github.com/frost-1256/spacewar-port)**（`EpiPmicGlink`＋`EpiPort v1.0.0.8`）：`qcpmicglink` 互換 OSS 置換、27ch SoC TSENS 温度、Qi ワイヤレス充電（9 V）、5 W バッテリーシェア（逆充電・カーネル間フラッシュ昇圧相互保護付）、USB 実測 VBUS/IBUS、mA 充電制限、80% 上限、給電パススルー、USB-C OTG 自動切替。Wi-Fi、Bluetooth、ボタン、UFS |
 | **カメラ＆フラッシュ** | 動作 | 独自 OSS **[spacewar-camera](https://github.com/frost-1256/spacewar-camera)**（`EpiFlash v1.0.0.3`＋`EpiCamAvs v1.0.0.7`＋`EpiCam v1.0.1.0`）：Windows 11 標準カメラ対応 3眼 AVStream（**50 MP QSC 補正付 / 16 MP / 12.5 MP / 4K 30fps / 1080p 60fps / 120fps プロファイル**）、3段階精密 AF（`AK7377`/`DW9800W`）、無発振 AE/AWB、PM8350C ネイティブフラッシュ＆トーチ（カーネル間逆充電昇圧相互保護付） |
-| **統合コントロールセンター** | 動作 | **[spacewar-manager](https://github.com/frost-1256/spacewar-manager)**（`v1.0.0.3`）：電源・Glyph・ハプティクス・カメラ＆ライト・60/90/120 Hz・**全ドライバ診断（`23/23`）** を 1 アプリ／1 トレイ／1 自動起動に統合（PMIC 昇圧インターロック・共有オーディオキャプチャ搭載） |
-| **未動作** | — | 表示の深い待機／休止状態（Hibernate は OFF 推奨）、USB-C アナログヘッドセット、携帯モデム、GNSS、NFC。**指紋認証は対象外** |
+| **画面内指紋認証（Windows Hello）** | 動作 | 独自 OSS **[spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint)**（`SpacewarFpWbdi v1.0.0.3`＋`SpacewarEngineAdapter.dll`＋WinUI 3 `SpacewarFodOverlay.exe`）：Goodix GW9578 ネイティブ Windows Hello（20/20 登録・UAC・ロック画面スワイプ無し即解除・4方向回転対応・Android デュアルブート完全分離） |
+| **統合アプリ＆PC ツール** | 動作 | **[spacewar-manager](https://github.com/frost-1256/spacewar-manager)**（`v1.0.0.10`、Nothing OS 風 7 タブ統合アプリ＆OSS QUPv3・指紋認証対応診断・DT2W・サインイン設定ショートカット）＆ **[woa-toolbox](https://github.com/frost-1256/woa-toolbox)**（PC 側 Rust＋egui 診断・修復・GPU 切替・UEFI / GPT 復旧ツール） |
+| **未動作** | — | 表示の深い待機／休止状態（Hibernate は OFF 推奨）、USB-C アナログヘッドセット、携帯モデム、GNSS、NFC |
 
 ## ドキュメント
 
@@ -48,8 +50,11 @@
 - [frost-1256/spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) — 独自 OSS FastRPC（`EpiSensorRpc`）＆ UMDF（`EpiSensors`）センサー群
 - [frost-1256/spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) — 独自 OSS PM8350B LRA ハプティクスドライバ＆ `EpiHapticsStudio`
 - [frost-1256/spacewar-port](https://github.com/frost-1256/spacewar-port) — 独自 OSS USB-C PD / OTG 自動切替・80% 充電上限・給電パススルードライバ＆ `EpiPortStudio`
+- [frost-1256/spacewar-qup](https://github.com/frost-1256/spacewar-qup) — 独自 OSS QUPv3 GENI バスドライバ群（`EpiI2c` / `EpiI2cSpb` / `EpiUart` / `EpiGpi` / `EpiSpi`）
 - [frost-1256/spacewar-camera](https://github.com/frost-1256/spacewar-camera) — 独自 OSS 3眼 AVStream カメラ（`EpiCamAvs` / `EpiCam`）＆ PM8350C フラッシュ／トーチドライバ（`EpiFlash`）
+- [frost-1256/spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint) — 独自 OSS Windows Hello 画面内指紋認証スタック（`SpacewarFpWbdi` / `SpacewarEngineAdapter` / `SpacewarFodOverlay`）
 - [frost-1256/spacewar-manager](https://github.com/frost-1256/spacewar-manager) — Windows 11 ARM64 統合コントロールセンター＆ドライバ診断アプリ（`Spacewar Manager`）
+- [frost-1256/woa-toolbox](https://github.com/frost-1256/woa-toolbox) — PC 側 Rust＋egui 診断・修復・GPU 切替・UEFI / GPT 復旧ツールボックス
 - [frost-1256/spacewar-glyph-android](https://github.com/frost-1256/spacewar-glyph-android) — Android（LineageOS 24.0 + KernelSU）向け `EpiGlyphStudio` ARM64 移植版
 
 ## 範囲と注意

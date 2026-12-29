@@ -10,9 +10,9 @@ Nothing Phone (1)（`spacewar` / SM7325）の Windows 11 ARM64 環境で、**再
 
 | スクリプト | 用途 | 実行モード |
 |---|---|---|
-| `spacewar-backup.ps1` | 稼働中の端末から、`dism /Export-Driver` で失われる重要レジストリ（`QcTrEE\Parameters`, `PILC (QCOM06E0)`, `WPSS (QCOM0AE2)`, `SSDD (QCOM0A20)`, `WCN6750` Net クラス）＋ BCD ＋ ドライバ一覧を退避 | WinRM / 電話ローカル / オフライン（ガジェット） |
-| `spacewar-apply.ps1` | BCD、ブート無効デバイス（DSDT `v35+` 向け `-EnableAdsp` 対応）、`qci2c`/`cnghwassist`/`QcTrEE`、Wi-Fi（PILC/WPSS/SSDD/`fwVersion=00816`）、`SleepStudyDisabled=1`、`HibernateEnabled=0`（＋バッテリ切れ＝シャットダウン）、`ConvertibleSlateMode=0`、任意の `-EnableUsbOtg`・`-DisableVirtualButtonKeyboard`（`COL01`）、SAM `PwdLastSet`、安全な Akatsuki Epinephrine 初回強制バインドを一括適用（`-DryRun` 対応） | オフライン（ガジェット `R:\`+`Y:\`）/ 電話ローカル |
-| `spacewar-doctor.ps1` | 上記必須項目（ADSP・休止状態・タブレットモード・`COL01` 含む）＋オンライン PnP 状態（8 コア・Epinephrine・FT3680 タッチ・Bluetooth・Wi-Fi・USB-C UCSI/URS/xHCI・バッテリー・各 OSS ドライバ `EpiAudio` / `EpiGlyph` / `EpiSensorRpc` / `EpiSensors` / `EpiHaptics` / `EpiPort`）を自動診断（`PASS / WARN / FAIL`） | オフライン（初回起動前検証）/ WinRM / 電話ローカル |
+| `spacewar-backup.ps1` | 稼働中の端末から、`dism /Export-Driver` で失われる重要レジストリ（`QcTrEE\Parameters`, `PILC (QCOM06E0)`, `WPSS (QCOM0AE2)`, `SSDD (QCOM0A20)`, `WCN6750` Net クラス）＋ BCD ＋ ドライバ・サービス一覧（`manifest.json` に OSS QUPv3・`EpiFlash`・`EpiCamAvs`・Windows Hello 指紋認証サービスを含む）を退避 | WinRM / 電話ローカル / オフライン（ガジェット） |
+| `spacewar-apply.ps1` | BCD、ブート無効デバイス（DSDT `v35+` 向け `-EnableAdsp` 対応）、`qci2c`（存在時のみ。OSS `spacewar-qup` 環境では不在が正常）/`cnghwassist`/`QcTrEE`、Wi-Fi（PILC/WPSS/SSDD/`fwVersion=00816`）、`SleepStudyDisabled=1`、`HibernateEnabled=0`（＋バッテリ切れ＝シャットダウン）、`ConvertibleSlateMode=0`、任意の `-EnableUsbOtg`・`-DisableVirtualButtonKeyboard`（`COL01`）、SAM `PwdLastSet`、安全な Akatsuki Epinephrine 初回強制バインドを一括適用（`-DryRun` 対応） | オフライン（ガジェット `R:\`+`Y:\`）/ 電話ローカル |
+| `spacewar-doctor.ps1` | 上記必須項目（OSS `spacewar-qup` で `qci2c` 不在を正常 `PASS` 扱い、ADSP・休止状態・タブレットモード・`COL01` 含む）＋オンライン PnP 状態（8 コア・Epinephrine・FT3680 タッチ・Bluetooth・Wi-Fi・USB-C UCSI/URS/未接続考慮 xHCI・バッテリー・OSS QUPv3 `EpiI2c` / `EpiI2cSpb` / `EpiUart` / `EpiGpi` / `EpiSpi`・Windows Hello 指紋認証 `SpacewarFpWbdi` + `SpacewarEngineAdapter.dll` + WBF DB + `SpacewarFodOverlay`・各 OSS ドライバ `EpiAudio` / `EpiGlyph` / `EpiSensorRpc` / `EpiSensors` / `EpiHaptics` / `EpiPort` / `EpiFlash` / `EpiCamAvs`）を自動診断（`PASS / WARN / FAIL`） | オフライン（初回起動前検証）/ WinRM / 電話ローカル |
 
 ## 典型的な再インストール手順
 

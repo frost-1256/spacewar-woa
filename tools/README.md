@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 ## spacewar-kit/ (recommended: reinstall & diagnostics)
 
-Zero-dependency PowerShell toolkit to back up, offline/online apply, and verify all reinstall-critical Wi-Fi (`PILC`/`WPSS`/`SSDD`/`QcTrEE`/`fwVersion=00816`), `ConfigFlags` (incl. `-EnableAdsp`), `HibernateEnabled=0`, `ConvertibleSlateMode=0`, `-EnableUsbOtg`, `-DisableVirtualButtonKeyboard`, service `Start`, `SleepStudyDisabled`, `PwdLastSet`, Akatsuki Epinephrine, and optional OSS drivers (`EpiAudio`/`EpiGlyph`/`EpiSensors`/`EpiHaptics`/`EpiPort`). See [spacewar-kit/README.md](spacewar-kit/README.md).
+Zero-dependency PowerShell toolkit to back up, offline/online apply, and verify all reinstall-critical Wi-Fi (`PILC`/`WPSS`/`SSDD`/`QcTrEE`/`fwVersion=00816`), `ConfigFlags` (incl. `-EnableAdsp`), `HibernateEnabled=0`, `ConvertibleSlateMode=0`, `-EnableUsbOtg`, `-DisableVirtualButtonKeyboard`, service `Start` (`qci2c` absent-OK with OSS `spacewar-qup`), `SleepStudyDisabled`, `PwdLastSet`, Akatsuki Epinephrine, OSS QUPv3 (`EpiI2c`/`EpiI2cSpb`/`EpiUart`/`EpiGpi`/`EpiSpi`), Windows Hello Fingerprint (`SpacewarFpWbdi`/`SpacewarEngineAdapter.dll`/`SpacewarFodOverlay`), and optional OSS drivers (`EpiAudio`/`EpiGlyph`/`EpiSensors`/`EpiHaptics`/`EpiPort`/`EpiFlash`/`EpiCamAvs`). Pairs with the on-device **Spacewar Manager** utility for day-to-day control. See [spacewar-kit/README.md](spacewar-kit/README.md).
 
 ## pmos-live/ (postmarketOS RAM live-boot builder)
 

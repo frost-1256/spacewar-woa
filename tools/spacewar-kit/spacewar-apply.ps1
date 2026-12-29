@@ -3,7 +3,7 @@
 # offline (Gadget mode R:\ + Y:\) or online (local / WinRM), solving all known reinstall traps:
 #   1. BCD: testsigning=Yes, nointegritychecks=Yes, debug=No, removes legacy numproc cap
 #   2. Boot-disabled subsystems: ConfigFlags=1 on AMSS, QSM, CDSP, legacy QCOM0A36 (and ADSP unless -EnableAdsp)
-#   3. Services: qci2c Start=4, cnghwassist Start=4, QcTrEE Start=3
+#   3. Services: qci2c Start=4 (when present; absent with OSS spacewar-qup), cnghwassist Start=4, QcTrEE Start=3
 #   4. QcTrEE\Parameters: FSListener=0, QseeLogBuffer=0, exact 3 working SecureServices
 #   5. Wi-Fi PILC (QCOM06E0) & WPSS (QCOM0AE2) & SSDD (QCOM0A20) hardware keys from backup dir
 #   6. WCN6750 Net class fwVersion=00816 & GlobalDebugLogOutput=0

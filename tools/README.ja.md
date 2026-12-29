@@ -4,7 +4,7 @@
 
 ## spacewar-kit/（推奨・再インストール＆診断ツール）
 
-Windows の再インストール時に失われる Wi-Fi（PILC / WPSS / SSDD / `QcTrEE\Parameters` / `fwVersion=00816`）・`ConfigFlags`（`-EnableAdsp` 対応）・`HibernateEnabled=0`・`ConvertibleSlateMode=0`・`-EnableUsbOtg`・`-DisableVirtualButtonKeyboard`・`qci2c`・`SleepStudyDisabled`・`PwdLastSet`・Akatsuki Epinephrine・各 OSS ドライバ（`EpiAudio`/`EpiGlyph`/`EpiSensors`/`EpiHaptics`/`EpiPort`）を一括バックアップ／適用／事前診断する PowerShell ツールキット。[spacewar-kit/README.ja.md](spacewar-kit/README.ja.md) を参照。
+Windows の再インストール時に失われる Wi-Fi（PILC / WPSS / SSDD / `QcTrEE\Parameters` / `fwVersion=00816`）・`ConfigFlags`（`-EnableAdsp` 対応）・`HibernateEnabled=0`・`ConvertibleSlateMode=0`・`-EnableUsbOtg`・`-DisableVirtualButtonKeyboard`・`qci2c`（OSS `spacewar-qup` 環境では不在 `PASS`）・`SleepStudyDisabled`・`PwdLastSet`・Akatsuki Epinephrine・OSS QUPv3（`EpiI2c`/`EpiI2cSpb`/`EpiUart`/`EpiGpi`/`EpiSpi`）・Windows Hello 指紋認証（`SpacewarFpWbdi`/`SpacewarEngineAdapter.dll`/`SpacewarFodOverlay`）・各 OSS ドライバ（`EpiAudio`/`EpiGlyph`/`EpiSensors`/`EpiHaptics`/`EpiPort`/`EpiFlash`/`EpiCamAvs`）を一括バックアップ／適用／事前診断する PowerShell ツールキット（端末側の日常操作は **Spacewar Manager** を併用）。[spacewar-kit/README.ja.md](spacewar-kit/README.ja.md) を参照。
 
 ## pmos-live/（postmarketOS RAM ライブブート生成・Nix 対応）
 
