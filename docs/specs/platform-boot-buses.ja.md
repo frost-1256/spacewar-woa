@@ -95,12 +95,12 @@
 
 | Wrapper.SE | SE MMIO | SPI → GSI | GCC ID | GPIO (`FUNC=1`) | ACPI / ドライバ（実機状態） | 接続デバイス・備考 |
 |---|---|---|---|---|---|---|
-| `0.1` (SE 1) | `0x00984000` | `602 → 634` | `0x46` | 4, 5 | `QCOM0A10\2` `I2C2` (**`EpiI2cSpb 1.0.0.1` `OK`**) | **AW21018** (`0x20`, Glyph), **FSA4480** (`0x42`, DP-AUX), PM8008, RTC6226（SpbCx＋GIC 634 `483 µs` **PROVEN**、ルート `EpiI2c 1.0.0.4` と `BusLock` 共存） |
-| `0.2` (SE 2) | `0x00988000` | `603 → 635` | `0x48` | 8, 9 | DSDT 非記載（`ROOT\SYSTEM\0005` **`EpiI2c 1.0.0.4` `OK`**） | **TFA9873** (`0x34`/`0x35`, ステレオアンプ, reset GPIO101；400 kHz GENI I²C **PROVEN**） |
-| `1.1` (SE 9) | `0x00A84000` | `354 → 386` | `0x58` | 36, 37 | `QCOM0A10\A` `IC10` (**`EpiI2cSpb 1.0.0.1` `OK`**) | **sn-nci** (`0x28`, NFC `NFCD`；SpbCx＋GIC 386 `408 µs` **PROVEN**） |
-| `1.5` (SE 13) | `0x00A94000` | `358 → 390` | `0x60` | 52–55 | `QCOM0A0E\E` `SP14` (`qcspi` `OK`) | **FT3680** タッチ SPI（6 MHz；`IOCTL_SPB_FULL_DUPLEX`＋`EXECUTE_SEQUENCE` フォールバック） |
-| `0.5` (SE 5) | `0x00994000` | `606 → 638` | `0x4E` | 22, 23 | `QCOM0A16\6` `UARD` (**`EpiUart 1.0.0.5` `OK`**) | Debug UART（2-wire；`115.2k`/`3.0`/`3.2 Mbps` 64 KiB ループバック＋`clock-cycle` **PROVEN**） |
-| `0.7` (SE 7) | `0x0099C000` | `608 → 640` | `0x52` | 28–31 | `QCOM0A16\8` `UAR8` (**`EpiUart 1.0.0.5` `OK`**) | **WCN6750 Bluetooth HCI UART**（`BTH0` = `QCOM0A6B` 子デバイス、4-wire、FW ロード＋BLE HID 列挙 **PROVEN**） |
+| `0.1` (SE 1) | `0x00984000` | `602 → 634` | `0x46` | 4, 5 | `QCOM0A10\2` `I2C2` (**`EpiI2cSpb 1.0.0.4` `OK`**) | **AW21018** (`0x20`, Glyph), **FSA4480** (`0x42`, DP-AUX), PM8008, RTC6226（SpbCx＋GIC 634＋`AeoB`/`PoFx` ラッパーリース **PROVEN**、ルート `EpiI2c 1.0.0.7` と `BusLock` 共存） |
+| `0.2` (SE 2) | `0x00988000` | `603 → 635` | `0x48` | 8, 9 | DSDT 非記載（`ROOT\SYSTEM\0005` **`EpiI2c 1.0.0.7` `OK`**） | **TFA9873** (`0x34`/`0x35`, ステレオアンプ, reset GPIO101；`I2C2` Audio `s2_clk`＋QUP0 リース 400 kHz GENI I²C **PROVEN**） |
+| `1.1` (SE 9) | `0x00A84000` | `354 → 386` | `0x58` | 36, 37 | `QCOM0A10\A` `IC10` (**`EpiI2cSpb 1.0.0.4` `OK`**) | **sn-nci** (`0x28`, NFC `NFCD`；SpbCx＋GIC 386 `408 µs`＋QUP1 リース提供 **PROVEN**） |
+| `1.5` (SE 13) | `0x00A94000` | `358 → 390` | `0x60` | 52–55 | `QCOM0A0E\E` `SP14`＋`QCOM0A88\1` `QGP1` (**`EpiGpi 1.0.0.4`＋`EpiSpi 1.0.0.6` `OK`**) | **FT3680** タッチ SPI（**PROVEN** 6 MHz GPI-DMA フルデュプレックス、`PoFx` 48 MHz `perf_idx=2`、`CONFIG0.D2=0x00020008` DFS Lv2 `0x25`、平均 `~605–643 µs`・コールドブートエラー 0） |
+| `0.5` (SE 5) | `0x00994000` | `606 → 638` | `0x4E` | 22, 23 | `QCOM0A16\6` `UARD` (**`EpiUart 1.0.0.9` `OK`**) | Debug UART（2-wire；最大 `3.0 Mbps` 64 KiB 全 8 ゲート＋`clock-cycle`＋`PoFx` P-state `0..7` **PROVEN**） |
+| `0.7` (SE 7) | `0x0099C000` | `608 → 640` | `0x52` | 28–31 | `QCOM0A16\8` `UAR8` (**`EpiUart 1.0.0.9` `OK`**) | **WCN6750 Bluetooth HCI UART**（`BTH0` = `QCOM0A6B` 子デバイス、4-wire、FW ロード＋BLE HID 列挙 **PROVEN**） |
 
 - **GCC クロック投票バンク（`0x00152008` = `GCC + 0x52008`、2026-12-28 実機確定）：** 対象 6 SE と wrapper の `m-ahb`/`s-ahb`/`core`/`core-2x` が単一 APCS 投票レジスタ **`0x00152008`** に集約（Goodix `1.6` のみ `0x00152000` bit 13）。保守的合成マスク：`0.1 = 0x0BC0`、`0.2 = 0x13C0`、`1.1 = 0xBC0000`、`1.5 = 0x083C0000`、`0.5 = 0x83C0`、`0.7 = 0x203C0`。実機 Stage 0A/0B（`EpiQupProbe`）で以下を確定：
   - アイドル時は `0x00152008 = 0x00000000`（全 6 SE 動的クロック停止；BT `0.7` 通信中のみ `0x000203C0` 点灯）。`s-ahb` は `HWCG=1`（`0x8000000A`）。
@@ -114,7 +114,8 @@
   - **`0.5`（`0x00994000`, Debug UART）：** `FW=0x0204`（UART 0.4）、**`+0x64 = 0x0`（FIFO 有効！）**、TX `16×32` / RX `16×32`。
   - **`0.7`（`0x0099C000`, BT UART）：** `FW=0x0204`（UART 0.4）、**`+0x64 = 0x0`（FIFO 有効！）**、TX `16×32` / **RX `32×32`**。
   - 実機では `QCOM0A88\0..1`（`qcGPI`, GUID `{8574a19c-c3c0-4818-9c71-175657a5a9bc}`）が両方 `Status=OK` 稼働中。
-- **Bluetooth 独自 `qcuart` IOCTL（`EpiUart 1.0.0.5` で実機 **PROVEN**）：** `qcbtfmuart_hsp7325.sys` は `ntddser.h` 外のプライベート IOCTL **`0x001B00CC`**（func 51, `UART_CLOCKS OFF`, 状態 `8`）と **`0x001B00D0`**（func 52, `UART_CLOCKS ON`, 状態 `1`）および `0x001B00C8`（func 50）を直接発行する。`qcuart7325.sys` 自体は純 KMDF（`SerCx2` 非使用）・100% PIO（`EnableDma=0`）・16x オーバーサンプリングであり、`GENI_SER_M/S_CLK_CFG`（`+0x48`/`+0x4C`）への `0` 書込や通常時 `+0x20`/`+0xE30` 書込は行わない（書くと再オープン時に `BugCheck 0x124` Arm SError 発生）。独自 OSS **`EpiUart 1.0.0.5`**（`spacewar-qup`）により `COM1`（`0.5`、`3.2 Mbps` 64 KiB `310.9 KB/s`・エラー 0）と Bluetooth `COM2`（`0.7`、WCN6750 FW 転送＋BLE HID 列挙）の両方で `qcuart7325.sys` を完全置換し、`\Device\EpiQupVote2_v1` 経由で `EpiI2c 1.0.0.3` と `GCC VOTE2`（`0x00152008`）を安全共有。
+- **`VOTE2`（`0x00152008`）書込厳禁ルール（2026-12-29 **PROVEN**）：** `qcpep7325.sys` は `0x00152008` 上の 29 クロック（PCIe0/Wi-Fi `qcwlan7325` 用 7 クロック含む）を非アトミック RMW で管理しているため、他ドライバから `0x00152008` へ書き込むと非同期 Arm SError `0x124/0x12` の原因になる。Stage 2E＋3C（`spacewar-qup`）では全 6 ドライバが `0x00152000` を `PAGE_READONLY | PAGE_NOCACHE` でマップし、独自 `AeoB`＋KMDF `PoFx`＋`PowerLease` 経由のみでクロック／BUSARB を駆動する。純正 `qci2c7325` / `qcuart7325` / `qcgpi7325` / `qcspi7325` は Driver Store から完全削除済み。
+- **Bluetooth 独自 `qcuart` IOCTL（`EpiUart 1.0.0.9` で実機 **PROVEN**）：** `qcbtfmuart_hsp7325.sys` は `ntddser.h` 外のプライベート IOCTL **`0x001B00CC`**（func 51, `UART_CLOCKS OFF`, 状態 `8`）と **`0x001B00D0`**（func 52, `UART_CLOCKS ON`, 状態 `1`）および `0x001B00C8`（func 50）を直接発行する。`qcpep7325` の S5/S7 テーブルは `0..7`（最大 `100 MHz` / `3.0 Mbps`）のみ対応（`102.4 MHz` / `3.2 Mbps` 要求は `BugCheck 0x14E`）。独自 OSS **`EpiUart 1.0.0.9`**（`spacewar-qup`）は独自 `AeoB`＋`PoFx`・`VOTE2` 書込ゼロで `COM1`（`0.5`）と Bluetooth `COM2`（`0.7`）の両方を置換。
 - **`qci2c7325.sys`（`ACPI\QCOM0A10`, `Start=4` 維持必須）：** 1 始まり `_UID`（`2, 4, 9, 10, 11`；うち `I2C4`/`I2C9`/`IC11` = `0.3`/`1.0`/`1.2` は DTS 無効）で `BSRC_I2CR/ICRS.bin` を選択。`PrepareHardware` (`0x38A0`) が無条件に `+0x64` を読み、2000 ms S0 アイドル D3 でクロック/BUSARB を落とし、QUP 番号フィルタなしで先頭 GPI を開くため有効化すると `WHEA 0x124`。ハードウェア GENI I²C 化により AW21018 の 16〜18ch 更新は 10〜40 ms ビジーウェイトから **`765–877.5 µs`（400 kHz）** に短縮見込み。
 
 ---

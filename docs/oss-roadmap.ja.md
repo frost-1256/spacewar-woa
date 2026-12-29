@@ -3,7 +3,7 @@
 
 # 完全オープンソース・独自ドライバ化ロードマップ — spacewar (SM7325)
 
-スナップショット：**2026-12-28**、Nothing Phone (1) A063 / SM7325（`spacewar`）。
+スナップショット：**2026-12-29**、Nothing Phone (1) A063 / SM7325（`spacewar`）。
 
 本文書の最終目標は、物理的なハードウェア制約（USB-C の USB 2.0 専用配線や Secure Boot によるコプロセッサ／TA バイナリ署名検証など）を除き、**Nothing Phone (1) のほぼすべてのハードウェア機能を Windows 11 ARM64 上で動作させること**である。**[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** と同じ手法（Linux メインライン `sm7325` / `kodiak` / `sc7280` のハードウェア記述・レジスタ仕様・リバースエンジニアリングによるプロトコル解析）を用い、必要なドライバを可能な限りすべてリバースエンジニアリングに基づく独自の OSS 実装で書き直す全体ロードマップを記録する。
 
@@ -29,7 +29,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 | **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.6`：6 MHz ハードウェア SPB SPI ＋ `GpioInt` IRQ ＋ 画面連動スリープ復帰 ＋ ダブルタップ画面復帰（`0x25` 2連 / `0x24`）＆ `EpiSensors` 近接ポケット誤動作防止 |
 | **内蔵オーディオ（スピーカー＆マイク）** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | 独自 OSS PortCls WaveRT（`v1.1.0.2`）：400 kHz ハードウェア `EpiI2c`（平均 `285 µs`・脱ビットバンキング）駆動デュアル TFA9873 スピーカー＋WCD9385 デュアルマイク（`AMIC3`＋`AMIC5`）モノラル／ステレオ＆フルデュプレックス |
 | **Glyph LED** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) / [Android](https://github.com/frost-1256/spacewar-glyph-android) | 独自 OSS AW21018 KMDF/VHF `LampArray`（`v1.0.0.5`・400 kHz ハードウェア `EpiI2c` 1 フレーム `912 µs`・脱ビットバンキング・実機配線 `wiring=7`）＋ `EpiGlyphStudio`（`v1.0.0.6`）＋ LineageOS 24.0 ARM64 移植版（`v2.0.2`） |
-| **QUPv3 GENI I²C** | [spacewar-qup](https://github.com/frost-1256/spacewar-qup) | 独自 OSS `EpiI2c v1.0.0.1` ハードウェア 400 kHz GENI I²C FIFO コントローラ（`0.1` AW21018/FSA4480・`0.2` TFA9873・`1.1` NFC）— 全 I²C ビットバンキングを撤廃 |
+| **QUPv3 GENI 全 3 バス（I²C / UART / GPI+SPI）** | [spacewar-qup](https://github.com/frost-1256/spacewar-qup) | 独自 OSS 5 ドライバ（`EpiI2c v1.0.0.7`・`EpiI2cSpb v1.0.0.4`・`EpiUart v1.0.0.9`・`EpiGpi v1.0.0.4`・`EpiSpi v1.0.0.6`）：独自 `AeoB`/KMDF `PoFx`・`VOTE2` 書き込みゼロ（`PAGE_READONLY`）で純正 `qci2c` / `qcuart` / `qcgpi` / `qcspi` を完全削除・全 3 バス実機コールドブート検証済み（Glyph・TFA9873・NFC・COM1・BT `COM2`・FT3680 タッチ 6 MHz SPI） |
 | **センサー（ADSP SSC）** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | 独自 OSS FastRPC `apps_std` ファイルサーバー（`EpiSensorRpc`）＋ UMDF2 `SensorsCx`（`EpiSensors v1.0.0.1`）：加速度・ジャイロ・地磁気・照度・近接＆360° 自動回転 |
 | **ハプティクス（PM8350B LRA）** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | 独自 OSS SPMI Arbiter v5 KMDF ドライバ（`EpiHaptics v1.0.0.3`）＋ `EpiHapticsStudio`（`v1.0.0.2`）：170 Hz LRA タップ／打鍵振動＆音楽キック連動 |
 | **USB-C PD / OTG・Qi・温度・PMIC GLINK** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | 独自 OSS `EpiPmicGlink v1.0.0.1`（`qcpmicglink7325.sys` 完全互換置換）＋ `EpiPort v1.0.0.8`（カーネル間 `EpiFlash` 昇圧相互保護付）：27ch TSENS 温度・Qi 受信・5 W バッテリーシェア・実測 VBUS/IBUS・mA 直指定制限・UCSI PD/OTG 自動切替・50〜100% 上限・給電パススルー |
@@ -56,7 +56,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 Linux メインラインに完全なレジスタ仕様がある小〜中規模 MMIO ドライバ群。ここを OSS 化するとタッチ・音声・BT・NFC・PMIC から Qualcomm プロプラバスドライバを追い出せる：
 1. **TLMM GPIO（`pinctrl-sc7280` 相当）**：`qcgpio7325` 置換。`0x0F000000` GPIO / 割り込みコントローラ（`GPIOClx`）。
 2. **SPMI PMIC Arbiter（`spmi-pmic-arb` 相当）**：`qcspmi` / `qcpmic` 置換。PM7325 / PM8350B / PM8350C / PMK8350 のレギュレータ・ボタン・HV ハプティクス・充電 IC を直接制御可能に。
-3. **QUPv3 GENI I2C / UART / SPI（I2C SpbCx & UART は [spacewar-qup](https://github.com/frost-1256/spacewar-qup) `EpiI2c v1.0.0.4`＋`EpiI2cSpb v1.0.0.1`＋`EpiUart v1.0.0.5` で `PROVEN`、`EpiGpi`+`EpiSpi` が次の焦点）**：`qci2c7325` / `qcuart7325` / `qcspi7325` 置換。Stage 1B で `EpiGlyph`（1 フレーム `912 µs`）と `EpiAudio`（平均 `285 µs`）の完全脱ビットバンキングを達成、Stage 2A/2B で `COM1`（`0.5`、`3.2 Mbps` 64 KiB `310.9 KB/s`）および **WCN6750 Bluetooth HCI UART**（`0.7` `COM2`、FW 転送＋BLE HID＋独自クロック IOCTL）の両方で `qcuart7325.sys` を完全置換、さらに Stage 2C で有効 I2C（`ACPI\QCOM0A10\2` `0.1` GSI 634 `483 µs`・`ACPI\QCOM0A10\A` `1.1` GSI 386 `408 µs`）の `qci2c7325.sys` を割り込み駆動 SpbCx へ置換済み（`VoteBank`＋`BusLock` 共有）。
+3. **QUPv3 GENI I2C / UART / GPI+SPI（全 3 バス [spacewar-qup](https://github.com/frost-1256/spacewar-qup) で `PROVEN`！）**：`qci2c7325` / `qcuart7325` / `qcgpi7325` / `qcspi7325` を完全置換・Driver Store から削除済み。独自 `AeoB`＋KMDF `PoFx` 登録と `VOTE2` (`0x00152008`) 書き込みゼロ（全 6 ドライバ `PAGE_READONLY`）を徹底し、`EpiI2c v1.0.0.7`＋`EpiI2cSpb v1.0.0.4`（`0.1`/`0.2`/`1.1`、全 I²C 脱ビットバンキング）、`EpiUart v1.0.0.9`（`COM1` 全 8 ゲート＆WCN6750 BT `COM2`）、`EpiGpi v1.0.0.4`＋`EpiSpi v1.0.0.6`（`SP14` 48 MHz DFS Lv2 `CONFIG0.D2=0x00020008`、FT3680 6 MHz フルデュプレックス平均 `~605–643 µs`・エラー 0）すべて実機コールドブート検証済み。
 
 ### Tier 3 — Qualcomm IPC・共有メモリ・サブシステムローダ基盤（`PLANNED`）
 ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直すと `qcipcc` / `qcsmem` / `qcglink` / `qcpil` / `qcsubsys` / `qcrpen` / `qcipcrouter` を丸ごとプロプラ 0 本で置き換えられる：

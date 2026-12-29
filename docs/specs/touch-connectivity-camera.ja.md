@@ -14,7 +14,7 @@
 
 | 項目 | 値 / 詳細 |
 |---|---|
-| バス | **`QUP1 SE5` SPI (`\_SB.SP14`, `0x00A94000`, `6 MHz`, Mode 0)**、`qcspi7325.sys` 経由（`IOCTL_SPB_FULL_DUPLEX`、`IOCTL_SPB_EXECUTE_SEQUENCE` 退避あり） |
+| バス | **`QUP1 SE5` SPI (`\_SB.SP14`, `0x00A94000`, `6 MHz`, Mode 0)**、独自 OSS **`EpiGpi 1.0.0.4`＋`EpiSpi 1.0.0.6`**（`spacewar-qup`、`IOCTL_SPB_FULL_DUPLEX`、`IOCTL_SPB_EXECUTE_SEQUENCE` 退避あり） |
 | ピン（TLMM） | MOSI **GPIO52**, MISO **GPIO53**, CLK **GPIO54**, CS **GPIO55**（SPB 時は mux=1 `qup15`；`Gpio.c` にビットバンギング退避 `BB_HALF_US=1` ≈ 250–300 kHz, CS-high `150 µs` 保持） |
 | 割り込み | **GPIO81**、`GpioInt` **`PASSIVE_LEVEL`**（`PassiveHandling = TRUE` + `WDF_NO_OBJECT_ATTRIBUTES` で `0xC020020F` 解消）。純正 DT フラグ `0x2008`（`IRQF_TRIGGER_LOW \| IRQF_ONESHOT`）。10 ms ポーリング退避＋50 ms リリース監視 |
 | リセット | **GPIO105**（DTBO entry 53 `reset-gpios`） |

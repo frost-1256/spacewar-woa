@@ -14,7 +14,7 @@ Driver: **`v24.0.0.4`** (`ACPI\FTSX3680`, `UpperFilters = mshidkmdf`).
 
 | Property | Value / Detail |
 |---|---|
-| Hardware Bus | **`QUP1 SE5` SPI (`\_SB.SP14`, `0x00A94000`, `6 MHz`, SPI Mode 0)** via `qcspi7325.sys` (`IOCTL_SPB_FULL_DUPLEX`, fallback `IOCTL_SPB_EXECUTE_SEQUENCE`) |
+| Hardware Bus | **`QUP1 SE5` SPI (`\_SB.SP14`, `0x00A94000`, `6 MHz`, SPI Mode 0)** via independent OSS **`EpiGpi 1.0.0.4` + `EpiSpi 1.0.0.6`** (`spacewar-qup`, `IOCTL_SPB_FULL_DUPLEX`, fallback `IOCTL_SPB_EXECUTE_SEQUENCE`) |
 | Pins (TLMM) | MOSI **GPIO52**, MISO **GPIO53**, CLK **GPIO54**, CS **GPIO55** (mux=1 `qup15` under SPB; bit-bang fallback kept in `Gpio.c` @ `BB_HALF_US=1` ≈ 250–300 kHz, `150 µs` CS-high gap) |
 | Interrupt | **GPIO81**, `GpioInt` at **`PASSIVE_LEVEL`** (`PassiveHandling = TRUE`, `WDF_NO_OBJECT_ATTRIBUTES` fixes `0xC020020F`). Stock DT flags `0x2008` (`IRQF_TRIGGER_LOW \| IRQF_ONESHOT`). 10 ms poll fallback + 50 ms release watchdog |
 | Reset | **GPIO105** (`reset-gpios` in DTBO entry 53) |
