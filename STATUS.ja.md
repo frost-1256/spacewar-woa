@@ -10,7 +10,7 @@
 |---|---|---|
 | **マルチブート（Das U-Boot）** | `boot_<slot>` 常駐で Android（LineageOS 24.0）＋ Windows 11 ＋ Recovery を起動 | PC なしで単体起動。純正 `boot_<slot>` で復元可（[手順](docs/uboot-multiboot.ja.md)） |
 | **UEFI / CPU** | 全 8 コア稼働、Silicium BGRT ロゴ付きサイレント `v36 RELEASE` UEFI | `Mu-Silicium` `main`（`200bed8` 以降）を使用 |
-| **表示・GPU** | OSS **Akatsuki / Epinephrine**（`v20.0.2.206`）：60/90/120 Hz DWM、**D3D11 FL 11_1（45/45・720 ms・`many_objects` 16 ms）**、**OS 全体 Vulkan 1.3 ICD/WSI＋Sparse VMA＋HW PRR（`prr=1`・4/4）**、**D3D12 SM 6.0**（`vkd3d-proton v3.2` 116.1 FPS ＋ **Windows 11 標準 `d3d12.dll` ネイティブ `epiumd12_vk.dll` M5.4 `--all` PASS**）、動的 SoC/パネルプロファイル選択（`ProfileSocId=1, ProfilePanelId=1, ProfileFallback=0`）、**W-7b-2 Stage C1 & C2 MDSS GDSC 電源断→R1〜R7 コールド復帰→GPU/W-4b 自動復帰**、`VkPipelineCache` 永続化、GMU DVFS、2 GB アパーチャ、TDR、輝度、0 nit OLED 消灯復帰 | `D3d12Apps=` 既定空で安全な WARP D3D12 退避維持。`EpiDeepStandby` 既定 `0`（`v20.0.2.206` で Stage C1/C2 実機 PASS：復帰後 GPU 724/724・W-4b 622/622・`epid3dtest` 45/45）。自動 WARP／表示専用フォールバックあり |
+| **表示・GPU** | OSS **Akatsuki / Epinephrine**（`v20.0.2.208`）：60/90/120 Hz DWM、**D3D11 FL 11_1（45/45・720 ms・`many_objects` 16 ms）**、**OS 全体 Vulkan 1.3 ICD/WSI＋Sparse VMA＋HW PRR（`prr=1`・4/4）**、**D3D12 SM 6.0**（`vkd3d-proton v3.2` 116.1 FPS ＋ **Windows 11 標準 `d3d12.dll` ネイティブ `epiumd12_vk.dll` M5.4 `--all` PASS**）、動的 SoC/パネルプロファイル選択（`ProfileSocId=1, ProfilePanelId=1, ProfileFallback=0`）、**W-7b-2 Stage C1〜C3 常時＆時間差（`EpiDeepStandbyDelaySec`）MDSS GDSC 電源断→R1〜R7 コールド復帰→GPU/W-4b 自動復帰＋SMMU W1C FSR クリア**、`VkPipelineCache` 永続化、GMU DVFS、2 GB アパーチャ、TDR、輝度、0 nit OLED 消灯復帰 | `D3d12Apps=` 既定空で安全な WARP D3D12 退避維持。`v20.0.2.208` で `EpiDeepStandby=3`＋`DelaySec=30` 実機 PASS（10 秒即復帰 `Cancelled=1`＋45 秒時間差発動 `Fired=1, Collapses=1, Wakes=1`、GPU 1,671/1,671・W-4b 1,097/1,097・失敗 0）。自動 WARP／表示専用フォールバックあり |
 | **QUPv3 バス（I²C / UART / GPI+SPI）** | 独自 OSS [spacewar-qup](https://github.com/frost-1256/spacewar-qup)（`EpiI2c v1.0.0.7`・`EpiI2cSpb v1.0.0.5`〔`qcpep` `AeoB` 経由の `QUP1 SE6` 指紋クロック対応〕・`EpiUart v1.0.0.9`・`EpiGpi v1.0.0.5`・`EpiSpi v1.0.0.6`） | 純正 `qci2c` / `qcuart` / `qcgpi` / `qcspi` を完全置換・削除。`VOTE2` 書き込みゼロ（`PAGE_READONLY`）。Glyph・TFA9873・NFC・COM1・BT `COM2`・FT3680 6 MHz SPI・TZ SPI14 指紋クロックまでコールドブート検証済み |
 | **タッチ** | `spacewar-ft3680 v24.0.0.6`：ハードウェア `EpiSpi`＋`GpioInt` IRQ、画面連動スリープ復帰、DT2W（`0x25` 2連 / `0x24`）＆近接ポケット保護 | ビットバンギングはフォールバックのみ。Wi-Fi と共存 |
 | **スピーカー＆マイク** | 独自 OSS `spacewar-audio`（`v1.1.0.2`）：デュアル TFA9873 ステレオスピーカー（400 kHz `EpiI2c`・保護 DSP 付き）＋ WCD9385 デュアルマイク（`AMIC3`＋`AMIC5`）モノラル／ステレオ＆フルデュプレックス | 1ch 排他 4096 フレーム＆共有録音も実機確認済み、`AMIC1` は無音（`OPEN`、[詳細](docs/subsystems.ja.md)） |
@@ -29,7 +29,7 @@
 
 | 分野 | 現状 | 次 |
 |---|---|---|
-| **Akatsuki GPU** | `v20.0.2.206`：60/90/120 Hz、FL 11_1（45/45・720 ms）、Sparse VMA＋**B2b HW PRR（4/4）**、OS 全体 Vulkan 1.3 ICD/WSI、`vkd3d-proton v3.2`＋**M5.4 ネイティブ標準 D3D12（`--all` PASS）**、**M6-3 動的 SoC/パネル選択**、**W-7b-2 Stage C1 & C2 ディープスタンバイ実機 PASS** | 時間差 Deep Standby タイマー、非充電時 DRIPS 計測、`M5` OS 既定化、`M6` 他 SoC 実機検証 |
+| **Akatsuki GPU** | `v20.0.2.208`：60/90/120 Hz、FL 11_1（45/45・720 ms）、Sparse VMA＋**B2b HW PRR（4/4）**、OS 全体 Vulkan 1.3 ICD/WSI、`vkd3d-proton v3.2`＋**M5.4 ネイティブ標準 D3D12（`--all` PASS）**、**M6-3 動的 SoC/パネル選択**、**W-7b-2 Stage C1〜C3 常時＆時間差ディープスタンバイ実機 PASS** | 非充電時 DRIPS 計測、`M5` OS 既定化、`M6` 他 SoC 実機検証 |
 | **オーディオ＆OSS 周辺ドライバ群** | `spacewar-audio` スピーカー＋`AMIC3`/`AMIC5` 実機確認済み（`v1.1.0.2`）。8 系統の OSS ドライバを **PC ビルド＆テスト署名済み**（`EpiAudio v1.2.0.0` USB-C アナログヘッドセット、`EpiI2cSpb` 560B＋`EpiNfc`、`EpiBatt`+`EpiThermal`、`EpiGpio`、`EpiBt`、`EpiUcsi`+`EpiUsbPhyFilter`、`EpiGnss`、`EpiCdsp`+`libcdsprpc`） | 実機導入＆動作検証 |
 
 ## 未動作・対象外
