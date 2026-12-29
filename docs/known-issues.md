@@ -3,7 +3,7 @@ English | [日本語](known-issues.ja.md)
 
 # Known issues, crash mechanisms and recovery
 
-Applies to the **2026-12-28** spacewar / Windows 11 22H2 baseline. The platform **0x101** freeze and the ADSP **0x0A** start-order crash are distinct defects (both now resolved on current UEFI/DSDT). A display showing noise, a driver failing start and a system becoming unresponsive are also distinct observations; record which happened.
+Applies to the **2026-12-29** spacewar / Windows 11 22H2 baseline. The platform **0x101** freeze and the ADSP **0x0A** start-order crash are distinct defects (both now resolved on current UEFI/DSDT). A display showing noise, a driver failing start and a system becoming unresponsive are also distinct observations; record which happened.
 
 ## 1. BugCheck 0x101: mutual processor rendezvous (**ROOT-CAUSED & CURED, 2026-12-25**)
 
@@ -110,5 +110,10 @@ Preserve available probe output and logs before another capture overwrites them.
 
 - **S4 Hibernate `BugCheck 0x124` (PROVEN, 2026-12-28):** When the battery drops to Windows' critical threshold (~2%) with Hibernate enabled, Windows enters S4 (`SleepInProgress=5`) and `ntoskrnl` scans TrustZone-protected memory, triggering an ARM64 external abort (`ESR=0x96000010`). **Mitigation:** disable Hibernate (`powercfg /h off`, `HibernateEnabled=0`) and set Critical Battery Action to **Shutdown** for both DC and AC (`spacewar-apply.ps1` now applies this automatically).
 - **Software touch keyboard not popping up:** Windows' inbox `ButtonConverter` driver exposes three HID collections — `COL01` (virtual Windows-key HID Keyboard), `COL02` (Volume), and `COL03` (Power). Because `COL01` registers as a physical keyboard, Windows 11 may suppress the touch keyboard. Disabling **`HID\CONVERTEDDEVICE&COL01` only** (`ConfigFlags=1`, via `spacewar-apply.ps1 -DisableVirtualButtonKeyboard`) restores automatic touch-keyboard invocation while keeping Volume (`COL02`) and Power (`COL03`) intact.
+
+## 8. Camera (`spacewar-camera`): Captured photos turn green (`OPEN` — under investigation)
+
+- **Symptom (reported 2026-12-29):** Still photos captured via the camera (`EpiCamAvs` / Windows Camera) come out green.
+- **Investigation notes:** Check still-capture (Photo pin / 50 MP mode switch) Bayer phase offset, NV12/YUY2 chroma (U/V) plane initialization or stride/alignment mismatch, and pre-capture AWB gain / warmup frame handling.
 
 The [install guide](install.md) gives the safe baseline; the [display record](display-investigation.md) explains why full decoder recovery and FIFO causality remain open.

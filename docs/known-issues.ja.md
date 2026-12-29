@@ -3,7 +3,7 @@
 
 # 既知の問題、クラッシュの仕組み、復旧
 
-**2026-12-28 時点**の spacewar / Windows 11 22H2 基準構成を対象にする。プラットフォームの **0x101** フリーズと ADSP の **0x0A** 開始順クラッシュは別の障害（いずれも現行 UEFI / DSDT で解消済み）。ノイズ表示、ドライバ開始失敗、システム無応答も別の観測として、何が起きたかを記録する。
+**2026-12-29 時点**の spacewar / Windows 11 22H2 基準構成を対象にする。プラットフォームの **0x101** フリーズと ADSP の **0x0A** 開始順クラッシュは別の障害（いずれも現行 UEFI / DSDT で解消済み）。ノイズ表示、ドライバ開始失敗、システム無応答も別の観測として、何が起きたかを記録する。
 
 ## 1. BugCheck 0x101：プロセッサ間の相互ランデブー（**2026-12-25 根本原因特定・根治済み**）
 
@@ -110,5 +110,10 @@ HKLM\SYSTEM\ControlSet001\Control\CrashControl
 
 - **休止状態（S4）`BugCheck 0x124`（2026-12-28 実測解明）**：休止状態が有効なままバッテリーが極低（約 2%）になると Windows が S4（`SleepInProgress=5`）へ移行し、`ntoskrnl` が TrustZone 保護メモリを走査して ARM64 外部アボート（`ESR=0x96000010`）を起こす。**対策**：休止状態を無効化（`powercfg /h off`、`HibernateEnabled=0`）し、バッテリ切れ動作を AC/DC とも **シャットダウン** にする（`spacewar-apply.ps1` で自動設定）。
 - **ソフトウェアタッチキーボードが自動で出ない問題**：Windows 標準の `ButtonConverter` が `COL01`（仮想 Windows キー用 HID キーボード）・`COL02`（音量）・`COL03`（電源）の 3 つを列挙するため、`COL01` が物理キーボードと誤認されてタッチキーボードが抑制されることがある。**`HID\CONVERTEDDEVICE&COL01` のみ** 無効化（`ConfigFlags=1`、`spacewar-apply.ps1 -DisableVirtualButtonKeyboard`）すると、音量（`COL02`）と電源（`COL03`）を保ったまま自動表示が復活する。
+
+## 8. カメラ（`spacewar-camera`）：撮影した写真が緑色になる（`OPEN`・調査中）
+
+- **現象（2026-12-29 報告）**：カメラ（`EpiCamAvs` / Windows カメラ）で撮影した写真が緑色になる事象が報告されている。
+- **調査観点メモ**：静止画撮影（Photo Pin / 50 MP モード切替）時の Bayer パターン（RGGB / BGGR / GRBG / GBRG）オフセット、UV（NV12 / YUY2）のゼロ埋め・符号・ストライド不整合、または静止画直前の AWB ゲイン／フレーム破棄（warmup）周りを確認する予定。
 
 [導入ガイド](install.ja.md)に安全な基準構成を、[表示調査](display-investigation.ja.md)にデコーダ全復旧と FIFO 因果関係が未確定な理由を記す。
