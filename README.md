@@ -10,7 +10,7 @@ Documentation, patch specs, and tooling for running **Windows 11 ARM64 (22H2)** 
 |---|---|---|
 | **Dual-Boot** | Working | Standalone **Das U-Boot** menu for Android (LineageOS 24.0) & Windows 11 ([guide](docs/uboot-multiboot.md)) |
 | **UEFI / CPU** | Working | All 8 cores, silent UEFI boot with Silicium BGRT logo (`Mu-Silicium` `main` / DSDT `v36`) |
-| **Display & GPU** | Working | Open-source **[Akatsuki](https://github.com/frost-1256/akatsuki)** (`v20.0.2.197`): 60/90/120 Hz DWM, D3D11, Vulkan 1.3 (Turnip), brightness, OLED sleep/wake |
+| **Display & GPU** | Working | Open-source **[Akatsuki](https://github.com/frost-1256/akatsuki)** (`v20.0.2.198`): 60/90/120 Hz DWM, D3D11 FL 11_1 (44/44), system-wide Vulkan 1.3 ICD & Win32 WSI + Sparse VMA, D3D12 SM 6.0 (`vkd3d-proton v3.2` + native inbox `d3d12.dll` via `epiumd12_vk.dll`), multi-SoC/panel profiles, brightness, OLED sleep/wake |
 | **QUPv3 Buses** | Working | Independent open-source **[spacewar-qup](https://github.com/frost-1256/spacewar-qup)** (`EpiI2c` / `EpiI2cSpb` / `EpiUart` / `EpiGpi` / `EpiSpi`): replaces & removes stock `qci2c`, `qcuart`, `qcgpi`, `qcspi` across I²C, UART, and SPI |
 | **Touch** | Working | **[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)** (`v24.0.0.6`): hardware `EpiSpi` + IRQ, screen sleep/wake, DT2W + proximity pocket guard |
 | **Audio** | Working | Independent open-source **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)** (`v1.1.0.2`): stereo speakers (`EpiI2c`) + dual internal mic (`AMIC3`/`AMIC5`) full-duplex |

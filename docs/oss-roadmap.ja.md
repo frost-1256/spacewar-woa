@@ -25,7 +25,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 |---|---|---|
 | **単体マルチブート** | `u-boot-spacewar` | 単体 Das U-Boot（`boot_<slot>`）で Android＆Windows 11・Recovery/Fastboot・USB ライブブート |
 | **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア・サイレント BGRT UEFI ＋ DSDT `v36` |
-| **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.197`：60/90/120 Hz DWM、D3D11 FL 11_0、Vulkan 1.3（Turnip）、`VkPipelineCache` 永続化、リサイズ固着＆`sCR0` bit 16 修正（`PtCache` フラッシュ・`GBIF_HALT=3`・FIFO アパーチャ更新・ISR 生存ガード）、GMU DVFS、2 GB アパーチャ、TDR、OLED 消灯復帰 |
+| **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.198`：60/90/120 Hz DWM、**D3D11 FL 11_1（`epid3dtest` 44/44）**、**OS 全体 Vulkan 1.3 ICD/WSI（`FIFO` 58.6 / `IMMEDIATE` 331.4 / `MAILBOX` 329.2 FPS）＋ Sparse VMA**、**`vkd3d-proton v3.2` D3D12 SM 6.0（116.1 FPS SwapChain）**、**Windows 11 標準 `d3d12.dll` ネイティブ UMD（`epiumd12_vk.dll` + `dxil-spirv`、M5.0〜M5.3 コア全 3 テスト PASS）**、**M6 プロファイル駆動 KMD＋動的 `EPI_ESCAPE_QUERY_GPU_INFO` Turnip ハンドシェイク**、`VkPipelineCache` 永続化、リサイズ固着＆`sCR0` bit 16 修正、GMU DVFS、2 GB アパーチャ、TDR、OLED 消灯復帰、C0 FOD HBM Escape |
 | **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.6`：6 MHz ハードウェア SPB SPI ＋ `GpioInt` IRQ ＋ 画面連動スリープ復帰 ＋ ダブルタップ画面復帰（`0x25` 2連 / `0x24`）＆ `EpiSensors` 近接ポケット誤動作防止 |
 | **内蔵オーディオ（スピーカー＆マイク）** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | 独自 OSS PortCls WaveRT（`v1.1.0.2`）：400 kHz ハードウェア `EpiI2c`（平均 `285 µs`・脱ビットバンキング）駆動デュアル TFA9873 スピーカー＋WCD9385 デュアルマイク（`AMIC3`＋`AMIC5`）モノラル／ステレオ＆フルデュプレックス |
 | **Glyph LED** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) / [Android](https://github.com/frost-1256/spacewar-glyph-android) | 独自 OSS AW21018 KMDF/VHF `LampArray`（`v1.0.0.5`・400 kHz ハードウェア `EpiI2c` 1 フレーム `912 µs`・脱ビットバンキング・実機配線 `wiring=7`）＋ `EpiGlyphStudio`（`v1.0.0.6`）＋ LineageOS 24.0 ARM64 移植版（`v2.0.2`） |
@@ -90,13 +90,19 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
    - オープンソース SIP / IMS / VoLTE 通話・SMS スタックを ADSP Q6Voice / Q6APR 音声経路と統合。
 3. **画面内光学指紋認証（`Goodix GW9578` QSEE Bridge ＋ ネイティブ Windows Hello WBF、`PROVEN` — Stage 0〜3 全完了、[spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint)）**：`UniXNU/NativeTouchID` の QSEE TA ブリッジ設計に着想を得て、TZ 保護された `QUP1 SE6` を Windows から直接叩くのではなく、**`SpacewarFpWbdi.sys v1.0.0.3`** が `QcTrEE` の `PassThroughService`（`0x32000101`/`0x32000203`）＋ `< 4 GiB` `MemShareService` SMB 経由で純正署名済み **`goodixfp64.mbn`** TA（実行時にユーザー所有ファームから再結合・リポ非収録）を TrustZone へロードし、カーネル内自前リスナーで QSEE FS（`0x0A`）と GPFS/FTS（`0x7000`）を Windows NTFS 上に完結処理する（純正 `QcTrEE\Parameters\FSListener = 0` のまま・Android の `persist`/`userdata`/RPMB は一切非干渉、`EpiI2cSpb v1.0.0.5` が `qcpep` `AeoB` 経由で `QUP1 SE6` クロック供給）。**`SpacewarEngineAdapter.dll`**（WBF V3・`/INTEGRITYCHECK`・SHA-256/SHA-1 OID・孤立 TA スロット自動掃除、Windows 純正 `WinBioSensorAdapter.dll`/`WinBioStorageAdapter.dll` と連携）および **`SpacewarFodOverlay.exe`**（LocalSystem サービス→Session-N `TokenUIAccess=1` `ZBID_UIACCESS` ブローカー→WinUI 3 / Fluent 2 調 32-bit ARGB オーバーレイ、4方向画面回転対応、SDR 100% 純白発光）との組み合わせにより、**Windows 11 設定からの 20/20 登録・UAC・ロック画面時計カーテン上からのスワイプ無し即解除（141〜188 ms）** まで全段実機達成した。
 
-### Tier 8 — Akatsuki GPU / 表示の残マイルストーン（`IN PROGRESS` / `PLANNED`）
-- **完了（`PROVEN`、2026-12-27、`v20.0.2.194`〜`v20.0.2.195`）**：**60 / 90 / 120 Hz 動的リフレッシュレート**（`EpiDsiBoost=2`、フレーム転送 `7.59 ms`）、`epiumd_vk.dll` のディスク永続化 **`VkPipelineCache`**、および KMD W-2b `SlowSubmit` 解消（平均 `0.19 ms`）。
-- OS 全体での Vulkan WSI/ICD 常設 ＋ `vkd3d-proton`（D3D12 on Turnip）。
-- D3D11 FL 11_1 拡張 ＋ Turnip Sparse VMA。
-- `W-7b-2`：PoFx F1 / MDSS GDSC 完全遮断 → コールド DSI/MDP/RM692E5 フル再初期化（深い待機省電力 DRIPS）。
-- Phase 5（`M5`）：ネイティブ WDDM D3D12 UMD（`epiumd12_vk.dll` / `OpenAdapter12` + `dxil-spirv`）。
-- **Akatsuki 汎用化（マルチ SoC／他 Snapdragon WoA 端末対応）**：SM7325 / Adreno 642L 固有ハードコード（GMU/GPU_CC/RSCC ベース・OPP・FW 名・SMMU CB/SID・MDP/DSI/パネル DCS・`chip_id`・ACPI HID）を SoC／ボードプロファイル（テーブル／ACPI `_DSD`）と KMD→Turnip 動的 `chip_id`/GMEM 問い合わせへ切り出し、同じドライバ基盤で他の Adreno 6xx（SM8250 / SM8350 等）・7xx・8xx WoA 端末へ横展開可能にする。
+### Tier 8 — Akatsuki GPU / 表示の残マイルストーン（`v20.0.2.198 で大半 PROVEN` / 残 `W-7b-2 C1〜C3・B2b・M5.4・M6-3`）
+- **完了（`PROVEN`、2026-12-27〜29、`v20.0.2.194`〜`v20.0.2.198`）**：
+  - **60 / 90 / 120 Hz 動的リフレッシュレート**（`EpiDsiBoost=2`、フレーム転送 `7.59 ms`）、`epiumd_vk.dll` のディスク永続化 **`VkPipelineCache`**、KMD W-2b `SlowSubmit` 解消（平均 `0.19 ms`）、リサイズ固着＆`sCR0` 修正（`v197`）。
+  - **Milestone A1 & A2（`PROVEN`）**：OS 全体 Vulkan 1.3 ICD & Win32 WSI 常設（環境変数ゼロ、`deviceLUIDValid=1`、GDI リーク 0、`FIFO`/`IMMEDIATE`/`MAILBOX`）＋ 無改変 **`vkd3d-proton v3.2`** D3D12 SM 6.0（Clear/三角形/Compute ビット完全一致＋116.1 FPS DXGI SwapChain）。
+  - **Milestone B1 & B2a（`PROVEN`）**：**D3D11 FL 11_1**（`epiumd_vk.dll`、`epid3dtest` **44/44 FULL PASS**・`VK_EXT_multisampled_render_to_single_sampled` TIR 対応）＋ **Turnip Sparse VMA & KMD Sparse GpuMmu**（`ZeroInPteSupported=1`、`epivkprobe --sparse-test` PASS、256 KiB / 64 KiB タイル `bad=0`）。
+  - **Milestone D / Phase 5（`M5.0`〜`M5.3` コア `PROVEN`）**：ネイティブ WDDM 2.2 D3D12 UMD（**`epiumd12_vk.dll` / `OpenAdapter12` + `dxil-spirv`**、`KERNEL32.dll` 単独依存、`D3d12Apps=` 既定空で安全な WARP 退避）を **Windows 11 標準 `C:\Windows\System32\d3d12.dll` + `d3d12core.dll` + `dxgi.dll`** 経由で実機検証（`device`・ビット完全一致 `clear_and_triangle`・`compute_cs6` 1024/1024 完全一致・`lost=0`）。
+  - **Milestone E / Phase 6（`M6` Phase 6-1 & 6-2 `spacewar` 実機 `PROVEN`）**：`epi_soc_profile.hxx`（SM7325＋SM8250/SM8350/SM8450/SM8550 参照プロファイル）と `epi_panel_profile.hxx`（RM692E5＋汎用 UEFI GOP フォールバック）による KMD プロファイル駆動化（`profile_test` 265/265 PASS）＋ KMD→Turnip 動的 `EPI_ESCAPE_QUERY_GPU_INFO`（`chip_id=0x06030500 gpu_id=635 gmem=512KB`）ハンドシェイク。
+  - **Milestone C0 & `W-7b-2` 基盤（`v20.0.2.198`）**：`EPI_ESCAPE_PANEL_HBM`（`Op=3`・10 秒安全ウォッチドッグ）KMD 統合＋ `epi_mdss_snap.hxx` / `epi_dsi_cold.hxx`（RM692E5 106 コマンド完全コールド初期化・ホストテスト 1,530/1,530 PASS）。
+- **残マイルストーン（`IN PROGRESS` / `PLANNED`）**：
+  - `W-7b-2` 実機接続（`C1〜C3`）：PoFx F1 / MDSS GDSC 完全遮断→コールド DSI/MDP/RM692E5 フル再初期化（深い待機省電力 DRIPS）。
+  - `B2b`：SM7325 実機 HW PRR 調査による `sparseResidency*` / D3D11.2 Tiled Resources 拡張。
+  - `M5.4`：ネイティブ D3D12 SwapChain・`ExecuteIndirect`/バインドレス拡張・FL `12_0`・実アプリ検証＆OS 既定化。
+  - `M6` Phase 6-3：ACPI `_DSD` 動的選択および他 Adreno 6xx/7xx/8xx WoA 実機での検証。
 
 ### Tier 9 — 最終ボス枠：Windows PEP（`qcpep7325.sys` 完全 OSS 置換、`PLANNED`）
 - **置換対象**：`qcpep7325.sys`（`Start=0` ブート必須、SoC 全体のクロック・電源・バス総司令塔）。

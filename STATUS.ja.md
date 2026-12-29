@@ -10,7 +10,7 @@
 |---|---|---|
 | **マルチブート（Das U-Boot）** | `boot_<slot>` 常駐で Android（LineageOS 24.0）＋ Windows 11 ＋ Recovery を起動 | PC なしで単体起動。純正 `boot_<slot>` で復元可（[手順](docs/uboot-multiboot.ja.md)） |
 | **UEFI / CPU** | 全 8 コア稼働、Silicium BGRT ロゴ付きサイレント `v36 RELEASE` UEFI | `Mu-Silicium` `main`（`200bed8` 以降）を使用 |
-| **表示・GPU** | OSS **Akatsuki / Epinephrine**（`v20.0.2.197`）：60/90/120 Hz DWM、D3D11 FL 11_0、Vulkan 1.3（Turnip）、ディスク永続化 `VkPipelineCache`、GMU DVFS、2 GB アパーチャ、TDR、輝度、0 nit OLED 消灯復帰 | `SlowSubmit` 詰まり解消（`v20.0.2.195`）＋リサイズ固着＆`sCR0` bit 16 KMD 修正（`v20.0.2.197`）。自動 WARP／表示専用フォールバックあり |
+| **表示・GPU** | OSS **Akatsuki / Epinephrine**（`v20.0.2.198`）：60/90/120 Hz DWM、**D3D11 FL 11_1（44/44）**、**OS 全体 Vulkan 1.3 ICD/WSI＋Sparse VMA**、**D3D12 SM 6.0**（`vkd3d-proton v3.2` 116.1 FPS ＋ **Windows 11 標準 `d3d12.dll` ネイティブ `epiumd12_vk.dll` + `dxil-spirv`**）、マルチ SoC/パネルプロファイル駆動 KMD＋Turnip 動的 GPU 情報取得、`VkPipelineCache` 永続化、GMU DVFS、2 GB アパーチャ、TDR、輝度、0 nit OLED 消灯復帰 | `D3d12Apps=` 既定空で安全な WARP D3D12 退避維持。`SlowSubmit` 解消（`v195`）＋リサイズ固着＆`sCR0` bit 16 修正（`v197`）＋C0 FOD HBM Escape（`v198`）。自動 WARP／表示専用フォールバックあり |
 | **QUPv3 バス（I²C / UART / GPI+SPI）** | 独自 OSS [spacewar-qup](https://github.com/frost-1256/spacewar-qup)（`EpiI2c v1.0.0.7`・`EpiI2cSpb v1.0.0.5`〔`qcpep` `AeoB` 経由の `QUP1 SE6` 指紋クロック対応〕・`EpiUart v1.0.0.9`・`EpiGpi v1.0.0.5`・`EpiSpi v1.0.0.6`） | 純正 `qci2c` / `qcuart` / `qcgpi` / `qcspi` を完全置換・削除。`VOTE2` 書き込みゼロ（`PAGE_READONLY`）。Glyph・TFA9873・NFC・COM1・BT `COM2`・FT3680 6 MHz SPI・TZ SPI14 指紋クロックまでコールドブート検証済み |
 | **タッチ** | `spacewar-ft3680 v24.0.0.6`：ハードウェア `EpiSpi`＋`GpioInt` IRQ、画面連動スリープ復帰、DT2W（`0x25` 2連 / `0x24`）＆近接ポケット保護 | ビットバンギングはフォールバックのみ。Wi-Fi と共存 |
 | **スピーカー＆マイク** | 独自 OSS `spacewar-audio`（`v1.1.0.2`）：デュアル TFA9873 ステレオスピーカー（400 kHz `EpiI2c`・保護 DSP 付き）＋ WCD9385 デュアルマイク（`AMIC3`＋`AMIC5`）モノラル／ステレオ＆フルデュプレックス | 1ch 排他 4096 フレーム＆共有録音も実機確認済み、`AMIC1` は無音（`OPEN`、[詳細](docs/subsystems.ja.md)） |
@@ -29,7 +29,7 @@
 
 | 分野 | 現状 | 次 |
 |---|---|---|
-| **Akatsuki GPU** | 60/90/120 Hz、FL 11_0、`VkPipelineCache` 永続化、2 GB アパーチャ、TDR、OLED 消灯復帰 | MDSS GDSC 深い待機（`W-7b-2`）、FL 11_1＋Sparse VMA、Vulkan WSI/ICD＋`vkd3d-proton`、ネイティブ D3D12、マルチ SoC／他機種汎用化（Adreno 6xx/7xx/8xx） |
+| **Akatsuki GPU** | `v20.0.2.198`：60/90/120 Hz、FL 11_1（44/44）、Sparse VMA（`sparseBinding`）、OS 全体 Vulkan 1.3 ICD/WSI、`vkd3d-proton v3.2`＋ネイティブ標準 D3D12（`epiumd12_vk.dll` M5.0〜M5.3 コア）、M6 プロファイル駆動 KMD＆Turnip 動的ハンドシェイク、C0 FOD HBM Escape | MDSS GDSC 深い待機（`W-7b-2` C1〜C3 実機 PoFx F1）、`B2b` HW PRR（`sparseResidency*`）、`M5.4` ネイティブ D3D12 SwapChain／実アプリ拡大、`M6` 他 SoC 実機検証 |
 | **オーディオ（`spacewar-audio`）** | スピーカー＋`AMIC3`/`AMIC5` モノラル／ステレオ＆フルデュプレックス実機確認済み（`v1.1.0.2`） | USB-C アナログヘッドセット（`FSA4480`＋WCD938x RX、`PLANNED`） |
 
 ## 未動作・対象外

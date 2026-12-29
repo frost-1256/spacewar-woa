@@ -10,7 +10,7 @@
 |---|---|---|
 | **デュアルブート** | 動作 | 単体 **Das U-Boot** メニューから Android（LineageOS 24.0）と Windows 11 を起動（[手順](docs/uboot-multiboot.ja.md)） |
 | **UEFI / CPU** | 動作 | 全 8 コア稼働、Silicium BGRT ロゴ付きサイレント UEFI 起動（`Mu-Silicium` `main` / DSDT `v36`） |
-| **表示・GPU** | 動作 | OSS **[Akatsuki](https://github.com/frost-1256/akatsuki)**（`v20.0.2.197`）：60/90/120 Hz DWM、D3D11、Vulkan 1.3（Turnip）、輝度調整、OLED 消灯復帰 |
+| **表示・GPU** | 動作 | OSS **[Akatsuki](https://github.com/frost-1256/akatsuki)**（`v20.0.2.198`）：60/90/120 Hz DWM、D3D11 FL 11_1（44/44）、OS 全体 Vulkan 1.3 ICD/WSI＋Sparse VMA、D3D12 SM 6.0（`vkd3d-proton v3.2`＆Windows 11 標準 `d3d12.dll` ネイティブ `epiumd12_vk.dll`）、マルチ SoC/パネルプロファイル、輝度調整、OLED 消灯復帰 |
 | **QUPv3 バス** | 動作 | 独自 OSS **[spacewar-qup](https://github.com/frost-1256/spacewar-qup)**（`EpiI2c` / `EpiI2cSpb` / `EpiUart` / `EpiGpi` / `EpiSpi`）：純正 `qci2c` / `qcuart` / `qcgpi` / `qcspi` を完全置換・削除 |
 | **タッチ** | 動作 | **[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)**（`v24.0.0.6`）：ハードウェア `EpiSpi`＋IRQ、画面連動スリープ復帰、DT2W＋近接ポケット誤動作防止 |
 | **オーディオ** | 動作 | 独自 OSS **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)**（`v1.1.0.2`）：ステレオスピーカー（`EpiI2c`）＋デュアル内蔵マイク（`AMIC3`/`AMIC5`）同時フルデュプレックス |
