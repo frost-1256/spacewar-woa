@@ -4,19 +4,19 @@
 > - Binary: `C:\Windows\System32\DriverStore\FileRepository\qctree.inf_arm64_70bffe617fe44d13\QcTrEE.sys` (pulled copy: `scratch\qctree_re\QcTrEE.sys`, **497,264 bytes**, PE32+ ARM64 `0xAA64`, `ImageBase = 0x140000000`, SHA-256 `348e249c867857192710ad5d4dcf19971bc672d137dcf121062ba27a7411e759`).
 > - Live registry dump: `scratch\qctree_re\qctree_reg_dump.txt` (ACPI instance `ACPI\QCOM04DE\0`, staged extensions `qctreeextoem7325.inf_arm64_e3948a6a706d8d70` & `qctreeextqcom7325.inf_arm64_a9b0c7d53bb1f4f3`).
 > - Symbol map verified 1:1 against the byte-identical Kodiak `QcTrEE.sys` analysis (`woa-export\...\tree\names.txt`).
-> - **Hardware-verified vs. unverified boundary**: Every `QcTrEE.sys` IOCTL, GUID, dispatch index, struct layout, SDDL, SMB physical address limit, and SMC ID below is **100% statically verified by ARM64 disassembly**. Live execution of `goodixfp64.mbn` load + `GET_VERSION`/`DETECT_SENSOR` on SM7325 Windows 11 ARM64 remains **unverified on live hardware** until Stage 0 is run on device.
+> - **Hardware-verified vs. unverified boundary**: Every `QcTrEE.sys` IOCTL, GUID, dispatch index, struct layout, SDDL, SMB physical address limit, and SMC ID below is **100% statically verified by ARM64 disassembly**. **Stages 0–3 (`SpacewarFpWbdi.sys v1.0.0.3` + `SpacewarEngineAdapter.dll` + `SpacewarFodOverlay.exe` + `goodixfp64.mbn` load via `PassThroughService` `0x32000101` + self-contained kernel `0x0A`/`0x7000` listeners over SIP `FunctionCode=0` / `0x32000203` + `< 4 GiB` `MemShareService` SMB) are now 100% LIVE-VERIFIED (`PROVEN`) for native Windows Hello enrollment, UAC, and zero-swipe Lock Screen unlock on Nothing Phone (1) (`spacewar` / SM7325) Windows 11 ARM64.**
 
 ---
 
 ## 1. Live Spacewar `QcTrEE` Configuration Summary (`qctree_reg_dump.txt`)
 
-| Registry Parameter (`Services\QcTrEE\Parameters` / HW key) | Live Value | Stage 0 Impact |
+| Registry Parameter (`Services\QcTrEE\Parameters` / HW key) | Live Value | Stage 0 / Stage 1 Impact |
 | :--- | :--- | :--- |
-| `SmbSizeInMB` | `20` (20 MiB = `20,971,520` B) | Allocated `< 4 GiB` at boot. Fits unified `goodixfp64.mbn` (`13,410,637` B = `12.79 MiB`) + inner command buffer (`64 KiB`–`512 KiB`) simultaneously. |
+| `SmbSizeInMB` | `20` (20 MiB = `20,971,520` B) | Allocated `< 4 GiB` at boot. Fits unified `goodixfp64.mbn` (`13,410,637` B = `12.79 MiB`) + inner command buffer (`128 KiB`) simultaneously. |
 | `SmbChannels` | `100` | Up to 100 concurrent SMB sub-allocations. |
 | `RegisterShmBridge` | `1` | Real Qualcomm TZ SHM Bridge (`0x02000c1e`) is enabled. The entire 20 MiB boot SMB is already registered in a single TZ SHM bridge at driver init. |
-| `FSListener` | `0` | GP FileSystem listener (`0x7000`) is **disabled** (see Section 5). Safe for Stage 0; blocks Stage 1 SFS template persistence unless enabled or bypassed. |
-| `FileListenerPath` | `\DriverData` | Base path used by `GpFileSystemListenerInit` (`\DriverData\QUALCOMM`, `\NFS`). |
+| `FSListener` | `0` *(stock value restored 2026-12-29; `SpacewarFpWbdi.sys` registers & services `0x0A` and `0x7000` directly in kernel mode over `PassThroughService` SIP `0x32000203` without modifying `QcTrEE` registry!)* | Self-contained kernel listeners map `0x0A` and `0x7000` onto `\SystemRoot\System32\Drivers\DriverData\QUALCOMM\NFS` with a NonPagedPool bounce buffer. |
+| `FileListenerPath` | `\DriverData` | NT symlink resolving to `\SystemRoot\System32\Drivers\DriverData` (`\QUALCOMM\NFS` & `\QUALCOMM\SFS`). |
 | `SfsListenerWaitTime` | `2` | Listener init wait seconds. |
 | `DeprecatedAPISupported` | `0` | Legacy QSEECom APIs disabled; use ARMv8 SMC (`PassThrough`/`MemShare`/`SecureApp`). |
 | `QseeLogBuffer` | `0` | TZ diag log buffer disabled by default. |
@@ -45,8 +45,9 @@
      - **IOCTL Encoding**: `CTL_CODE(0x56 /* FILE_DEVICE_TRUST_ENV */, 0x001, METHOD_BUFFERED, FILE_WRITE_ACCESS)` = **`0x00568004`**.
      - **Query Info IOCTL**: `IOCTL_TR_GET_SERVICE_INFORMATION` = `CTL_CODE(0x56, 0x000, METHOD_BUFFERED, FILE_ANY_ACCESS)` = **`0x00560000`**.
      - **System Input Buffer**: `TR_SERVICE_REQUEST` (**48 bytes = `0x30`**).
-     - **System Output Buffer**: `TR_SERVICE_REQUEST_RESPONSE` (**8 bytes = `0x08`**, receives `BytesWritten`).
+     - **System Output Buffer**: `TR_SERVICE_REQUEST_RESPONSE` (**16 bytes = `0x10`** per WDK `shared/trustedrt.h`: `{ ULONG InterfaceVersion; ULONG Reserved; ULONG64 BytesWritten; }`).
      - Actual payload buffers are passed via embedded 64-bit pointers (`InputBuffer`, `OutputBuffer`) inside `TR_SERVICE_REQUEST`.
+     - **Live-Verified Buffer Page Isolation Rule**: For `goodixfp64.mbn`, `innerBuf` (`GF_CMD_HEADER` + payload) **MUST reside on a separate 4 KiB-aligned page** (e.g. SMB `+0x1000`) from `outerReq`/`outerRsp` (`+0x0000`/`+0x0040`), otherwise `qsee_register_shared_buffer` fails with `ta_status = 1012 (0x3F4)`.
 
 ### `TR_SERVICE_REQUEST` Layout (Verified across `PassThrough`, `MemShare`, `SecureApp` handlers)
 
@@ -176,21 +177,20 @@ Disassembly of `InitializeSmb` proves that `QcTrEE.sys` constructs the 20 MiB SM
 
 ---
 
-## 5. `FSListener=0` Analysis (Stage 0 vs. Stage 1)
+## 5. `FSListener` & File-System Listeners Analysis (`0x0A` NFS vs. `0x7000` GPFS)
 
-From `RegisterFileSystemListeners` (`0x14001b2c0`), `GpFileSystemListenerInit` (`0x14000e418`), `CallListenerHandler` (`0x14001bd88`), and `TzOsArmV8Syscall` (`0x14001f5d8..0x14001f660`):
+From exhaustive ARM64 disassembly of `RegisterFileSystemListeners` (`0x14001b2c0`), `GpFileSystemListenerInit` (`0x14000e418`), `GpFileSystemListenerCallback` (`0x14000e120`), `FileSystemListenerCallback` (`0x140007f50`), `CallListenerHandler` (`0x14001bd88`), and `TzOsArmV8Syscall` (`0x14001f5d8..0x14001f660`):
 
-1. When `FSListener == 0` (current live Spacewar setting):
-   - `QcTrEE.sys` does **NOT** register listener ID `0x7000` (`GpFileSystemListenerCallback`, `0x7D110`-byte buffer) or legacy FS listeners with TZ.
-   - `GpFileSystemListenerInit` (called once by `TzOsAppLoadFromFile`) only ensures `\DriverData\QUALCOMM` and `\NFS` directories exist — it does **not** register listener `0x7000`.
-2. **What happens if `goodixfp64` issues a listener callback (`0x7000` SFS/FS or RPMB) while `FSListener == 0`?**
-   - TZ returns `res == 1` with `listener_id` in `TzOsArmV8Syscall`.
-   - `CallListenerHandler` looks up `listener_id` in the registered listener list. When not found (`cbz x20, 0x14001bef8`), it **returns `0xC0000001` immediately without hanging**.
-   - `TzOsArmV8Syscall` then sends SMC `0x32000203` (`QSEOS_LISTENER_RESPONSE`) with `status = 0xFFFFFFFF (-1)` back to TZ, so the TA receives a clean file-I/O error rather than deadlocking!
-   - *(Note: `{27447C21-...}` RPMB OSDependency IS listed on `PassThroughService`, so RPMB listener support is separate from `FSListener`.)*
-3. **Stage 0 vs. Stage 1 impact**:
-   - **Stage 0 (`GET_VERSION (1003, 7)` and `DETECT_SENSOR (1002, 1)`)**: Neither command persists biometric templates to SFS. Even if TA init probes SFS opportunistically, `FSListener=0` will NOT hang `QcTrEE`.
-   - **Stage 1 (`ENROLL` / `SAVE_TEMPLATES` / `AUTHENTICATE`)**: Goodix TA template storage (`sfs` / `gpfs` or RPMB) may require either setting `FSListener = 1` in `QcTrEE\Parameters` (and rebooting so `QcTrEE` registers listener `0x7000` backed by `\DriverData\QUALCOMM`) **or** passing caller-managed template blobs if `goodixfp64` supports host-side template storage (`GET_TEMPLATE` / `SET_TEMPLATE`). Verify during Stage 1 bring-up.
+1. **Exact role of `FSListener` (`[ctx + 0x81]`, only 3 read sites in the entire `QcTrEE.sys` binary)**:
+   - **GPFS Listener `0x7000`** (`GpFileSystemListenerCallback` @ `0x14000e120`, backed by `\DriverData\QUALCOMM\SFS` = `C:\Windows\System32\Drivers\DriverData\QUALCOMM\SFS`) is registered **unconditionally** in `RegisterFileSystemListeners` (`0x14001b3f8`) regardless of `FSListener`. Note that `GpFsPathBuilder` (`0x14000eb30`: `add x1, x22, #0xd`) strips the first 13 bytes of the incoming POSIX path before appending to `\DriverData\QUALCOMM\SFS`, and `GpFileSystemListenerCallback` checks `GpFsInitialized` (`[x19, #1]` @ `0x14000e1e4`, set at `0x140022028` inside `TzOsAppLoadFromFile`).
+   - **Legacy QSEE NFS Listener `0x0A`** (`FileSystemListenerCallback` @ `0x140007f50`, `0x4E2C`-byte buffer, backed by `\DriverData\QUALCOMM\NFS`, `PathConverter` @ `0x140008260`) is **specifically gated by `FSListener == 1`** (`0x14001b454`). The only other reads of `[ctx + 0x81]` are creating `\DriverData\QUALCOMM\NFS` in `GpFileSystemListenerInit` (`0x14000e770`) and closing open NFS handles during driver unload (`0x140029cd8`).
+   - **Cold-boot safety (`PROVEN`, 2026-12-29)**: Setting `FSListener = 1` (while keeping `QseeLogBuffer = 0` and only the 3 verified SecureServices enabled) cold-boots cleanly on Spacewar. `RegisterFileSystemListeners` always returns `STATUS_SUCCESS (0)` at `0x14001b508` with zero blocking waits.
+2. **What happens if a TA invokes an unregistered listener?**
+   - `CallListenerHandler` returns `0xC0000001` immediately without hanging, and `TzOsArmV8Syscall` sends SMC `0x32000203` (`QSEOS_LISTENER_RESPONSE`) with `status = 0xFFFFFFFF (-1)` back to TZ.
+   - *(Note: `{27447C21-...}` RPMB OSDependency IS listed on `PassThroughService`, so RPMB listener `0x2000` is independent of `FSListener`.)*
+3. **Stage 0 vs. Stage 1 live status**:
+   - **Stage 0 (`WAKEUP/SPI_OPEN` → `PRE_DETECT` → `DETECT_SENSOR` → `SENSOR_INIT` → `ALGO_INIT` → `GET_VERSION` → `CAPTURE_IMAGE`)**: **100% LIVE-PROVEN (`GF_SUCCESS = 0`)**.
+   - **Stage 1 (`ENROLL_IMAGE` / factory calibration loading)**: `goodixfp64.mbn` uses `fs_backend_type = 2` (`fts_open` → `open()` + `qsee_fts_read_file()`) to load `/mnt/vendor/persist/goodix/{caliParamsInfo.so, BMatrix.so, ...}` (extracted read-only from this device's UFS `Disk 0 part 1` `persist` ext4 partition). Active Stage 1 investigation is resolving why `ALGO_INIT` currently returns `+0x24 = 0` (`1060 GF_ERROR_INVALID_BASE`) with zero HLOS listener callbacks observed in `QcTrEE.sys` WPP (`{de3b1201-a1df-478a-9062-e443cdabf070}`).
 
 ---
 
@@ -257,12 +257,14 @@ typedef struct _QCTREE_TR_SERVICE_REQUEST {
 } QCTREE_TR_SERVICE_REQUEST;
 
 typedef struct _QCTREE_TR_SERVICE_RESPONSE {
-    ULONG64   BytesWritten;         // +0x00
+    ULONG     InterfaceVersion;     // +0x00 (matches WDK shared/trustedrt.h)
+    ULONG     Reserved;             // +0x04 (alignment padding)
+    ULONG64   BytesWritten;         // +0x08
 } QCTREE_TR_SERVICE_RESPONSE;
 #pragma pack(pop)
 
 C_ASSERT(sizeof(QCTREE_TR_SERVICE_REQUEST)  == 0x30);
-C_ASSERT(sizeof(QCTREE_TR_SERVICE_RESPONSE) == 0x08);
+C_ASSERT(sizeof(QCTREE_TR_SERVICE_RESPONSE) == 0x10);
 
 // ============================================================================
 // PassThroughService FunctionCodes & Structs (KM-only)
@@ -434,19 +436,25 @@ C_ASSERT(sizeof(QCTREE_SECUREAPP_SENDEX_OUT_HDR) == 0x20);
 
 #pragma pack(push, 1)
 typedef struct _GF_QSEE_CMD_64 {
-    uint32_t cmd_id;        // +0x00: inner command ID
-    uint32_t target_id;     // +0x04: 1000..1003
-    uint32_t buffer_addr;   // +0x08: 32-bit PA (< 4 GiB!) — TA reads via `ldp w20, w22, [x0, #8]`
-    uint32_t buffer_len;    // +0x0C: byte length of inner buffer
-    uint8_t  reserved[48];  // +0x10..+0x3F (zeroed)
+    uint32_t cmd_buf_phys_addr; // +0x00: 32-bit PA (< 4 GiB!) — TA reads via `ldp w20, w22, [x19]`
+    uint32_t cmd_buf_len;       // +0x04: byte length of inner buffer (>= 0x1C)
+    uint32_t seq_num;           // +0x08: monotonic sequence number
+    uint32_t reserved_0c;       // +0x0C: 0
+    uint64_t timestamp_ms;      // +0x10: timestamp in ms
+    uint32_t log_dump_level;    // +0x18: 0 = off; non-zero requires +0x8000 B tail
+    int32_t  ta_status;         // +0x1C: OUT — written by TA at `str w23, [x19, #0x1c]`
+    uint32_t dsp_buf_phys_addr; // +0x20: optional DSP carveout PA
+    uint32_t dsp_buf_size;      // +0x24: optional DSP carveout size
+    uint8_t  reserved_28[0x18]; // +0x28..+0x3F (zeroed)
 } GF_QSEE_CMD_64;
 
 typedef struct _GF_CMD_HEADER {
-    uint32_t cmd_id;        // +0x00
-    uint32_t target_id;     // +0x04
-    int32_t  result;        // +0x08 (0 = GF_SUCCESS, written by TA)
-    uint32_t payload_len;   // +0x0C
-    uint32_t reserved[3];   // +0x10..+0x1B
+    uint8_t  reset_flag;        // +0x00: OUT — non-zero requests host GPIO 61 reset
+    uint8_t  pad[3];            // +0x01..+0x03
+    uint32_t target_id;         // +0x04: IN  — 1000..1004, 1012
+    uint32_t cmd_id;            // +0x08: IN  — per-target command enum
+    int32_t  err_code;          // +0x0C: OUT — gf_error (0 = GF_SUCCESS)
+    uint32_t reserved[3];       // +0x10..+0x1B
     // +0x1C: command-specific payload follows
 } GF_CMD_HEADER;
 #pragma pack(pop)

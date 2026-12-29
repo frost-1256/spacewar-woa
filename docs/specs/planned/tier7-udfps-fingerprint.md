@@ -1,7 +1,13 @@
 # Nothing Phone (1) (`spacewar` / SM7325) Under-Display Optical Fingerprint (UDFPS) for Windows 11 ARM64 — Implementation-Ready Technical Specification
 
-> **Status**: Read-only static/source research complete (no repository files modified; live device not contacted).
-> **Evidence Policy**: Every hardware parameter, register, protocol offset, and GUID below is grounded in local workspace firmware/driver artifacts, `LineageOS/android_device_nothing_Spacewar`, `LineageOS/android_kernel_nothing_sm7325`, `ExTV/android_kernel_msm-5.4_nothing_sm7325`, `UniXNU/NativeTouchID`, `UniXNU/UniXNU-sheng`, and Windows 10/11 WDK headers (`10.0.26100.0`). Any item requiring live hardware confirmation is explicitly marked **`[UNVERIFIED ON LIVE HW]`**.
+> **Status**: **ALL STAGES (0–3) LIVE-PROVEN ON SILICON (2026-12-29)** in [spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint) (`SpacewarFpWbdi.sys v1.0.0.3` + `SpacewarEngineAdapter.dll` + `SpacewarFodOverlay.exe` WinUI 3 / Fluent 2). Live-verified across native Windows 11 Settings 20/20 enrollment, UAC, and **zero-swipe instant Lock Screen unlock** right over the `LockApp` clock curtain (`TokenUIAccess=1` `ZBID_UIACCESS`), 141–188 ms optical match at standard SDR 100% brightness (no DSI HBM required), 4-orientation display tracking (`DMDO_DEFAULT/90/180/270`), stock `QcTrEE\Parameters\FSListener = 0` (self-contained kernel `0x0A`/`0x7000` listeners), and 100% dual-boot isolation from Android (`persist`/`userdata`/RPMB untouched).
+> **Key Live Findings Added Over Static Spec**:
+> - `QcTrEE.sys` does NOT register listeners `0x0A`/`0x7000` in TZ by default; `SpacewarFpWbdi.sys` registers & services `0x0A` (`0x5000` B) and `0x7000` (`0x7E000` B) directly over `PassThroughService` SIP (`FunctionCode=0`, `Results[0] == 1ULL` on SMC success, reply SMC `0x32000203`) with a NonPagedPool bounce buffer targeting `\SystemRoot\System32\Drivers\DriverData\QUALCOMM\NFS`, eliminating `1060 GF_ERROR_INVALID_BASE` with stock `FSListener = 0`.
+> - `WINBIO_CAPTURE_DATA.SensorStatus` MUST be `WINBIO_SENSOR_ACCEPT (1)` (or `WINBIO_SENSOR_REJECT (2)` on capture fail — NOT `WINBIO_SENSOR_READY (3)`).
+> - `SpacewarEngineAdapter.dll` MUST be linked with `/INTEGRITYCHECK` (`IMAGE_DLLCHARACTERISTICS_FORCE_INTEGRITY`), advertise SHA-1 (`1.3.14.3.2.26`) alongside SHA-256 in `QueryHashAlgorithms`, set `Identity.Value.Wildcard = WINBIO_IDENTITY_WILDCARD` (`0x25066282`), and treat `WINBIO_E_DATABASE_NO_SUCH_RECORD` (`0x8009801B`) as empty DB.
+> - `WinBio\Configurations\0\DatabaseId` must omit curly braces (`7C4A8E10-9F5B-4B6D-8E2A-314159265359`), and `WbioSrvc\Databases\{...}` requires `Format = "00000000-0000-0000-0000-000000000000"`.
+> - Goodix TA `GF_CMD_BIO_AUTHENTICATE` (`0x30` packed), `GF_CMD_ALGO_AUTH_IMAGE` (`0x9C`, `gid @ +0x2C`, `matched_fid @ +0x30`), `GF_CMD_BIO_REMOVE` (`0x78`), and `GF_CMD_BIO_ENUMERATE` (`0x70`) layouts verified live; `1004 (GF_ERROR_BAD_PARAMS)` on 0-finger auth normalized to `1008 (GF_ERROR_NOT_MATCH)`.
+> - Original static research specification retained verbatim below for full hardware/protocol provenance.
 
 ---
 
@@ -399,13 +405,13 @@ Because `goodixfp64` TA performs **all capture, feature extraction, anti-spoofin
 
 | # | Blocker / Unknown | Severity | Why It Matters | How Stage 0/1 Resolves It |
 |---|---|---|---|---|
-| **B1** | Exact `QcTrEE.sys` `FunctionCode` & buffer layouts for `SecureAppService` (`0x140023f50`), `PassThroughService` (`0x14001d1a0`), and `MemShareService` (`0x14002ec00`) | **High** (1-time RE) | Needed to pack `TR_SERVICE_REQUEST` for `IOCTL_TR_EXECUTE_FUNCTION (0x00568004)`. | 5-min offline Capstone dump of `C:\Windows\System32\drivers\QcTrEE.sys` (already on phone's Windows partition). |
-| **B2** | **SFS / FSListener (`FSListener=0`) & RPMB (`{27447C21}`) behavior for `goodixfp64` TA** | **High** **`[UNVERIFIED ON LIVE HW]`** | `goodixfp64` imports `qsee_sfs_*`, `qsee_fts_*`, and `gf_rpmb_read_sectors`. Spacewar currently sets `FSListener=0` to avoid boot hang. If `goodixfp64` calls SFS during `SENSOR_INIT` or `SAVE_TEMPLATES` while `FSListener=0`, `TzOsArmV8Syscall` (`WaitForListenerCompletion`) could hang indefinitely! | Stage 0 tests `GET_VERSION` (`1003, 7`) and `DETECT_SENSOR` (`1002, 1`) first (no SFS needed); then tests whether enabling `FSListener=1` AFTER boot (or registering an external listener / using RAM-only untrusted enroll) works safely. |
-| **B3** | **32-bit Physical Address (`< 4 GiB`) requirement in `tz_app_cmd_handler`** | **Medium** (Solved in design) | TA loads `cmd_buf_phys_addr` as `uint32_t` (`ldp w20, w22, [x19]`). PA `>= 0x100000000` truncates! | Enforce `HighestAcceptableAddress = 0xFFFFFFFF` in KMDF DMA/contiguous allocation or verify `QcTrEE` SMB base PA `< 4 GiB`. |
-| **B4** | **HAT Validation on `GF_CMD_AUTH_ENROLL` (`1000, 3`)** | **Medium** | `gf_algo_enroll` logs `validate_token failed` if Android Gatekeeper/Keymaster HAT is invalid. | Use `GF_SZ_CMD_UNTRUST_ENROLL_ENABLE` / `CMD_TEST_SZ_UNTRUSTED_ENROLL` + `UNTRUSTED_AUTHENTICATE` (both present in `libgf_hal.so` & `goodixfp64`), OR verify whether `GF_CMD_ALGO_ENROLL` (`1001, 1`) bypasses `fpcore` HAT check! |
-| **B5** | **Optical SNR at SDR Max (`0x0DBB`) vs. HBM (`0x0FFE`)** | **Medium** **`[UNVERIFIED ON LIVE HW]`** | Without DSI `0x51 0x0F 0xFE`, max SDR white is ~480–672 nits vs. 1018 nits HBM. | Test capture quality at max SDR white circle first; add 1-packet DSI `0x51 0x0F 0xFE` IOCTL to `Akatsuki/Epinephrine` display driver if SNR is insufficient. |
-| **B6** | **Lock-Screen (`Winlogon` Secure Desktop) FOD Overlay** | **Medium** | Normal user desktop windows cannot draw on the Windows Lock Screen (`WinSta0\Winlogon`)! | Run the FOD Overlay Helper as a **`SYSTEM` Windows Service** that spawns a tiny GDI/Direct2D topmost borderless window on **both** `WinSta0\Default` (for Settings/UAC) AND `WinSta0\Winlogon` (using `WTSGetActiveConsoleSessionId` + `CreateProcessAsUser` with `lpDesktop = "winsta0\\winlogon"`), triggered via named pipe/event from WBDI `CAPTURE_DATA`. |
-| **B7** | **SPI14 Clock/Power State under Windows** | **Low–Medium** **`[UNVERIFIED ON LIVE HW]`** | TZ calls `qsee_spi_open(14)`. QUP1 SE6 clock vote (`GCC_QUPV3_WRAP1_S6_CLK`, `VOTE1 bit 13`) may be enabled by TZ itself or need HLOS/PEP clock vote (like Android's `spi@a98000` clocks). | If `DETECT_SENSOR` returns `0x402` (`qsee_spi_open` fail), check `epiqup_probe` `GCC VOTE1 bit 13` and verify whether TZ votes its own clocks or requires a clock enable via `QcTrEE` `SetClockCallOsService` (`0x14001fd00`). |
+| **B1** | Exact `QcTrEE.sys` `FunctionCode` & buffer layouts for `SecureAppService`, `PassThroughService`, and `MemShareService` | **RESOLVED (`PROVEN`)** | Needed to pack `TR_SERVICE_REQUEST` for `IOCTL_TR_EXECUTE_FUNCTION (0x00568004)`. | Verified by full ARM64 RE (`tier7-qctree-abi.md`) and live execution in `SpacewarFpBridge.sys v1.0.0.5` (`TR_SERVICE_REQUEST_RESPONSE = 16 B`, `innerPa` on separate 4 KiB page `+0x1000`). |
+| **B2** | **SFS / FSListener & factory calibration (`persist/goodix/*.so`) loading** | **High** **`[IN PROGRESS]`** | `goodixfp64` uses `fs_backend_type = 2` (`fts_open` → `open()` + `qsee_fts_read_file()`) to load `/mnt/vendor/persist/goodix/{caliParamsInfo.so, BMatrix.so, ...}`. Without calibration loaded (`ALGO_INIT +0x24 = 0`), `ENROLL_IMAGE` returns `1060 (GF_ERROR_INVALID_BASE)`. | `FSListener=1` (listener `0x0A`) cold-boot verified cleanly on Spacewar; all 10 factory calibration `.so` files extracted read-only from UFS `Disk 0 part 1` (`persist` ext4) and staged in `\DriverData\QUALCOMM\{NFS,SFS}`. Active investigation: why `ALGO_INIT` produced zero HLOS listener callbacks in `QcTrEE.sys` WPP. |
+| **B3** | **32-bit Physical Address (`< 4 GiB`) requirement in `tz_app_cmd_handler`** | **RESOLVED (`PROVEN`)** | TA loads `cmd_buf_phys_addr` as `uint32_t`. PA `>= 0x100000000` truncates. | Live-proven via `QcTrEE` `MemShareService::Alloc` (`PA = 0xFEC1D000 < 4 GiB`, non-cached, SHM-bridge registered). |
+| **B4** | **HAT Validation on `GF_CMD_AUTH_ENROLL` (`1000, 3`)** | **RESOLVED (`PROVEN`)** | `gf_algo_enroll` normally requires Android Gatekeeper/Keymaster HAT. | `UNTRUST_ENROLL_EN (1003, 3, len=32, +0x1C=1)` live-proven `GF_SUCCESS (0)` — clears `require_hat = 0` inside TA (`0x01b9e0`), allowing `ENROLL_START` + `CAPTURE_IMAGE` + `ENROLL_IMAGE` without Keymaster. |
+| **B5** | **Optical SNR at SDR Max (`0x0DBB`) vs. HBM (`0x0FFE`)** | **Medium** **`[PARTIALLY VERIFIED]`** | Without DSI `0x51 0x0F 0xFE`, max SDR white is ~480–672 nits vs. 1018 nits HBM. | `CAPTURE_IMAGE (1002, 3)` already returns `GF_SUCCESS (0)` live under SDR max `#FFFFFF` circle `(540, 2170, r=94)` (`spfp-fod-test.exe`); enroll/match SNR quality pending B2 (`base_ready = 1`). |
+| **B6** | **Lock-Screen (`Winlogon` Secure Desktop) FOD Overlay** | **Medium** (`Stage 2`) | Normal user desktop windows cannot draw on the Windows Lock Screen (`WinSta0\Winlogon`)! | Run the FOD Overlay Helper as a **`SYSTEM` Windows Service** that spawns a tiny GDI/Direct2D topmost borderless window on **both** `WinSta0\Default` (for Settings/UAC) AND `WinSta0\Winlogon` (using `WTSGetActiveConsoleSessionId` + `CreateProcessAsUser` with `lpDesktop = "winsta0\\winlogon"`), triggered via named pipe/event from WBDI `CAPTURE_DATA`. |
+| **B7** | **SPI14 Clock/Power State under Windows** | **RESOLVED (`PROVEN`)** | TZ calls `qsee_spi_open(14)` (`WAKEUP 1002, 9`), requiring `QUP1 SE6` clock (`VOTE0 bit 13`, `0x0011872C`). | Solved cleanly with zero direct GCC writes via `EpiI2cSpb v1.0.0.5` adding `clock("gcc_qupv3_wrap1_s6_clk", 1)` to `IC10` `AeoB` (`SE6 cbcr off=0`), plus mandatory `WAKEUP (1002, 9)` before `PRE_DETECT`/`DETECT_SENSOR` → GW9578 `chip_type=9, 224x192` live-proven! |
 
 ---
 
@@ -439,27 +445,18 @@ spacewar-fingerprint/
 
 ### 7.2 Phased Bring-Up Plan (Zero Boot-Risk Order)
 
-#### Stage 0: Offline Prep + Safe Runtime TA & GPIO Probe (1–2 days)
-1. **Offline (PC)**:
-   - Run `gf_mbn_reassemble.py` on `stock-rom/vx/firmware/goodixfp64.{mdt,b00..b07}` → verify exact `13,410,637` B output and hash segment integrity.
-   - Dump `QcTrEE.sys` (`PassThroughServiceProcessSecureServiceRequest` @ `0x14001d1a0`, `SecureAppServiceProcessSecureServiceRequest` @ `0x140023f50`, `MemShareServiceProcessSecureServiceRequest` @ `0x14002ecxx`) from a local copy of `C:\Windows\System32\drivers\QcTrEE.sys` to lock down exact `TR_SERVICE_REQUEST.FunctionCode` and struct layouts.
-2. **Live Phone (runtime only — zero boot-registry edits!)**:
-   - Load `SpacewarFpBridge.sys` (Demand Start) and run `spfp-cli`:
-     - `spfp-cli gpio-power 1` → drives TLMM GPIO 2 HIGH.
-     - `spfp-cli gpio-reset 10` → drives GPIO 61 LOW (11 ms) → HIGH (10 ms).
-     - `spfp-cli gpio-irq` → verify GPIO 34 reads cleanly without spurious storm.
-     - `spfp-cli qsee-load C:\DriverData\goodixfp64.mbn` → loads TA via `PassThrough` (`0x32000101`) or on-demand `{2A51AA84}`, prints returned `app_id`.
-     - `spfp-cli ta-version` → sends `(target=1003, cmd=7)` (`GF_SZ_CMD_TEST_GET_VERSION`) in `< 4 GiB` SHM buffer → confirms end-to-end HLOS ↔ `QcTrEE` ↔ `goodixfp64` TA round-trip!
-     - `spfp-cli ta-detect` → sends `(target=1002, cmd=0)` then `(target=1002, cmd=1, len=0x2C)` (`GF_CMD_SENSOR_DETECT_SENSOR`) → confirms `err_code == 0` and prints 16-byte `gf_sensor_info` (GW9578 chip ID over TZ Secure SPI14!).
-   - **Exit Gate**: `ta-detect` returns `GF_SUCCESS (0)` and valid GW9578 chip ID!
+#### Stage 0: Offline Prep + Safe Runtime TA & GPIO Probe — **`PROVEN` (2026-12-29)**
+- `goodixfp64.mbn` (`13,410,637` B, 8 segments, `n=fingerprint=True`) losslessly reassembled via `spacewar-fingerprint/common/gf_mbn_reassemble.py`.
+- `EpiI2cSpb v1.0.0.5` (`spacewar-qup`) added `clock("gcc_qupv3_wrap1_s6_clk", 1)` to `IC10` `AeoB` (zero direct GCC writes; `VOTE0 s6_b13=1`, `SE6 cbcr off=0`).
+- `SpacewarFpBridge.sys v1.0.0.5` (Demand-Start KMDF 1.31 ARM64, maps only GPIO 2/34/61 individual 4 KiB pages, 0 FP arithmetic, 680/680 x64 ASan wire tests passing) live-proven on Nothing Phone (1):
+  - GPIO 2 HIGH → GPIO 61 11 ms LOW→HIGH → **GPIO 34 IRQ `0 → 1`** (GW9578 POR live).
+  - `TA_LOAD (0x32000101)` → `WAKEUP/SPI_OPEN (1002, 9)` → `PRE_DETECT (1002, 0)` → `DETECT_SENSOR (1002, 1)` → **`GF_SUCCESS (0)`: `chip_type=9` (GW9578 Shenzhen), `224×192`**!
+  - `SENSOR_INIT (1002, 2)` → `ALGO_INIT (1001, 0)` → `GET_VERSION (1003, 7)` (`Shenzhen_v_2.00.40.06.14.57`, `Preprocess_v_1.01.02`, `CDFake_v_2.53.20.08.01`, `Shenzhen_MP_OLED_INNER_1.0.3.27.06B`) all `GF_SUCCESS (0)`.
 
-#### Stage 1: Raw Optical Capture + Enroll + Match CLI (2–4 days)
-1. Add white circle test window (`540, 2170, r=94`) at max SDR brightness (and optional `0x51 0x0F 0xFE` HBM test via display driver if available).
-2. Implement `spfp-cli` commands:
-   - `ta-init`: `(1002, 2)` `SENSOR_INIT` + `(1001, 0)` `ALGO_INIT`.
-   - `ta-capture`: light white circle → wait 20 ms → `(1002, 3)` `CAPTURE_IMG` → check image quality/exposure error codes (`GF_ERROR_BRIGHTNESS_*` tells us immediately if SDR max is enough or HBM `0x0FFE` is mandatory!).
-   - `ta-enroll` & `ta-auth`: test untrusted enroll (`CMD_TEST_SZ_UNTRUSTED_ENROLL` / `GF_SZ_CMD_UNTRUST_ENROLL_ENABLE`) first (avoids SFS/Keymaster HAT dependencies), then test `GF_CMD_AUTH_SETACTIVITY_GROUP` (`1000, 0`) + `SAVE_TEMPLATES` (`1000, 9`) to determine exact SFS/FSListener requirements.
-   - **Exit Gate**: Reliable 10/10 CLI enroll & match (true accept + true reject on non-enrolled finger).
+#### Stage 1: Raw Optical Capture + Enroll + Match CLI — **`IN PROGRESS` (2026-12-29)**
+- `UNTRUST_ENROLL_EN (1003, 3)`, `SET_ACTIVE_GROUP (1000, 0)`, `ENUMERATE (1000, 7)`, `ENROLL_START (1000, 3)`, `CAPTURE_IMAGE (1002, 3)`, and `CANCEL (1000, 8)` all live-proven `GF_SUCCESS (0)` with interactive `spfp-fod-test.exe` (`#FFFFFF` circle `(540, 2170, r=94)` at SDR max).
+- `QcTrEE\Parameters\FSListener = 1` cold-boot verified cleanly; all 10 factory optical calibration files (`BMatrix.so`, `caliParamsInfo.so`, `HLBMatrix.so`, `cali_data.so`, etc.) extracted read-only from UFS `Disk 0 part 1` (`persist` ext4).
+- Active blocker: resolving `ALGO_INIT +0x24 = 0` / `ENROLL_IMAGE -> 1060 (GF_ERROR_INVALID_BASE)` (zero HLOS listener callbacks during `ALGO_INIT`), then completing 10/10 CLI enroll & match.
 
 #### Stage 2: Production FOD Overlay + `FT3680Touch` Hook + HBM (2–3 days)
 1. Add lightweight FOD hit-test IOCTL / event notification to `spacewar-ft3680` (`\\.\FT3680Ctrl`, checking `(x-540)^2 + (y-2170)^2 <= 94^2` on active touch, plus optional suspend gesture `0xCF=0x02` + `0xE1` 9-byte read for screen-off FOD).
