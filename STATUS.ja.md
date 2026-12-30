@@ -22,6 +22,7 @@
 | **画面内光学指紋認証（Windows Hello）** | 独自 OSS [spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint)（`SpacewarFpWbdi.sys v1.0.0.3`＋`SpacewarEngineAdapter.dll`＋WinUI 3 / Fluent 2 調 `SpacewarFodOverlay.exe`）：`QcTrEE`＋自前 QSEE FS (`0x0A`/`0x7000`) リスナー＋`EpiI2cSpb v1.0.0.5` `QUP1 SE6` クロックによる Goodix GW9578 ネイティブ Windows Hello 指紋認証 | Windows 設定での 20/20 登録・UAC・**ロック画面時計カーテン上からのスワイプ無し即解除**（`TokenUIAccess=1` `ZBID_UIACCESS`・SDR 100% 輝度 141〜188 ms・4方向画面回転対応）を実機達成。Android `persist`/`userdata`/RPMB とは完全分離（`QcTrEE` `FSListener=0` 純正値維持）。ユーザー所有の `goodixfp64.mbn` と個体 `persist/goodix/*.so` が初回のみ必要 |
 | **統合コントロールセンター** | [spacewar-manager](https://github.com/frost-1256/spacewar-manager)（`Spacewar Manager v1.0.0.10`）：Nothing OS 統一デザインの 7 タブ統合アプリ（ダッシュボード・電源/温度・Glyph・ハプティクス・カメラ＆ライト・OSS QUPv3／指紋認証対応診断・システム 60/90/120 Hz・DT2W・指紋／サインイン設定＆DWM 再起動） | 旧 `EpiPortStudio` / `EpiGlyphStudio` / `EpiHapticsStudio` を 1 トレイ・`Paint()` リサイズ統合・共有 WASAPI 音声キャプチャ・OSS QUPv3＆Windows Hello 診断・PMIC 昇圧インターロックに統合 |
 | **Wi-Fi** | `sarv2-allow` ＋ `fwVersion=00816` ＋ DSDT `v32+` で通常速度稼働 | [spacewar-kit](tools/spacewar-kit/README.ja.md) で自動化可能。原本ハッシュ一致が前提 |
+| **携帯モデム（4G LTE データ通信）** | 独自 OSS `spacewar-modem`（**Stage 1C 実機開通**）：`EpiRmtfsMem v1.0.0.3`＋CoW `epirmtfs`（UFS LUN 5 書き込みゼロ）＋`EpiIpa v1.0.0.12`（IPA v4.11 PAS 15 認証・PoFx/PEP・AP EE0 GSI DMA・8B QMAPv5 UL/DL）＋`epiipaqmi`（`QMI_IPA 0x0031`）＋`EpiMbb v1.0.0.18`（直接 `qcipcrouter` QI 経由の Windows 11 標準 `MBBCx`＋`NetAdapterCx`） | Windows 11 `Cellular` 上で実 4G LTE デュアルスタック通信を確認（IPv4＋IPv6 SLAAC、`ping 1.1.1.1` / IPv6 4/4 ロス 0%、IPA ドロップ/不正パケット 0）。ブート時 `AMSS` `ConfigFlags=1` 維持中。SMS・VoLTE/IMS は Stage 2〜3 |
 | **Bluetooth** | 検出・ペアリング・ヘッドセット音声が動作 | 内蔵スピーカー／マイクとは別経路 |
 | **UFS・物理ボタン** | 内蔵 UFS 起動・音量／電源ボタン | タッチキーボード自動表示のため `HID\CONVERTEDDEVICE&COL01` のみ無効化推奨（`spacewar-apply.ps1 -DisableVirtualButtonKeyboard`） |
 
@@ -30,12 +31,12 @@
 | 分野 | 現状 | 次 |
 |---|---|---|
 | **Akatsuki GPU** | `v20.0.2.209`＋FL 12.0 UMD（`0faf658`）：60/90/120 Hz、**D3D11＋標準 D3D12 ネイティブ FL 12.0**（タスクマネージャー `DirectX 12 (FL 12.0)`・Tiled Resources Tier 2＋HW PRR）、Sparse VMA＋**B2b HW PRR（4/4）**、OS 全体 Vulkan 1.3 ICD/WSI＋**Turnip 遅延ゾンビ BO キュー**、**M6-3 動的 SoC/パネル選択**、**W-7b-2 Stage C1〜C3 常時＆時間差ディープスタンバイ**、**W-5a CB0 自動 Warm Restart 復旧** | 非充電時 DRIPS 計測、`M6` 他 SoC 実機検証 |
-| **携帯モデム（`spacewar-modem`）** | **Stage 0 実機達成**：`EpiRmtfsMem.sys v1.0.0.3`（`QcTrEE` 経由 3-VMID `{HLOS(3), MSS_MSA(15), NAV(0x2B)}`＋前後 4 KiB XPU ガードページ）＋Copy-on-Write `epirmtfs.exe`（2.62 MiB EFS 読込＆2.62 MiB CoW 書込、UFS LUN 5 書き込みゼロ）＋純正署名 MPSS 起動（ブート時 `ConfigFlags=1` 安全維持）→ 30 以上の QMI サービス稼働（`WDS`/`DMS`/`NAS`/`QOS`/`WMS`/`VOICE`/`UIM`/`WDA`/`PDC`/`DPM`/`LOC`）、Dual SIM `USIM READY`＋`ISIM DETECTED`、`DMS`/`UIM` 情報読取まで実機確認済み（`DMS` は TFTP/RF/IPA 待ちのため `OFFLINE(3)`） | Stage 1：TFTP MCFG 配置＋RF `ONLINE`＋`EpiIpa.sys`（IPA v4.11 / QMAP v5）＋`EpiMbb.sys`（`MBBCx`）データ通信 |
+| **携帯モデム（`spacewar-modem`）** | **Stage 0〜1C 実機達成**：`EpiRmtfsMem v1.0.0.3`＋CoW `epirmtfs`＋`EpiIpa v1.0.0.12`（IPA v4.11 GSI EE0・6/6 初期コマンド・8B QMAPv5 UL/DL）＋`epiipaqmi`（`QMI_IPA` `result=0`）＋`EpiMbb v1.0.0.18`（直接 `qcipcrouter` QI 経由 `MBBCx`＋`NetAdapterCx`）→ Windows 11 `Cellular` で実 4G LTE デュアルスタック IPv4＋IPv6 インターネット疎通（`ping` 4/4 ロス 0%、ドロップ・不正パケット 0） | Stage 2〜3：自動起動サービス化、Dual SIM 切替／DSDS、SMS（`WMS`）、IMS / VoLTE 通話 |
 | **オーディオ＆OSS 周辺ドライバ群** | `spacewar-audio` スピーカー＋`AMIC3`/`AMIC5` 実機確認済み（`v1.1.0.2`）。8 系統の OSS ドライバを **PC ビルド＆テスト署名済み**（`EpiAudio v1.2.0.0` USB-C アナログヘッドセット、`EpiI2cSpb` 560B＋`EpiNfc`、`EpiBatt`+`EpiThermal`、`EpiGpio`、`EpiBt`、`EpiUcsi`+`EpiUsbPhyFilter`、`EpiGnss`、`EpiCdsp`+`libcdsprpc`） | 実機導入＆動作検証 |
 
 ## 未動作・対象外
 
-- **未動作（独自 OSS 化を `PLANNED`）：** USB-C アナログヘッドセット、携帯モデム＆VoLTE、GNSS、NFC（[oss-roadmap.ja.md](docs/oss-roadmap.ja.md)）。
+- **未動作（独自 OSS 化を `PLANNED`）：** USB-C アナログヘッドセット、SMS ＆ VoLTE/IMS 通話、GNSS、NFC（[oss-roadmap.ja.md](docs/oss-roadmap.ja.md)）。
 - **対象外（ハードウェア制約）：** USB-C DisplayPort Alt-Mode / USB 3.x（物理的に USB 2.0 のみ配線）、およびコプロセッサ／TA バイナリ本体の再署名（Secure Boot 境界のためホスト側ドライバを OSS 化し純正署名バイナリを実行時ロード）。
 
 ## 運用基準
