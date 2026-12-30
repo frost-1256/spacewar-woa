@@ -198,6 +198,14 @@ $checkCore = {
     if ($hib -eq 0) { Add-Check 'HibernateEnabled' 'PASS' 'HibernateEnabled=0 (avoids low-battery S4 BugCheck 0x124)' }
     else { Add-Check 'HibernateEnabled' 'WARN' "HibernateEnabled=$hib (run powercfg /h off to avoid S4 0x124)" }
 
+    $hboot = (Get-ItemProperty "$SysPrefix\Control\Session Manager\Power" -Name HiberbootEnabled -ErrorAction SilentlyContinue).HiberbootEnabled
+    if ($hboot -eq 0) { Add-Check 'HiberbootEnabled' 'PASS' 'HiberbootEnabled=0 (Fast Startup disabled for clean UFS shutdown)' }
+    else { Add-Check 'HiberbootEnabled' 'WARN' "HiberbootEnabled=$hboot (0 recommended for UFS cache safety)" }
+
+    $ddn = (Get-ItemProperty "$SysPrefix\Control\FileSystem" -Name DisableDeleteNotify -ErrorAction SilentlyContinue).DisableDeleteNotify
+    if ($ddn -eq 1) { Add-Check 'UFS DisableDeleteNotify' 'PASS' 'DisableDeleteNotify=1 (OS SCSI UNMAP/TRIM disabled)' }
+    else { Add-Check 'UFS DisableDeleteNotify' 'WARN' "DisableDeleteNotify=$ddn (1 recommended via fsutil behavior set DisableDeleteNotify NTFS 1)" }
+
     $slate = (Get-ItemProperty "$SysPrefix\Control\PriorityControl" -Name ConvertibleSlateMode -ErrorAction SilentlyContinue).ConvertibleSlateMode
     if ($slate -eq 0) { Add-Check 'ConvertibleSlateMode' 'PASS' 'ConvertibleSlateMode=0 (tablet mode / auto-rotation ready)' }
     else { Add-Check 'ConvertibleSlateMode' 'WARN' "ConvertibleSlateMode=$slate (0 recommended for Windows 11 auto-rotation)" }

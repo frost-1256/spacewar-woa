@@ -184,9 +184,14 @@ function Apply-SystemHiveBaseline {
         }
     }
 
-    # 7. Power & Tablet mode: SleepStudyDisabled=1, HibernateEnabled=0 (avoids S4 low-battery 0x124), ConvertibleSlateMode=0
+    # 7. Power, UFS UNMAP & Tablet mode: SleepStudyDisabled=1, HibernateEnabled=0, HiberbootEnabled=0,
+    #    DisableDeleteNotify=1 (stops OS SCSI UNMAP/TRIM), ConvertibleSlateMode=0
     Set-RegDwordSafe "$PsSysPrefix\Control\Power" 'SleepStudyDisabled' 1
     Set-RegDwordSafe "$PsSysPrefix\Control\Power" 'HibernateEnabled' 0
+    Set-RegDwordSafe "$PsSysPrefix\Control\Session Manager\Power" 'HiberbootEnabled' 0
+    Set-RegDwordSafe "$PsSysPrefix\Control\FileSystem" 'DisableDeleteNotify' 1
+    Set-RegDwordSafe "$PsSysPrefix\Control\FileSystem" 'NtfsDisableDeleteNotify' 1
+    Set-RegDwordSafe "$PsSysPrefix\Control\FileSystem" 'RefsDisableDeleteNotify' 1
     Set-RegDwordSafe "$PsSysPrefix\Control\PriorityControl" 'ConvertibleSlateMode' 0
 
     # 8. Optional USB-C OTG Host default role (requires qcusbcucsi + QcXhciFilter staged)
@@ -269,13 +274,16 @@ if ($OfflineWinRoot) {
 # Online (-Local) mode
 Apply-SystemHiveBaseline 'HKLM:\SYSTEM\CurrentControlSet' 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet' '' $false
 
-# Disable S4 Hibernate and switch critical battery action to Shutdown (prevents low-battery 0x124)
-Step-Log 'Power: powercfg /h off & Critical Battery Action = Shutdown (DC/AC)'
+# Disable S4 Hibernate, Fast Startup, OS TRIM/UNMAP, and ScheduledDefrag Retrim; set critical battery = Shutdown
+Step-Log 'Power & UFS: powercfg /h off, Critical Battery = Shutdown, DisableDeleteNotify=1, disable ScheduledDefrag'
 if (-not $DryRun) {
     $null = & powercfg.exe /h off 2>&1
     $null = & powercfg.exe /setdcvalueindex SCHEME_CURRENT SUB_BATTERY BATACTIONCRIT 3 2>&1
     $null = & powercfg.exe /setacvalueindex SCHEME_CURRENT SUB_BATTERY BATACTIONCRIT 3 2>&1
     $null = & powercfg.exe /setactive SCHEME_CURRENT 2>&1
+    $null = & fsutil.exe behavior set DisableDeleteNotify NTFS 1 2>&1
+    $null = & fsutil.exe behavior set DisableDeleteNotify ReFS 1 2>&1
+    Disable-ScheduledTask -TaskPath '\Microsoft\Windows\Defrag\' -TaskName 'ScheduledDefrag' -ErrorAction SilentlyContinue | Out-Null
 }
 
 if ($DisableVirtualButtonKeyboard) {
