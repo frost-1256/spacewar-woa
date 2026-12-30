@@ -2,19 +2,19 @@
 
 # タッチ（`FT3680`）・Wi-Fi/BT（`WCN6750`）・カメラ・NFC・動画コーデック仕様
 
-最終更新：**2026-12-28** — 対象：**Nothing Phone (1)**（`spacewar` / `SM7325`）。
+最終更新：**2026-12-30** — 対象：**Nothing Phone (1)**（`spacewar` / `SM7325`）。
 
-実機 **PROVEN** の Windows サブシステム（`spacewar-ft3680` タッチ、`WCN6750` Wi-Fi＋Bluetooth）および `spacewar.dts` 由来の **STATIC / 未検証** ハードウェア情報（3 眼カメラ、CCI/CSIPHY/CSID、PM8350C フラッシュ、NFC、Venus 動画コーデック）を網羅します。
+実機 **PROVEN** の Windows サブシステム（`spacewar-ft3680` タッチ、`WCN6750` Wi-Fi＋Bluetooth、`spacewar-camera` 3 眼カメラ＆PM8350C フラッシュ）および `spacewar.dts` 由来の **STATIC** ハードウェア情報（NFC、Venus 動画コーデック）を網羅します。
 
 ---
 
 ## 1. タッチスクリーン — FocalTech `FT3680` / `_FT3658U`（`spacewar-ft3680`, **PROVEN**）
 
-ドライバ：**`v24.0.0.4`**（`ACPI\FTSX3680`, `UpperFilters = mshidkmdf`）。
+ドライバ：**`v24.0.0.8`**（`ACPI\FTSX3680`, `UpperFilters = mshidkmdf`、10 点マルチタッチ＋DT2W＋`EpiSensors` 近接ポケット保護）。
 
 | 項目 | 値 / 詳細 |
 |---|---|
-| バス | **`QUP1 SE5` SPI (`\_SB.SP14`, `0x00A94000`, `6 MHz`, Mode 0)**、独自 OSS **`EpiGpi 1.0.0.4`＋`EpiSpi 1.0.0.6`**（`spacewar-qup`、`IOCTL_SPB_FULL_DUPLEX`、`IOCTL_SPB_EXECUTE_SEQUENCE` 退避あり） |
+| バス | **`QUP1 SE5` SPI (`\_SB.SP14`, `0x00A94000`, `6 MHz`, Mode 0)**、独自 OSS **`EpiGpi 1.0.0.5`＋`EpiSpi 1.0.0.6`**（`spacewar-qup`、`IOCTL_SPB_FULL_DUPLEX`、`IOCTL_SPB_EXECUTE_SEQUENCE` 退避あり） |
 | ピン（TLMM） | MOSI **GPIO52**, MISO **GPIO53**, CLK **GPIO54**, CS **GPIO55**（SPB 時は mux=1 `qup15`；`Gpio.c` にビットバンギング退避 `BB_HALF_US=1` ≈ 250–300 kHz, CS-high `150 µs` 保持） |
 | 割り込み | **GPIO81**、`GpioInt` **`PASSIVE_LEVEL`**（`PassiveHandling = TRUE` + `WDF_NO_OBJECT_ATTRIBUTES` で `0xC020020F` 解消）。純正 DT フラグ `0x2008`（`IRQF_TRIGGER_LOW \| IRQF_ONESHOT`）。10 ms ポーリング退避＋50 ms リリース監視 |
 | リセット | **GPIO105**（DTBO entry 53 `reset-gpios`） |

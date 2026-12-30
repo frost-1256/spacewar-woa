@@ -2,7 +2,7 @@
 
 # SM7325 / Nothing Phone (1) (`spacewar`) — ハードウェア＆プロトコル完全詳細仕様
 
-最終更新：**2026-12-28** — 対象：**Nothing Phone (1)**（`A063` / `spacewar` / Qualcomm Snapdragon 778G `SM7325`）、**Windows 11 ARM64 (22H2)**。
+最終更新：**2026-12-30** — 対象：**Nothing Phone (1)**（`A063` / `spacewar` / Qualcomm Snapdragon 778G+ `SM7325`）、**Windows 11 ARM64 (22H2)**。
 
 本ディレクトリは、リバースエンジニアリングおよび静的解析に基づく独自 OSS Windows 11 ARM64 ドライバ群で検証・実装された仕様を網羅した詳細リファレンスです。Qualcomm バイナリ、ファームウェア、鍵、生ダンプ、私的な環境パスは**一切含みません**。
 
@@ -10,14 +10,14 @@
 
 | 文書 | 対象範囲 | 主な状態 |
 |---|---|---|
-| **[display-gpu.ja.md](display-gpu.ja.md)** | 表示（`MDSS`/`MDP`/`DSI0`/`RM692E5`/`DSC`）、Adreno 642L GPU、GMU CM3、Adreno SMMU、ZAP PAS、WDDM 2.2 / Turnip、GICv3 IRM=1 エラッタ修正、`v20.0.2.196` 堅牢化 | **PROVEN**（実機稼働） |
+| **[display-gpu.ja.md](display-gpu.ja.md)** | 表示（`MDSS`/`MDP`/`DSI0`/`RM692E5`/`DSC`）、Adreno 642L GPU、GMU CM3、Adreno SMMU、ZAP PAS、WDDM 2.2 / Turnip / D3D11+D3D12 FL 12.0、GICv3 IRM=1 修正、`v20.0.2.209`（`W-7b-2`/`W-5a`） | **PROVEN**（実機稼働） |
 | **[audio.ja.md](audio.ja.md)** | `\Device\GLINK` ABI（`0xC0` B）、Q6APR（`apr_audio_svc`）、APPS SMMU CB22（`PA \| 1<<32`）、デュアル TFA9873（`0x34`/`0x35`、GPIO101）、WCD9385 SoundWire TX＋Bolero TX マクロ（`AMIC3`/`AMIC5`）、`FSA4480` メモ | スピーカー・`AMIC3`/`AMIC5` **PROVEN**；`AMIC1` 無音（`OPEN`）；`FSA4480` `PLANNED` |
 | **[glyph-haptics.ja.md](glyph-haptics.ja.md)** | Awinic AW21018（`0x20`、GPIO4/5/18、`LampArray` 15 ゾーン）、PM8350B HV Haptics（170 Hz LRA）SPMI PMIC Arbiter v5（`0x50020000`）、`DutyGuard`・二重ウォッチドッグ | **PROVEN**（実機稼働；FIFO／>3.6 V パルスは `OPEN`） |
 | **[sensors.ja.md](sensors.ja.md)** | FastRPC GLINK（`fastrpcglink-apps-dsp`）、APPS SMMU SID `0x1803`–`0x1805` CB38–40、`adsp_default_listener` / `apps_std` RPC、`\\.\IPC` QMI / SSC protobuf、UMDF2 `SensorsCx0102` | **PROVEN**（5 センサー＋360° 自動回転） |
-| **[power-usbc-thermal.ja.md](power-usbc-thermal.ja.md)** | PMIC GLINK（`PMIC_RTR_ADSP_APPS` / `PMIC_LOGS_ADSP_APPS`）、`qcpmicglink7325.sys` IOCTL ＆罠、`spacewar_adsp.mbn` 電力符号反転、UCSI 1.x メールボックス、`UrsCx` OTG ロール切替、`STWLC38` Qi RX / 逆給電、TSENS v2.6（全 27 ch） | バッテリー/PD/OTG/上限/バイパス **PROVEN**；`STWLC38` ＆ TSENS 実機読み出し **STATIC/未検証** |
+| **[power-usbc-thermal.ja.md](power-usbc-thermal.ja.md)** | PMIC GLINK（`EpiPmicGlink`）、`qcpmicglink7325.sys` IOCTL ＆罠、`spacewar_adsp.mbn` 電力符号反転、UCSI 1.x メールボックス、`UrsCx` OTG ロール切替、`STWLC38` Qi RX / 5 W 逆給電、TSENS v2.6（全 27 ch） | **PROVEN**（実機稼働、`EpiPmicGlink`・`STWLC38`・全 27 ch TSENS 含む） |
 | **[platform-boot-buses.ja.md](platform-boot-buses.ja.md)** | 純正 `abl`/`xbl`/`xbl_config`、単体 Das U-Boot `boot_<slot>`、`qcpep`/`apps_rsc` DRV2/`cmd-db`/`qcabd`/`qcppx`、`qcglink`/`qcspmi`/`qcpil`/`qcsubsys`/`qci2c`、UFS 3.x、DSDT `v36` 未割当 42 ノード、Windows 固有注意点（`0x124`/`0x10E`/`COL01`/`0x10D`） | U-Boot/UFS/ADSP/`0x124` **PROVEN**；`qcpep`/XBL/ABL 内部 **STATIC** |
-| **[touch-connectivity-camera.ja.md](touch-connectivity-camera.ja.md)** | `spacewar-ft3680`（6 MHz SPB SPI＋`GpioInt`）、WCN6750 Wi-Fi（`sarv2-allow`, `fwVersion=00816`）＆ BT (`BTH0`)、3 眼カメラ/CCI/CSIPHY/PM8350C フラッシュ、NFC（`nq@28`/`st21nfc`）、Venus (`PAS 9`) | タッチ/Wi-Fi/BT **PROVEN**；カメラ/フラッシュ/NFC/Venus **STATIC/未検証** |
-| **[planned/](planned/README.ja.md)** | Tier 1〜9 の独自 OSS ドライバ実装向け詳細設計書 12 本（ヘッドセット/Batt/Thermal、GPIO/SPMI、SMMU/USB/UCSI、IPC/PIL/QRTR、BT/NFC/GNSS、Venus/CDSP、UDFPS/`QcTrEE`、Wi-Fi `ath11k`、Modem/VoLTE、Akatsuki Tier 8、`EpiPep`） | **PLANNED** / **STATIC**（全 12 本） |
+| **[touch-connectivity-camera.ja.md](touch-connectivity-camera.ja.md)** | `spacewar-ft3680`（`v24.0.0.8` 6 MHz `EpiSpi`＋`GpioInt`＋DT2W）、WCN6750 Wi-Fi ＆ BT (`BTH0`)、3 眼カメラ/CCI/CSIPHY/PM8350C フラッシュ（`spacewar-camera`）、NFC（`nq@28`）、Venus (`PAS 9`) | タッチ/Wi-Fi/BT/カメラ/フラッシュ **PROVEN**；NFC/Venus **STATIC** |
+| **[planned/](planned/README.ja.md)** | Tier 1〜9 の独自 OSS ドライバ実装向け詳細設計書 12 本（ヘッドセット/Batt/Thermal、GPIO/SPMI、SMMU/USB/UCSI、IPC/PIL/QRTR、BT/NFC/GNSS、Venus/CDSP、UDFPS/`QcTrEE`、Wi-Fi `ath11k`、Modem/VoLTE、Akatsuki Tier 8、`EpiPep`） | **混在**（UDFPS・Akatsuki FL 12.0・Modem Stage 1C は **PROVEN**、残りは `PLANNED`/`STATIC`） |
 
 ## 根拠ステータスラベル
 

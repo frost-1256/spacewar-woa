@@ -2,7 +2,7 @@ English | [日本語](README.ja.md)
 
 # SM7325 / Nothing Phone (1) (`spacewar`) — Hardware & Protocol Specifications
 
-Last updated: **2026-12-28** — Target: **Nothing Phone (1)** (`A063` / `spacewar` / Qualcomm Snapdragon 778G `SM7325`), **Windows 11 ARM64 (22H2)**.
+Last updated: **2026-12-30** — Target: **Nothing Phone (1)** (`A063` / `spacewar` / Qualcomm Snapdragon 778G+ `SM7325`), **Windows 11 ARM64 (22H2)**.
 
 This directory is an exhaustive, implementation-grade hardware and protocol reference synthesized from our independent open-source Windows 11 ARM64 drivers based on reverse engineering and static analysis. It contains **no** Qualcomm binaries, firmware blobs, keys, dumps, or private environment paths.
 
@@ -10,14 +10,14 @@ This directory is an exhaustive, implementation-grade hardware and protocol refe
 
 | Document | Scope | Key Status |
 |---|---|---|
-| **[display-gpu.md](display-gpu.md)** | Display (`MDSS`/`MDP`/`DSI0`/`RM692E5`/`DSC`), Adreno 642L GPU, GMU CM3, Adreno SMMU, ZAP PAS, WDDM 2.2 / Turnip, GICv3 IRM=1 errata fix, `v20.0.2.196` hardening | **PROVEN** (live on `spacewar`) |
+| **[display-gpu.md](display-gpu.md)** | Display (`MDSS`/`MDP`/`DSI0`/`RM692E5`/`DSC`), Adreno 642L GPU, GMU CM3, Adreno SMMU, ZAP PAS, WDDM 2.2 / Turnip / D3D11+D3D12 FL 12.0, GICv3 IRM=1 fix, `v20.0.2.209` (`W-7b-2` / `W-5a`) | **PROVEN** (live on `spacewar`) |
 | **[audio.md](audio.md)** | `\Device\GLINK` ABI (`0xC0` bytes), Q6APR (`apr_audio_svc`), APPS SMMU CB22 (`PA \| 1<<32`), dual TFA9873 (`0x34`/`0x35`, GPIO101), WCD9385 SoundWire TX + Bolero TX macro (`AMIC3`/`AMIC5`), `FSA4480` notes | **PROVEN** speakers + `AMIC3`/`AMIC5`; `AMIC1` silent (`OPEN`); `FSA4480` `PLANNED` |
 | **[glyph-haptics.md](glyph-haptics.md)** | Awinic AW21018 (`0x20`, GPIO4/5/18, `LampArray` 15-zone), PM8350B HV Haptics (170 Hz LRA) over SPMI PMIC Arbiter v5 (`0x50020000`), `DutyGuard` & dual watchdogs | **PROVEN** (live; FIFO/boosted pulses >3.6 V `OPEN`) |
 | **[sensors.md](sensors.md)** | FastRPC GLINK (`fastrpcglink-apps-dsp`), APPS SMMU SIDs `0x1803`–`0x1805` CB38–40, `adsp_default_listener` / `apps_std` RPC, `\\.\IPC` QMI / SSC protobuf, UMDF2 `SensorsCx0102` | **PROVEN** (5 sensors + 360° auto-rotation) |
-| **[power-usbc-thermal.md](power-usbc-thermal.md)** | PMIC GLINK (`PMIC_RTR_ADSP_APPS` / `PMIC_LOGS_ADSP_APPS`), `qcpmicglink7325.sys` IOCTLs & traps, `spacewar_adsp.mbn` rate-sign quirk, UCSI 1.x mailbox, `UrsCx` OTG role switch, `STWLC38` Qi RX / Reverse TX, TSENS v2.6 (27 ch) | Battery/PD/OTG/limit/bypass **PROVEN**; `STWLC38` & TSENS live read **STATIC/UNVERIFIED** |
+| **[power-usbc-thermal.md](power-usbc-thermal.md)** | PMIC GLINK (`EpiPmicGlink`), `qcpmicglink7325.sys` IOCTLs & traps, `spacewar_adsp.mbn` rate-sign quirk, UCSI 1.x mailbox, `UrsCx` OTG role switch, `STWLC38` Qi RX / 5 W Reverse TX, TSENS v2.6 (27 ch) | **PROVEN** (live on `spacewar`, incl. `EpiPmicGlink`, `STWLC38` & 27ch TSENS) |
 | **[platform-boot-buses.md](platform-boot-buses.md)** | Stock `abl`/`xbl`/`xbl_config`, standalone Das U-Boot `boot_<slot>`, `qcpep`/`apps_rsc` DRV2/`cmd-db`/`qcabd`/`qcppx`, `qcglink`/`qcspmi`/`qcpil`/`qcsubsys`/`qci2c`, UFS 3.x, DSDT `v36` 42 unbound nodes, Windows quirks (`0x124`/`0x10E`/`COL01`/`0x10D`) | U-Boot/UFS/ADSP/`0x124` **PROVEN**; `qcpep`/XBL/ABL internals **STATIC** |
-| **[touch-connectivity-camera.md](touch-connectivity-camera.md)** | `spacewar-ft3680` (6 MHz SPB SPI + `GpioInt`), WCN6750 Wi-Fi (`sarv2-allow`, `fwVersion=00816`) & BT (`BTH0`), triple camera/CCI/CSIPHY/PM8350C flash, NFC (`nq@28`/`st21nfc`), Venus (`PAS 9`) | Touch/Wi-Fi/BT **PROVEN**; Camera/Flash/NFC/Venus **STATIC/UNVERIFIED** |
-| **[planned/](planned/README.md)** | Implementation-grade `PLANNED` / `STATIC` research & architecture specs for Tiers 1–9 (Headset/Batt/Thermal, GPIO/SPMI, SMMU/USB/UCSI, IPC/PIL/QRTR, BT/NFC/GNSS, Venus/CDSP, UDFPS/`QcTrEE`, Wi-Fi `ath11k`, Modem/VoLTE, Akatsuki Tier 8, `EpiPep`) | **PLANNED** / **STATIC** (12 specs) |
+| **[touch-connectivity-camera.md](touch-connectivity-camera.md)** | `spacewar-ft3680` (`v24.0.0.8` 6 MHz `EpiSpi` + `GpioInt` + DT2W), WCN6750 Wi-Fi & BT (`BTH0`), triple camera/CCI/CSIPHY/PM8350C flash (`spacewar-camera`), NFC (`nq@28`), Venus (`PAS 9`) | Touch/Wi-Fi/BT/Cameras/Flash **PROVEN**; NFC/Venus **STATIC** |
+| **[planned/](planned/README.md)** | Implementation-grade architecture specs for Tiers 1–9 (Headset/Batt/Thermal, GPIO/SPMI, SMMU/USB/UCSI, IPC/PIL/QRTR, BT/NFC/GNSS, Venus/CDSP, UDFPS/`QcTrEE`, Wi-Fi `ath11k`, Modem/VoLTE, Akatsuki Tier 8, `EpiPep`) | **Mixed** (UDFPS, Akatsuki FL 12.0 & Modem Stage 1C **PROVEN**; rest `PLANNED`/`STATIC`) |
 
 ## Evidence Status Labels
 

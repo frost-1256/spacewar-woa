@@ -2,7 +2,7 @@ English | [日本語](install.ja.md)
 
 # Installation & Safe Servicing
 
-Guide for **Windows 11 ARM64 (22H2)** on **Nothing Phone (1)** (`A063` / `spacewar` / `SM7325`, snapshot **2026-12-28**). Read [STATUS.md](../STATUS.md) and [known-issues.md](known-issues.md) before modifying partitions. For building and binding the display/GPU driver, see [akatsuki/docs/INSTALL_GUIDE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/INSTALL_GUIDE.md).
+Guide for **Windows 11 ARM64 (22H2)** on **Nothing Phone (1)** (`A063` / `spacewar` / `SM7325`, snapshot **2026-12-30**). Read [STATUS.md](../STATUS.md) and [known-issues.md](known-issues.md) before modifying partitions. For building and binding the display/GPU driver, see [akatsuki/docs/INSTALL_GUIDE.md](https://github.com/frost-1256/akatsuki/blob/main/docs/INSTALL_GUIDE.md).
 
 ## 1. Prerequisites
 
@@ -10,7 +10,7 @@ Guide for **Windows 11 ARM64 (22H2)** on **Nothing Phone (1)** (`A063` / `spacew
 - Windows 11 ARM64 **22H2** image (`install.wim` / `.esd`) and Windows servicing tools (`dism`, `bcdboot`).
 - **Base SM7325 (Kodiak) driver pack:** [woa-a52s/windows_silicon_qcom_kodiak](https://github.com/woa-a52s/windows_silicon_qcom_kodiak) (verified against [patches/patches.json](../patches/patches.json)).
 - **UEFI:** `Mu-spacewar.img` / `Mu-spacewar.bin` from [frost-1256/Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) (`main` or `v36 RELEASE` silent BGRT build; includes DSDT `v36`).
-- **Open-source drivers:** [akatsuki](https://github.com/frost-1256/akatsuki) (display & GPU), [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) (touch), [spacewar-audio](https://github.com/frost-1256/spacewar-audio) (speakers & mic), and optional [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) (Glyph LEDs), [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) (6 sensors + 360° rotation), [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) (LRA vibration), and [spacewar-port](https://github.com/frost-1256/spacewar-port) (USB-C PD/OTG, charge limit & bypass).
+- **Open-source drivers:** [akatsuki](https://github.com/frost-1256/akatsuki) (display & GPU), [spacewar-qup](https://github.com/frost-1256/spacewar-qup) (QUPv3 I²C/UART/SPI buses, replacing stock `qci2c`/`qcuart`/`qcgpi`/`qcspi`), [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) (touch), [spacewar-audio](https://github.com/frost-1256/spacewar-audio) (speakers & mic), plus optional [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph), [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors), [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics), [spacewar-port](https://github.com/frost-1256/spacewar-port), [spacewar-camera](https://github.com/frost-1256/spacewar-camera), [spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint), [spacewar-modem](https://github.com/frost-1256/spacewar-modem), and [spacewar-manager](https://github.com/frost-1256/spacewar-manager).
 - Python 3 (for `apply_patches.py`), WDK catalog/signing tools (`inf2cat`, `signtool`), and your own private test-signing certificate.
 - If reinstalling over an existing setup, snapshot critical registry keys first with [tools/spacewar-kit/](../tools/spacewar-kit/README.md).
 
@@ -69,8 +69,8 @@ Import your **public** test certificate (`.cer`, never the private key) into the
 
 ### Key Baseline Rules
 - **Keep disabled at boot (`ConfigFlags=1`):** legacy GPU (`ACPI\VEN_QCOM&DEV_0A36&SUBSYS_IDP07325&REV_0118\0`), `AMSS` (`QCOM0A1C`), `QSM` (`QCOM0A1E`), `CDSP` (`QCOM0AB0`).
-- **Keep services disabled (`Start=4`):** `qci2c`, `cnghwassist`.
-- **Keep kernel debugging OFF (`bcdedit /debug off`) and Hibernate OFF (`powercfg /h off`, `HibernateEnabled=0`):** prevents boot stalls and low-battery S4 `BugCheck 0x124` (see [known-issues.md §7](known-issues.md)).
+- **Keep services disabled (`Start=4`):** `qci2c` (if still present; replaced/removed by `spacewar-qup`), `cnghwassist`.
+- **Keep kernel debugging OFF (`bcdedit /debug off`) and Hibernate OFF (`powercfg /h off`, `HibernateEnabled=0`):** prevents boot stalls and low-battery S4 `BugCheck 0x124` (see [known-issues.md §2](known-issues.md)).
 - **ADSP & Battery (DSDT `v35+` / `v36`):** Place Nothing's reassembled stock `spacewar_adsp.mbn` + `battmgr.jsn` (`charger_pd`), set `ADSP\Interfaces` to `{PIL_TZ, GLINK}`, and enable `ACPI\QCOM0A1B` (`spacewar-apply.ps1 -EnableAdsp`). *(On older DSDTs `≤ v34b`, keep ADSP disabled.)*
 - **USB-PD & USB-C OTG Host (optional):** Test-sign and stage `qcusbcucsi7325.inf`, `QcXhciFilter7325.inf`, and `QcUsbFnSsFilter7325.inf` from the Kodiak pack, then enable Host default role via `spacewar-apply.ps1 -EnableUsbOtg` (`OsDefaultRoleSwitchMode=1`).
 - **Touch keyboard auto-invoke fix (optional):** Windows' `ButtonConverter` exposes a virtual HID keyboard (`HID\CONVERTEDDEVICE&COL01`) that can suppress the on-screen touch keyboard. Pass `-DisableVirtualButtonKeyboard` to `spacewar-apply.ps1` to disable `COL01` only (Volume `COL02` and Power `COL03` stay intact).
@@ -90,7 +90,7 @@ Import your **public** test certificate (`.cer`, never the private key) into the
    powershell -ExecutionPolicy Bypass -File tools\spacewar-kit\spacewar-apply.ps1 -Local `
      -TestCertCer "C:\certs\spacewar_test.cer" -EpinephrineInf "C:\epinephrine\Epinephrine.inf"
    ```
-2. **Install optional OSS drivers:** Install [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph), [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors), [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics), and [spacewar-port](https://github.com/frost-1256/spacewar-port) following each repository's README (requires ADSP active for sensors & charging control).
+2. **Install optional OSS drivers:** Follow each repository's README for [spacewar-qup](https://github.com/frost-1256/spacewar-qup), [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph), [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors), [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics), [spacewar-port](https://github.com/frost-1256/spacewar-port), [spacewar-camera](https://github.com/frost-1256/spacewar-camera), [spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint), [spacewar-modem](https://github.com/frost-1256/spacewar-modem), and [spacewar-manager](https://github.com/frost-1256/spacewar-manager).
 3. **Verify baseline (`spacewar-doctor.ps1`):**
    - All 8 CPU cores active, kernel debugging OFF, Hibernate OFF, legacy `qcdxkm7325` disabled (`ConfigFlags=1`).
    - Display running on **Epinephrine** (60/90/120 Hz, brightness, OLED sleep/wake).
@@ -104,10 +104,10 @@ Import your **public** test certificate (`.cer`, never the private key) into the
 | Symptom | Check / Fix |
 |---|---|
 | Boot stalls before logon | Verify `debug = No` in the phone's BCD store |
-| `BugCheck 0x124` when battery hits critical % | Disable Hibernate (`powercfg /h off`) and set Critical Battery Action = Shutdown ([known-issues.md §7](known-issues.md)) |
+| `BugCheck 0x124` when battery hits critical % | Disable Hibernate (`powercfg /h off`) and set Critical Battery Action = Shutdown ([known-issues.md §2](known-issues.md)) |
 | Touch keyboard does not pop up automatically | Disable `HID\CONVERTEDDEVICE&COL01` only (`spacewar-apply.ps1 -Local -DisableVirtualButtonKeyboard`) and reboot |
 | Driver fails to load (signature error) | Verify `testsigning = Yes`, regenerated `.cat`, both `.sys`/`.cat` signed, and `.cer` in Root + Trusted Publishers |
 | Wi-Fi fails to start | Verify `sarv2-allow` patch, `fwVersion=00816`, `QcTrEE\Parameters`, and `PILC`/`WPSS`/`SSDD` keys (`spacewar-doctor.ps1`) |
 | Bluetooth Code 10 | Ensure UEFI bundles DSDT `v21+` (`v36` recommended) |
 | Battery %, audio, or sensors missing | Confirm DSDT `v35+`, `QCOM0A1B` enabled (`ConfigFlags=0`), `spacewar_adsp.mbn` + `battmgr.jsn`, and OSS drivers installed |
-| Boot freeze after touching legacy GPU | Inspect `VEN_QCOM&DEV_0A36` offline and restore `ConfigFlags=1` ([known-issues.md §2](known-issues.md)) |
+| Boot freeze after touching legacy GPU | Inspect `VEN_QCOM&DEV_0A36` offline and restore `ConfigFlags=1` ([known-issues.md](known-issues.md#a-restoring-configflags1-offline-system-hive)) |

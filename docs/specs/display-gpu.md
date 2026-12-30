@@ -2,9 +2,9 @@ English | [日本語](display-gpu.ja.md)
 
 # Display, Adreno 642L GPU & GICv3 Errata Specification (`Akatsuki / Epinephrine`)
 
-Last updated: **2026-12-28** — Target: **Nothing Phone (1)** (`spacewar` / `SM7325` / Adreno 642L / Visionox Raydium RM692E5).
+Last updated: **2026-12-30** — Target: **Nothing Phone (1)** (`spacewar` / `SM7325` / Adreno 642L / Visionox Raydium RM692E5).
 
-This specification covers the open-source **Akatsuki / Epinephrine** WDDM 2.2 display and GPU driver stack (`ACPI\AKAT0001`, active baseline **`v20.0.2.196`**), the SM7325 MDSS/DSI0/DSC display pipeline, the Adreno 642L GMU/SMMU/ZAP bring-up parameters, and the `Mu-Silicium` GICv3 `IRM=1` errata fix.
+This specification covers the open-source **Akatsuki / Epinephrine** WDDM 2.2 display and GPU driver stack (`ACPI\AKAT0001`, active baseline **`v20.0.2.209` + D3D11/D3D12 FL 12.0 UMDs**), the SM7325 MDSS/DSI0/DSC display pipeline, the Adreno 642L GMU/SMMU/ZAP bring-up parameters, and the `Mu-Silicium` GICv3 `IRM=1` errata fix.
 
 ---
 
@@ -179,10 +179,10 @@ Requires exclusive ownership (DSDT `v34+`; `qcsmmu` must not own `MMU1`).
 
 ---
 
-## 6. Failsafes & `v20.0.2.196` Hardening (**PROVEN**)
+## 6. Failsafes & `v20.0.2.196`–`v20.0.2.209` Hardening (**PROVEN**)
 
 - **2-strike auto-demote:** If `EpiWddmMode=3` fails to stay healthy for 15 s on boot twice consecutively, KMD falls back to display-only mode (`WddmMode=0`).
 - **UMD auto-WARP fallback:** Probes one real GPU job at startup; on failure or `VK_ERROR_DEVICE_LOST`, degrades cleanly to `d3d10warp.dll`.
-- **Single GMU init per boot (current):** Guarded by volatile `BootState\GpuStarted` (`W-7` PEP0 integration planned for re-init).
-- **`SlowSubmit` fix (`v20.0.2.195`–`v20.0.2.196`):** Removed 5× per-TLB-flush synchronous `ZwFlushKey` calls on the GPU owner thread, added persistent per-exe on-disk `VkPipelineCache` in `epiumd_vk.dll`, and hardened GX readiness & ISR fault handling (`0` `SlowSubmit` stalls observed).
+- **`W-7b-2` deep standby & `W-5a` CB0 auto-recovery (`v20.0.2.208`–`v20.0.2.209`):** 6-component PEP0-aligned PoFx (`EpiDeepStandby=3` + `EpiDeepStandbyDelaySec`) collapses MDSS GDSC and runs R1–R7 cold re-init + warm GPU/W-4b recovery with W1C stale SMMU FSR clear; `W-5a` automatically warm-restarts on CB0 fault (3/60s cap), paired with Turnip's deferred zombie BO queue.
+- **Native D3D11 + D3D12 Feature Level 12.0:** `epiumd_vk.dll` + `epiumd12_vk.dll` (`D3d12Apps=*`, `dxil-spirv`) with Tiled Resources Tier 2 via Turnip Sparse VMA + SMMU HW PRR (`prr=1`), persistent per-exe `VkPipelineCache`, and `SlowSubmit` eliminated (`0` stalls).
 - **Live update hazard (`BugCheck 0x10E`):** Never run `devcon update` against an active `Epinephrine` driver while DWM is running — triggers **`VIDEO_MEMORY_MANAGEMENT_INTERNAL` (`0x10E`)**. Stage offline or replace references and reboot cleanly.

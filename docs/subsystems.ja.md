@@ -1,77 +1,65 @@
 [English](subsystems.md) | 日本語
 
-# サブシステム技術メモ
+# サブシステム別技術メモ
 
-スナップショット：**2026-12-27** — Nothing Phone (1) `A063` / `SM7325`、Windows 11 ARM64 22H2。一覧は [STATUS.ja.md](../STATUS.ja.md)、過去のクラッシュ経緯や復旧手順は [known-issues.ja.md](known-issues.ja.md) を参照してください。
+スナップショット：**2026-12-30** — Nothing Phone (1) `A063` / `SM7325`、Windows 11 ARM64 22H2。全体一覧は [STATUS.ja.md](../STATUS.ja.md)、レジスタ／プロトコル詳細は [specs/README.ja.md](specs/README.ja.md)、既知の不具合と復旧手順は [known-issues.ja.md](known-issues.ja.md) を参照してください。
 
-## 1. タッチ（`spacewar-ft3680`）
+## 1. QUPv3 GENI バス（`spacewar-qup`、`PROVEN`）
 
-- **ドライバ：** [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)（`v24.0.0.4`）。
-- **転送＆割り込み：** **6 MHz QUP1 SE5 ハードウェア SPB SPI**（`qcspi7325` `\_SB.SP14` / `IOCTL_SPB_FULL_DUPLEX`）＋ ハードウェア **`GpioInt` IRQ**（GPIO81 / `PASSIVE_LEVEL`）、50 ms リリース監視、**`GUID_CONSOLE_DISPLAY_STATE`＋D3/D0 画面連動スリープ／復帰**（消灯時 `0xA5=0x03`・復帰 ~225 ms）。
-- **DSDT＆フォールバック：** DSDT `v36` で旧 `TSCP` / ビットバンギング GPIO を削除済み。ビットバンギングは自動フォールバックのみ残存。
-- **HID 記述子の注意：** Tip Pressure を除いた単純な ID/Tip/InRange/X/Y 構成＋ゴーストフィルタを維持。報告経路を変更する際はタップ・リリース・**長押し**を必ず確認する。
+- **構成：** [spacewar-qup](https://github.com/frost-1256/spacewar-qup)（`EpiI2c v1.0.0.7`、`EpiI2cSpb v1.0.0.5`、`EpiUart v1.0.0.9`、`EpiGpi v1.0.0.5`、`EpiSpi v1.0.0.6`）。
+- **対象範囲：** 純正 `qci2c7325` / `qcuart7325` / `qcgpi7325` / `qcspi7325` を全 3 バスで完全置換・削除（`0.1`/`0.2`/`1.1` I²C＋`qcpep` `AeoB` 経由の `QUP1 SE6` 指紋クロック、`0.5`/`0.7` UART〔Bluetooth `COM2` 含む〕、タッチ用 `1.5` `SP14` 6 MHz GPI-DMA SPI）。
+- **安全不変条件：** `GCC` `VOTE2`（`0x00152008`）への書込ゼロ（全バイナリ `PAGE_READONLY`）。クロック・BUSARB は独自 `AeoB`＋KMDF `PoFx`＋`PowerLease` で制御。
 
-## 2. 内蔵オーディオ（`spacewar-audio`）
+## 2. タッチ（`spacewar-ft3680`、`PROVEN`）
 
-- **公式 `qcadcm7325.sys` を使わない理由：** 公式は **GPR / AudioReach**（`adsp_apps`）を喋る一方、Nothing 純正 ADSP（`ADSP.HT.5.5-00961-LAHAINA-1`）は **APR**（`apr_audio_svc`）のみ実装しているため。
-- **構成：** リバースエンジニアリングに基づく独自 OSS の Windows **PortCls WaveRT** ドライバ（`EpiAudio.sys`、`ROOT\EPIAUDIO`、DSDT 無変更）：
-  - **GLINK → Q6APR：** `\Device\GLINK`（`SMEM/lpass/apr_audio_svc`）上の参照カウント共有ハブで `Q6Core`、`Q6AFE`（`PRIMARY_MI2S_RX` `0x1000` `SD1` GPIO99・48 kHz `S32_LE`、および `TX_CDC_DMA_TX_3`）、`Q6ASM`（APPS SMMU SID `0x1801` → CB22 bypass 上の `PA | (1<<32)` 連続リング）、`Q6ADM` を実装。
-  - **スピーカー（`PROVEN`）：** デュアル NXP/Goodix **TFA9873**（`0x34` 左/上、`0x35` 右/下、rev `0x0B73`、GPIO101 active-HIGH リセット）を TLMM GPIO8/9 オープンドレイン I2C で制御（`qci2c7325` 回避）。純整数 3 段動的スピーカー保護 DSP（180 Hz HPF＋熱 RMS ダッキング＋ステレオリンクピークリミッタ）を搭載。
-  - **マイク＆フルデュプレックス（`PROVEN`、`v1.1.0.1`）：** **WCD9385** SoundWire TX（`0x03230000`・Reset GPIO83）＋ Bolero TX マクロをスピーカーと同時実機確認済み。1ch 排他（`4096` フレーム）＆共有録音、および **`AMIC3`**（メイン）＋ **`AMIC5`**（サブ）のデュアルマイク・ステレオを確認済み（`AMIC1` は無音）。USB-C アナログヘッドセット（`FSA4480`＋WCD938x RX）は `PLANNED`。
+- **ドライバ：** [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)（`v24.0.0.8`）。
+- **方式と機能：** 6 MHz ハードウェア SPB SPI（`EpiGpi`＋`EpiSpi` `\_SB.SP14`）＋ハードウェア `GpioInt` IRQ（GPIO81、`PASSIVE_LEVEL`）による 10 点マルチタッチ（`GoodFingers=10/10`・62 B QPC タイムスタンプ HID）、画面連動スリープ復帰（`0xA5=0x03`・約 225 ms）、ダブルタップ復帰（`0x25` 2 連 / `0x24`）、`EpiSensors` 近接ポケット保護。ビットバンギングは退避用のみ維持。
+- **HID 制約：** Tip Pressure は追加禁止（Windows シェル `combase.dll` fail-fast クラッシュ）。レポート変更時はタップ・離し・長押しすべて確認する。
 
-## 3. ADSP とバッテリー（`PROVEN`）
+## 3. 内蔵オーディオ（`spacewar-audio`、`PROVEN`）
 
-- **バッテリー＆充電表示：** DSDT `v35+` で `ADSP._DEP`（`PEP0/PILC/GLNK/IPC0/RPEN/SSDD/TFTP/PDSR`）を追加したことで、ADSP（`QCOM0A1B`）がコールドブートから安全に起動（`ConfigFlags=0`）。
-- **ファームウェア＆設定：** 純正 `modem.img` から再結合した `spacewar_adsp.mbn`（`adsp.mdt`＋`adsp.b00..b36`）＋ `battmgr.jsn`（`charger_pd`）＋ `ADSP\Interfaces` `{PIL_TZ, GLINK}` により `Win32_Battery`／タスクバー残量を自動表示。
-- **旧 DSDT（`≤ v34b`）での注意：** 開始順競合を避けるため ADSP はブート無効（`ConfigFlags=1`）を維持すること（[known-issues.ja.md §3](known-issues.ja.md)）。
+- **純正 `qcadcm7325.sys` が使えない理由：** `qcadcm7325` は **GPR / AudioReach**（`adsp_apps`）を話すが、Nothing 純正 ADSP（`ADSP.HT.5.5-00961-LAHAINA-1`）は **APR**（`apr_audio_svc`）のため。
+- **構成（`v1.1.0.2`、`ROOT\EPIAUDIO`）：** `\Device\GLINK`（`apr_audio_svc` Q6APR：`Q6Core`/`Q6AFE`/`Q6ADM`/`Q6ASM`、APPS SMMU CB22 `PA | (1<<32)`）上の独自 PortCls WaveRT ドライバ：
+  - **スピーカー：** デュアル **TFA9873**（`0x34` 左/上、`0x35` 右/下、GPIO101 active-HIGH リセット）を 400 kHz ハードウェア `EpiI2c` で駆動し、純整数 3 段動的保護 DSP を搭載。
+  - **マイク＆フルデュプレックス：** **WCD9385** SoundWire TX（`0x03230000`・Reset GPIO83）＋Bolero TX マクロで同時再生録音・1ch 排他（4096 フレーム）／共有録音・デュアルマイクステレオ（**`AMIC3`** メイン＋**`AMIC5`** サブ；`AMIC1` は無音）を実機確認済み。USB-C アナログヘッドセット（`FSA4480`＋WCD938x RX）は PC ビルド済（`v1.2.0.0`）で実機検証待ち。
 
-## 4. Wi-Fi
+## 4. ADSP・電源・Qi 無線充電・USB-C（`spacewar-port`、`PROVEN`）
 
-- **必要な 2 つの設定（`PROVEN`）：**
-  1. UTF-16LE の `qcwlan7325.inf` で `WlanFWVer` を **`00816`** に変更（ドナーパック既定は `00228`）。
-  2. **`sarv2-allow`** バイナリパッチ（[patches/README.ja.md](../patches/README.ja.md)）を適用し、純正 `bdwlan.elf`（SAR v2）での `SarInit` 失敗を回避。
-- [tools/spacewar-kit/](../tools/spacewar-kit/README.ja.md) で自動化・検証可能。デバッグ時以外は `GlobalDebugLogOutput=0` を維持。
+- **コールドブート ADSP：** DSDT `v35+`（`v36`）で `ADSP._DEP` に `{PEP0, PILC, GLNK, IPC0, RPEN, SSDD, TFTP, PDSR}` を追加し、`QCOM0A1B`（純正再結合 `spacewar_adsp.mbn`＋`battmgr.jsn`、`Interfaces = {PIL_TZ, GLINK}`）をコールドブート起動（`ConfigFlags=0`）可能。*（旧 DSDT `≤ v34b` では無効維持。）*
+- **独自 OSS PMIC GLINK ＆ 充電制御：** [spacewar-port](https://github.com/frost-1256/spacewar-port)（`ACPI\QCOM0A8E` の `qcpmicglink7325.sys` を置換する `EpiPmicGlink v1.0.0.1` ＋ `EpiPort v1.0.0.8`）により、純正 ADSP の充電電力符号反転を補正し、27ch TSENS SoC 温度、Qi 受信（`9.0 V / 628 mA`）、5 W バッテリーシェア（`EpiFlash` とのカーネル間昇圧相互保護付）、実測 VBUS/IBUS、mA 直指定制限（最大 `6547 mA`）、50〜100% 上限、バイパス給電、`UrsCx` USB-C OTG 自動切替を実現。
+- **ハードウェア制約：** USB-C は USB 2.0 専用（DP Alt-Mode なし）；休止状態は OFF 維持（`BugCheck 0x124`、[known-issues.ja.md §2](known-issues.ja.md)）；USB-PD 充電器接続前にバッテリーシェアを OFF にすること。
 
-## 5. Bluetooth
+## 5. Wi-Fi ＆ Bluetooth（`PROVEN`）
 
-- DSDT `v21+` で `BTH0`（UART）と `FTSX3680`（SPI）の Serial Bus 記述子 `RevisionID` を `2→1` に変更し、Code 10 解消・検出・ペアリング・ヘッドセット音声を確認。
-- 正本は [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI)。逆コンパイル結果をそのまま再ビルドすると修正が戻りうるため生成バイトを確認すること。
+- **Wi-Fi（`WCN6750`）：** Kodiak パックに対し 2 点が必須：(1) UTF-16LE `qcwlan7325.inf` の `WlanFWVer = "00816"`、(2) **`sarv2-allow`** パッチ（[patches/README.ja.md](../patches/README.ja.md)）による純正 `bdwlan.elf`（SAR v2）許可。[tools/spacewar-kit/](../tools/spacewar-kit/README.ja.md) で自動化済み。
+- **Bluetooth（`BTH0`）：** 独自 OSS `EpiUart`（`COM2`、`QUP0 SE7`）上で稼働。DSDT `v21+` で `BTH0`（および `FTSX3680`）の Serial Bus `RevisionID` を `2→1` にして Code 10 を解消。
 
-## 6. USB ホスト（OTG）・Power Delivery・ガジェット（`PROVEN`）
+## 6. Glyph LED・センサー・ハプティクス（`PROVEN`）
 
-- **動作（USB-PD＆ホスト OTG）：** テスト署名済みの Kodiak パック `qcusbcucsi7325.inf`（`ACPI\QCOM0AA4` / `UCS0`）・`QcXhciFilter7325.inf`・`QcUsbFnSsFilter7325.inf` を導入すると `_DEP` が解けて `URS0`（`ACPI\QCOM0A8B` / `UrsSynopsys`）が即座に起動する。`HKLM\SYSTEM\CurrentControlSet\Control\USB\OsDefaultRoleSwitchMode = 1` に設定すると `USBXHCI`＋`USB Root Hub 3.0` が立ち上がり、USB-C OTG 機器（外付け USB キーボード＋5V VBUS 給電を実機確認済み）および USB-PD 急速充電が動作する。
-- **動作（USB ガジェット）：** U-Boot / UEFI の USB ガジェットモードで Windows / ESP を PC へ公開しオフライン保守可能（先に電話の Windows を終了すること）。
-- **電源設定の注意：** Windows の休止状態（Hibernate）は無効（`powercfg /h off`）、低残量時アクションはシャットダウンにしておくこと。SM7325 で S4 休止状態に入ると `ntoskrnl` のメモリ保存走査が TrustZone 保護領域を踏んで `BugCheck 0x124`（`ESR 0x96000010`）になる。
+- **Glyph LED（[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) `v1.0.0.5`）：** Awinic **AW21018**（`0x20`・400 kHz ハードウェア `EpiI2c`・GPIO18 EN）を 15 ゾーン Windows 11 動的ライティング VHF `LampArray`（`wiring=7`・市販相当 `GlobalCurrent=0xA0`・チャネル別電流上限）として公開。
+- **センサー（[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) `v1.0.0.1`）：** 独自 FastRPC ファイルサーバー（`EpiSensorRpc`、APPS SMMU CB38）＋UMDF2 `SensorsCx0102`（`EpiSensors`）で `ICM4x6xx` 加速度／ジャイロ、`MMC56x3x` 地磁気、`STK32660` 照度／近接を公開（360° 自動回転＆ポケット誤動作防止）。
+- **ハプティクス（[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) `v1.0.0.3`）：** SPMI Arbiter v5（`0x50020000`、`HAP_CFG/PTN` EE0 ＋ 読取専用 `HAP_BOOST` EE3）経由の PM8350B 170 Hz LRA。タップ／打鍵振動、音楽キック連動、`Vrms`・ウォッチドッグ保護を搭載。
 
-## 7. Glyph LED（`spacewar-glyph`、`PROVEN`）
+## 7. カメラ＆フラッシュ（`spacewar-camera`、`PROVEN`）
 
-- **ドライバ＆アプリ：** [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)（`v1.0.0.3`、`ROOT\EPIGLYPH`、DSDT 無変更）。
-- **ハードウェア：** Awinic **AW21018**（`0x20`、チップ ID `0x02`）を TLMM GPIO4/5 オープンドレイン I2C＋GPIO18 イネーブルで制御（白色 15 ゾーン＋`ch16` 赤色録画 LED）。純正輝度 `GlobalCurrent=0xA0`、チャンネル別 `GCCR*SL` 上限保護、および全エッジでのピン所有権チェック（共有バス保護）を搭載。
-- **Windows 連携：** Virtual HID Framework（**VHF**）による Windows 11 動的ライティング（`LampArray`・Gamma 2.2）と、直接 IOCTL（`\\.\EpiGlyph`）＋ ARM64 ネイティブ Direct2D アプリ **`EpiGlyphStudio`**（Raw 16ch PWM+DC 制御・シーケンサー・バッテリーゲージ・帯域別 AGC 音楽ビジュアライザー）。
+- **構成：** [spacewar-camera](https://github.com/frost-1256/spacewar-camera)（`EpiFlash v1.0.0.3`＋`EpiCam v1.0.1.0`＋`EpiCamAvs v1.0.0.7`）。Titan CAMCC・CCI0/1・CSIPHY0/2/3・Lite0 CSID/VFE WM0（`qcsmmu7325` `CB19`＋64 KiB 専用ヘッダページ）を独自駆動。
+- **機能：** Windows 11 ネイティブ 3眼 AVStream（Front `IMX471` 16 MP、Rear Wide `IMX766` 50 MP 工場出荷 QSC 付、Rear UW `S5KJN1` 50 MP、4K 30fps / 1080p 60fps / 120fps）、`AK7377`/`DW9800W` 3 段階 AF、無発振 AE/AWB、PM8350C フラッシュ＆トーチ（LED 0 ch 0+3、`EpiPort` 逆充電昇圧相互保護付）。`EpiCam` と `EpiCamAvs` は同時起動禁止；静止画撮影の緑変は `OPEN`。
 
-## 8. センサー（`spacewar-sensors`、`PROVEN`）
+## 8. 画面内指紋認証 / Windows Hello（`spacewar-fingerprint`、`PROVEN`）
 
-- **構成：** [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) — `qcSensors.dll` や Qualcomm FastRPC を使わない独自 OSS 2 段スタック：
-  1. **`EpiSensorRpc.sys`（`ROOT\EPISENSORRPC`）：** `\Device\GLINK`（`fastrpcglink-apps-dsp`、APPS SMMU SID `0x1803` → CB38 bypass）上で `adsp_default_listener` / `apps_std` を実装し、`/vendor/etc/sensors`・`/mnt/vendor/persist/sensors`・仮想 `/sys/devices/soc0/*` を ADSP `sensor_pd` へ配信。
-  2. **`EpiSensors.dll`（`v1.0.0.1`、`ROOT\EPISENSORS`、UMDF2 `SensorsCx0102`）：** `\\.\IPC` 経由で ADSP `SNS_CLIENT_SVC (0x190)` へ直接接続し、全 5 物理センサー（`ICM4x6xx` 加速度／ジャイロ、`MMC56x3x` 未キャリブレーション地磁気、`Sensortek STK32660` 照度／近接）を Windows WinRT および `SensorService` へ公開（360° 自動回転・照度・近接を実機確認済み）。
+- **構成：** [spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint)（`SpacewarFpWbdi v1.0.0.3`＋`SpacewarEngineAdapter.dll`＋`SpacewarFodOverlay.exe` WinUI 3）。
+- **方式：** `QcTrEE` `PassThroughService`＋`< 4 GiB` SMB 経由でユーザー抽出の純正 `goodixfp64.mbn` をロードし、QSEE FS（`0x0A`/`0x7000`）をカーネル内リスナーで Windows NTFS 上に完結処理（`FSListener=0` 維持で Android `persist`/`userdata`/RPMB 完全非干渉、`EpiI2cSpb v1.0.0.5` が `QUP1 SE6` クロック供給）。設定 20/20 登録・UAC・スワイプ無しロック画面即解除（`TokenUIAccess=1`、141〜188 ms）を実機確認済み。
 
-## 9. ハプティクス（`spacewar-haptics`、`PROVEN`）
+## 9. 携帯モデム（`spacewar-modem`、Stage 1C `PROVEN`）
 
-- **ドライバ＆アプリ：** [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)（`EpiHaptics v1.0.0.3`＋`EpiHapticsStudio v1.0.0.2`、`ROOT\EPIHAPTICS`、DSDT 無変更）。
-- **ハードウェア：** Qualcomm **PM8350B HV Haptics** 170 Hz X 軸 LRA（`HAP_CFG` `0x3F0` APID 161 EE0、`HAP_PTN` `0x3F1` APID 162 EE0、読み取り専用 `HAP_BOOST` `0x3F2` APID 40 EE3・`HW_CTRL_FOLLOW=0xE0`）を SPMI PMIC Arbiter v5（`0x50020000`）経由で直接駆動。フェイルクローズ所有権・ID 検証、`Vrms=1270 mV` 連続上限／`3600 mV` プリセット上限、リーキーバケット熱保護、二重ウォッチドッグを搭載。
-- **機能：** 画面タップ・キーボード打鍵フィードバック（ソフトキーボード二重振動抑止付き）、WASAPI ループバック音楽キック連動（最大 30 回/秒・熱ステップダウン付き、`EpiGlyphStudio` と同時稼働）、テスターパッド、トレイ常駐＆自動起動。
+- **構成：** [spacewar-modem](https://github.com/frost-1256/spacewar-modem) — `EpiRmtfsMem v1.0.0.3`（3-VMID `{HLOS, MSS_MSA, NAV}`＋XPU ガードページ）＋CoW `epirmtfs.exe`（UFS LUN 5 書込ゼロ）＋`EpiIpa v1.0.0.12`（IPA v4.11 PAS 15・PoFx/PEP・AP EE0 GSI DMA・8B QMAPv5）＋`epiipaqmi.exe`（`QMI_IPA 0x0031`）＋`EpiMbb v1.0.0.18`（`qcipcrouter` 直接 QI 上の Windows 11 標準 `MBBCx`/`NetAdapterCx`）。
+- **状況：** 実 4G LTE でデュアルスタック通信（IPv4＋IPv6 SLAAC、ping ロス 0%、IPA ドロップ／不正フレーム 0）を実機確認済み。起動時は `AMSS` `ConfigFlags=1` を維持；起動時自動立ち上げ・Dual-SIM 切替・SMS（`WMS`）・VoLTE/IMS が次の対象。
 
-## 10. デバイスマネージャ未割り当てノード整理（DSDT クリーンアップ用メモ）
+## 10. デバイスマネージャー未割当ノード（DSDT `v36` 参考）
 
-現在の DSDT（`v36`）でデバイスマネージャに不明／無効として残る 42 件の正体一覧（実機 `2026-12-28` 確認）：
-
-| グループ | 件数 | 主な ACPI ID（DSDT 名） | 扱い |
-|---|---|---|---|
-| **モデム＆診断一式** | 24 | `QCOM0A1C` (`AMSS`), `QCOM04B4..04BF` / `06D4` (モデム熱 12), `0A6A` (`IPA`), `0A95` (`RMNT`), `0AA2` (`CCID`), `0AD6` (`NRCX`), `0A07/0A08/0A15/0A70`, `06DE/0A12/0A13` (Diag) | モデム未着手のため未使用。非表示にするなら DSDT `_STA=0` |
-| **OSS 置換済み／意図的無効** | 9 | `QCOM0A10` ×5 (`qci2c`), `ADSP\0A0F` (`qcslimbus`), `ADSP\0A22` (`qcadcm`), `QCOM0A5C` (`ARPC`), `QCOM0A1E` (`QSM`) | 音声・Glyph・センサーを独自 OSS 化済み。DSDT `_STA=0` で非表示可（ADSP 子 2 件除く） |
-| **デバッグ／スタブ** | 6 | `QCOM0A56` (`QDSS`), `QCOM0A79` (`QWPP`), `QCOM1120..1122` (`PRT0..2`), `ACPI\SSDE` | ドライバ不要。DSDT `_STA=0` で非表示可 |
-| **未着手機能** | 3 | `QCOM0A6C` (`GPS` / GNSS), `QCOM0AB0` (`NSP0` / CDSP NPU), `QCOM06E5` (`SBTD` / ThermalMgr) | 今後の検証対象（`qcgnss7325.inf` / `qcSubsysThermalMgr.inf` あり） |
-
-## 11. その他
-
-UFS、物理ボタン、充電、USB-PD、USB ホスト OTG、バッテリー残量、スピーカー、`AMIC3`/`AMIC5` マイク、Glyph LED、ADSP 全 5 センサー、および LRA ハプティクスは動作確認済み。USB-C アナログヘッドセット、携帯モデム、GNSS、NFC、カメラ、指紋は未動作または計画中（[oss-roadmap.ja.md](oss-roadmap.ja.md)）。
+| 区分 | 主な ACPI ID（DSDT 名） | 扱い |
+|---|---|---|
+| **モデム診断・温度** | `QCOM04B4..04BF` / `06D4`（モデム温度 12 件）、`0A95`（`RMNT`）、`0AA2`（`CCID`）、`0AD6`（`NRCX`）、`0A07/0A08/0A15/0A70`、`06DE/0A12/0A13`（Diag） | 未使用（`QCOM0A6A` `IPA` は `EpiIpa` が担当、`QCOM0A1C` `AMSS` は起動時 `ConfigFlags=1`） |
+| **OSS 置換済・無効** | `ADSP\0A0F`（`qcslimbus`）、`ADSP\0A22`（`qcadcm`）、`QCOM0A5C`（`ARPC`）、`QCOM0A1E`（`QSM`） | OSS ドライバで置換済み（有効な `QCOM0A10` バスは `EpiI2cSpb` が担当） |
+| **デバッグ・スタブ** | `QCOM0A56`（`QDSS`）、`QCOM0A79`（`QWPP`）、`QCOM1120..1122`（`PRT0..2`）、`ACPI\SSDE` | `_STA=0` で非表示化可 |
+| **今後の OSS 検証対象** | `QCOM0A6C`（`GPS`/GNSS）、`QCOM0AB0`（`NSP0`/CDSP NPU）、`QCOM06E5`（`SBTD`/ThermalMgr） | 実機検証待ち（[oss-roadmap.ja.md](oss-roadmap.ja.md)） |

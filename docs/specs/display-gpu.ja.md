@@ -2,9 +2,9 @@
 
 # 表示・Adreno 642L GPU・GICv3 エラッタ仕様（`Akatsuki / Epinephrine`）
 
-最終更新：**2026-12-28** — 対象：**Nothing Phone (1)**（`spacewar` / `SM7325` / Adreno 642L / Visionox Raydium RM692E5）。
+最終更新：**2026-12-30** — 対象：**Nothing Phone (1)**（`spacewar` / `SM7325` / Adreno 642L / Visionox Raydium RM692E5）。
 
-本仕様は、OSS の **Akatsuki / Epinephrine** WDDM 2.2 表示／GPU ドライバ群（`ACPI\AKAT0001`、現行ベースライン **`v20.0.2.196`**）、SM7325 の MDSS/DSI0/DSC パイプライン、Adreno 642L GMU/SMMU/ZAP パラメータ、および `Mu-Silicium` の GICv3 `IRM=1` エラッタ修正を網羅します。
+本仕様は、OSS の **Akatsuki / Epinephrine** WDDM 2.2 表示／GPU ドライバ群（`ACPI\AKAT0001`、現行ベースライン **`v20.0.2.209`＋D3D11/D3D12 FL 12.0 UMD**）、SM7325 の MDSS/DSI0/DSC パイプライン、Adreno 642L GMU/SMMU/ZAP パラメータ、および `Mu-Silicium` の GICv3 `IRM=1` エラッタ修正を網羅します。
 
 ---
 
@@ -179,10 +179,10 @@ UEFI は 687.0 MHz VCO を 2 分周（`343.5 Mbit/s`）で起動する。`OUTDIV
 
 ---
 
-## 6. フェイルセーフと `v20.0.2.196` 堅牢化（**PROVEN**）
+## 6. フェイルセーフと `v20.0.2.196`〜`v20.0.2.209` 堅牢化（**PROVEN**）
 
 - **2 ストライク自動降格**：`EpiWddmMode=3` 起動後 15 秒正常稼働できなければカウントを増やし、2 回連続失敗で表示専用（`WddmMode=0`）へ降格。
 - **UMD 自動 WARP 退避**：起動時に実 GPU ジョブを 1 回プローブし、失敗／`VK_ERROR_DEVICE_LOST` 時は `d3d10warp.dll` へ退避。
-- **1 ブート 1 GMU 起動（現行）**：揮発性 `BootState\GpuStarted` で保護（`W-7` PEP0 連携で解消予定）。
-- **`SlowSubmit` 解消（`v20.0.2.195`–`v20.0.2.196`）**：TLB フラッシュごとの同期 `ZwFlushKey` 5 回を撤廃、exe 別永続 `VkPipelineCache` を `epiumd_vk.dll` に追加、GX 準備完了判定と ISR 異常処理を強化（`SlowSubmit` 0 件）。
+- **`W-7b-2` ディープスタンバイ＆`W-5a` CB0 自動復旧（`v20.0.2.208`〜`v20.0.2.209`）**：6 コンポーネント PEP0 整合 PoFx（`EpiDeepStandby=3`＋`EpiDeepStandbyDelaySec`）で MDSS GDSC 電源断→R1〜R7 コールド復帰＋残留 SMMU FSR W1C クリア＋GPU/W-4b 自動復帰を実現。`W-5a` により CB0 フォールト時の自動 Warm Restart（3 回/60 秒上限）と Turnip 遅延ゾンビ BO キューを実装。
+- **ネイティブ D3D11＋D3D12 Feature Level 12.0**：`epiumd_vk.dll`＋`epiumd12_vk.dll`（`D3d12Apps=*`、`dxil-spirv`）、Turnip Sparse VMA＋SMMU HW PRR（`prr=1`）による Tiled Resources Tier 2、exe 別永続 `VkPipelineCache`、`SlowSubmit` 0 件。
 - **ライブ更新の罠（`BugCheck 0x10E`）**：DWM 稼働中にアクティブな `Epinephrine` へ `devcon update` を実行すると **`VIDEO_MEMORY_MANAGEMENT_INTERNAL` (`0x10E`)** が起きうる。オフライン適用または参照差し替え後に再起動すること。

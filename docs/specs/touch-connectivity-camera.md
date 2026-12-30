@@ -2,19 +2,19 @@ English | [日本語](touch-connectivity-camera.ja.md)
 
 # Touch (`FT3680`), Wi-Fi / BT (`WCN6750`), Camera, NFC & Video Codec Specification
 
-Last updated: **2026-12-28** — Target: **Nothing Phone (1)** (`spacewar` / `SM7325`).
+Last updated: **2026-12-30** — Target: **Nothing Phone (1)** (`spacewar` / `SM7325`).
 
-Covers **PROVEN** Windows subsystems (`spacewar-ft3680` touch, `WCN6750` Wi-Fi + Bluetooth) and **STATIC / UNVERIFIED** reverse-engineered hardware maps from `spacewar.dts` (triple camera, CCI/CSIPHY/CSID, PM8350C flash LED, NFC, Venus video codec).
+Covers **PROVEN** Windows subsystems (`spacewar-ft3680` touch, `WCN6750` Wi-Fi + Bluetooth, `spacewar-camera` triple camera & PM8350C flash) and **STATIC** reverse-engineered hardware maps from `spacewar.dts` (NFC, Venus video codec).
 
 ---
 
 ## 1. Touchscreen — FocalTech `FT3680` / `_FT3658U` (`spacewar-ft3680`, **PROVEN**)
 
-Driver: **`v24.0.0.4`** (`ACPI\FTSX3680`, `UpperFilters = mshidkmdf`).
+Driver: **`v24.0.0.8`** (`ACPI\FTSX3680`, `UpperFilters = mshidkmdf`, 10-point multi-touch + DT2W + `EpiSensors` proximity pocket guard).
 
 | Property | Value / Detail |
 |---|---|
-| Hardware Bus | **`QUP1 SE5` SPI (`\_SB.SP14`, `0x00A94000`, `6 MHz`, SPI Mode 0)** via independent OSS **`EpiGpi 1.0.0.4` + `EpiSpi 1.0.0.6`** (`spacewar-qup`, `IOCTL_SPB_FULL_DUPLEX`, fallback `IOCTL_SPB_EXECUTE_SEQUENCE`) |
+| Hardware Bus | **`QUP1 SE5` SPI (`\_SB.SP14`, `0x00A94000`, `6 MHz`, SPI Mode 0)** via independent OSS **`EpiGpi 1.0.0.5` + `EpiSpi 1.0.0.6`** (`spacewar-qup`, `IOCTL_SPB_FULL_DUPLEX`, fallback `IOCTL_SPB_EXECUTE_SEQUENCE`) |
 | Pins (TLMM) | MOSI **GPIO52**, MISO **GPIO53**, CLK **GPIO54**, CS **GPIO55** (mux=1 `qup15` under SPB; bit-bang fallback kept in `Gpio.c` @ `BB_HALF_US=1` ≈ 250–300 kHz, `150 µs` CS-high gap) |
 | Interrupt | **GPIO81**, `GpioInt` at **`PASSIVE_LEVEL`** (`PassiveHandling = TRUE`, `WDF_NO_OBJECT_ATTRIBUTES` fixes `0xC020020F`). Stock DT flags `0x2008` (`IRQF_TRIGGER_LOW \| IRQF_ONESHOT`). 10 ms poll fallback + 50 ms release watchdog |
 | Reset | **GPIO105** (`reset-gpios` in DTBO entry 53) |
