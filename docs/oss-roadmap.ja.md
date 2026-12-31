@@ -3,7 +3,7 @@
 
 # 完全オープンソース・独自ドライバ化ロードマップ — spacewar (SM7325)
 
-スナップショット：**2026-12-30**、Nothing Phone (1) A063 / SM7325（`spacewar`）。
+スナップショット：**2026-12-31**、Nothing Phone (1) A063 / SM7325（`spacewar`）。
 
 本文書の最終目標は、物理的なハードウェア制約（USB-C の USB 2.0 専用配線や Secure Boot によるコプロセッサ／TA バイナリ署名検証など）を除き、**Nothing Phone (1) のほぼすべてのハードウェア機能を Windows 11 ARM64 上で動作させること**である。**[Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki)** と同じ手法（Linux メインライン `sm7325` / `kodiak` / `sc7280` のハードウェア記述・レジスタ仕様・リバースエンジニアリングによるプロトコル解析）を用い、必要なドライバを可能な限りすべてリバースエンジニアリングに基づく独自の OSS 実装で書き直す全体ロードマップを記録する。
 
@@ -24,10 +24,11 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 | 層・サブシステム | リポジトリ | 実機確定ステータス |
 |---|---|---|
 | **単体マルチブート** | `u-boot-spacewar` | 単体 Das U-Boot（`boot_<slot>`）で Android＆Windows 11・Recovery/Fastboot・USB ライブブート |
-| **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア・サイレント BGRT UEFI ＋ DSDT `v36` |
+| **UEFI / ACPI** | [Mu-Silicium](https://github.com/frost-1256/Mu-Silicium) / [Silicium-ACPI](https://github.com/frost-1256/Silicium-ACPI) | 全 8 コア・サイレント BGRT UEFI（`v37-ufs-guard RELEASE`、`UfsGuardDxe` `fPowerOnWPEn=1`）＋ DSDT `v36` |
+| **UFS 3層ストレージ防御** | [spacewar-ufs-guard](https://github.com/frost-1256/spacewar-ufs-guard) | OS `DisableDeleteNotify=1`＋Boot-Start KMDF `EpiUfsGuard.sys`（UNMAP 遮断＆LUN 1〜5 書込禁止）＋UEFI `fPowerOnWPEn=1`＋JEDEC `bPreEOLInfo` 監視 |
 | **表示・WDDM 2.2 GPU** | [Akatsuki / Epinephrine](https://github.com/frost-1256/akatsuki) | `v20.0.2.209`＋FL 12.0 UMD：60/90/120 Hz DWM、**D3D11＋ネイティブ標準 D3D12 FL 12.0**（`D3d12Apps=*`、Tiled Resources Tier 2＋HW PRR）、OS 全体 Vulkan 1.3 ICD/WSI＋Sparse VMA＋Turnip ゾンビ BO キュー、`vkd3d-proton v3.2`、動的 SoC/パネルプロファイル、`W-7b-2` 時間差 PoFx F1 ディープスタンバイ、`W-5a` CB0 自動復旧 |
 | **タッチパネル** | [spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680) | `v24.0.0.8`：6 MHz `EpiSpi`＋`GpioInt` IRQ による 10 点マルチタッチ、画面連動スリープ復帰、DT2W＋`EpiSensors` 近接ポケット保護 |
-| **内蔵オーディオ（スピーカー＆マイク）** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | `v1.1.0.2` PortCls WaveRT：400 kHz `EpiI2c` 駆動デュアル TFA9873 スピーカー＋WCD9385 デュアルマイク（`AMIC3`/`AMIC5`）フルデュプレックス |
+| **内蔵オーディオ（スピーカー・受話口・マイク＆VoLTE Q6Voice）** | [spacewar-audio](https://github.com/frost-1256/spacewar-audio) | `v1.3.0.6` PortCls WaveRT＋Q6Voice CVD 2.4（`MVM/CVS/CVP` Passive Dual-Control）：デュアル TFA9873 スピーカー、上部受話口（`0x34`）Receiver 修正、WCD9385 デュアルマイク、実回線 VoLTE 通話音声 |
 | **Glyph LED** | [spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) / [Android](https://github.com/frost-1256/spacewar-glyph-android) | `v1.0.0.5` AW21018 KMDF/VHF `LampArray`（400 kHz `EpiI2c`、`wiring=7`）＋`EpiGlyphStudio`＋LineageOS 24.0 移植版 |
 | **QUPv3 GENI 全 3 バス（I²C / UART / GPI+SPI）** | [spacewar-qup](https://github.com/frost-1256/spacewar-qup) | 独自 OSS 5 ドライバ（`EpiI2c v1.0.0.7`・`EpiI2cSpb v1.0.0.5`・`EpiUart v1.0.0.9`・`EpiGpi v1.0.0.5`・`EpiSpi v1.0.0.6`）：純正 `qci2c` / `qcuart` / `qcgpi` / `qcspi` を完全置換・削除（`VOTE2` 書込ゼロ） |
 | **センサー（ADSP SSC）** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | `EpiSensorRpc` FastRPC ファイルサーバー＋UMDF2 `SensorsCx`（`EpiSensors v1.0.0.1`）：加速度・ジャイロ・地磁気・照度・近接＆360° 自動回転 |
@@ -35,8 +36,8 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 | **USB-C PD / OTG・Qi・温度・PMIC GLINK** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | `EpiPmicGlink v1.0.0.1`（`qcpmicglink7325.sys` 完全置換）＋`EpiPort v1.0.0.8`（`EpiFlash` 昇圧相互保護付）：27ch TSENS・Qi 受信・5 W バッテリーシェア・実測 VBUS/IBUS・mA 制限・50〜100% 上限・バイパス給電・自動 OTG |
 | **3眼カメラ＆PM8350C フラッシュ** | [spacewar-camera](https://github.com/frost-1256/spacewar-camera) | `EpiFlash v1.0.0.3`＋`EpiCam v1.0.1.0`＋`EpiCamAvs v1.0.0.7`：Windows 11 ネイティブ 3眼 AVStream（50 MP QSC 付 / 16 MP / 4K30 / 1080p60 / 120fps）、3段階 AF、PM8350C フラッシュ＆トーチ *（静止画緑変 `OPEN`）* |
 | **画面内光学指紋認証（Windows Hello）** | [spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint) | `SpacewarFpWbdi v1.0.0.3`＋`SpacewarEngineAdapter.dll`＋`SpacewarFodOverlay.exe`（WinUI 3）：設定 20/20 登録・UAC・スワイプ無しロック画面即解除（`TokenUIAccess=1`）・Android 非干渉 QSEE FS |
-| **携帯モデム（4G LTE データ）** | [spacewar-modem](https://github.com/frost-1256/spacewar-modem) | **Stage 0〜1C 実機開通**：`EpiRmtfsMem v1.0.0.3`＋CoW `epirmtfs`（UFS LUN 5 書込ゼロ）＋`EpiIpa v1.0.0.12`（IPA v4.11 GSI EE0・8B QMAPv5）＋`epiipaqmi`＋`EpiMbb v1.0.0.18`（Windows 11 標準 `MBBCx`/`NetAdapterCx`）で実 4G LTE IPv4＋IPv6 通信 |
-| **統合コントロールセンター** | [spacewar-manager](https://github.com/frost-1256/spacewar-manager) | `Spacewar Manager v1.0.0.10`：7 タブ Nothing OS 風 UI＋診断（OSS QUPv3・指紋認証含む）、DT2W、PMIC 昇圧インターロック、60/90/120 Hz、DWM 再起動 |
+| **携帯モデム（4G LTE / 5G NR / Dual-SIM / SMS / VoLTE）** | [spacewar-modem](https://github.com/frost-1256/spacewar-modem) | **Stage 0〜3C 実機開通**：`SpacewarModem` 自動起動＋`EpiRmtfsMem`＋CoW `epirmtfs`＋`EpiIpa v1.0.0.12`＋`epiipaqmi`＋`EpiMbb v1.0.0.27`（Dual-SIM・MO/MT SMS `WMS`・5G NR EN-DC）＋`epiimsd`（`IMSDCM 0x0302` IMS VoLTE/SMSoIP）＋実回線 VoLTE 通話音声 |
+| **統合コントロールセンター** | [spacewar-manager](https://github.com/frost-1256/spacewar-manager) | `Spacewar Manager v1.0.0.11`：7 タブ Nothing OS 風 UI＋WinRT Dual-SIM 切替、UFS 3層防御＆JEDEC 健康状態、診断（OSS QUPv3・指紋認証・UFS）、DT2W、PMIC 昇圧インターロック、60/90/120 Hz、DWM 再起動 |
 
 ---
 
@@ -87,12 +88,14 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
   - **Stage 2（`PLANNED` — Windows NPU 表示＆稼働率監視）**：`EpiCdsp` の上に **MCDM（Microsoft Compute Driver Model、`Class=ComputeAccelerator` / `ComputeOnly=1`）ミニポート** を載せ、Windows 11 デバイスマネージャー（「ニューラル プロセッサ」）およびタスクマネージャーの **「NPU」タブ／稼働率グラフ** に Hexagon CDSP をネイティブ表示させる。
   - **Stage 3（`PLANNED` — DirectML / OS 標準 AI 連携）**：MCDM 対応 UMD（DirectML メタコマンド／QNN ブリッジ）を追加し、Windows 標準の DirectML・AI 推論ワークロードから Hexagon NPU を使えるようにする。
 
-### Tier 7 — 超大型ボス枠：Wi-Fi・携帯モデム＋VoLTE・画面内指紋認証（`画面内指紋認証 PROVEN` / `モデム Stage 1C 4G LTE PROVEN` / `Wi-Fi PLANNED`）
+### Tier 7 — 超大型ボス枠：Wi-Fi・携帯モデム＋VoLTE・画面内指紋認証（`画面内指紋認証 PROVEN` / `モデム Stage 3C VoLTE+SMS PROVEN` / `Wi-Fi PLANNED`）
 1. **Wi-Fi（WCN6750 — `ath11k` 移植、`PLANNED`）**：`sarv2-allow` パッチ済み公式 `qcwlan` の完全置換。Linux `ath11k`（QMI / CE / HT・VHT・HE / SNOC トランスポート）を Windows `NetAdapterCx` / `WiFiCx` へ移植。
-2. **携帯モデム ＋ IMS / VoLTE ＋ Dual SIM（`Stage 0〜1C PROVEN`、`Stage 2〜3 NEXT`、`spacewar-modem`）**：Akatsuki 流独自オープンソース実装のラスボス枠：
+2. **携帯モデム ＋ IMS / VoLTE ＋ Dual SIM（`Stage 0〜3C PROVEN`、`Stage 3D NEXT`、`spacewar-modem`）**：Akatsuki 流独自オープンソース実装のラスボス枠：
    - **Stage 0（`PROVEN`、2026-12-30）**：独自 KMDF `EpiRmtfsMem.sys v1.0.0.3`（3-VMID `{HLOS(3), MSS_MSA(15), NAV(0x2B)}`＋前後 4 KiB XPU ガードページ）＋ SSR 耐性 Copy-on-Write `epirmtfs.exe`（UFS LUN 5 書き込みゼロ）＋ `epimodemprobe.exe`。
-   - **Stage 1A〜1C（`PROVEN`、2026-12-30）**：独自 KMDF **`EpiIpa.sys v1.0.0.12`**（IPA v4.11 PAS 15 `yupik_ipa_fws.elf` 認証・PoFx/PEP `AeoB`・`qcsmmu7325` MMUI・SMP2P `ipa`・AP EE0 GSI リング `ep=7/9/2/16`・6/6 初期コマンド・8B QMAPv5 Generic(4) UL/DL DMA）＋ **`epiipaqmi.exe`**（`QMI_IPA 0x0031` `result=0`）＋ **`EpiMbb.sys v1.0.0.18`**（`qcipcrouter7325.sys` 直接 KMDF `QUERY_INTERFACE` `{80932dc7-...}`・`DrainActive` 直列化・`GUID_EPIIPA_DATA_INTERFACE` 直接接続による Windows 11 標準 `MBBCx 1.0`＋`NetAdapterCx 2.2`）。**実 4G LTE で実機開通**：Windows 11 `Cellular` が `Connected` となりキャリア IPv4＋IPv6 SLAAC を取得、`ping 1.1.1.1` および IPv6 とも 4/4 ロス 0%（IPA ドロップ／不正フレーム 0）を達成。
-   - **Stage 2〜3（`NEXT`）**：起動時自動立ち上げサービス化、Dual SIM 切替／DSDS 同時待受、SMS（`MBIM_UUID_SMS` ↔ QMI `WMS`）、および `spacewar-audio` の ADSP Q6Voice / Q6APR 経路と統合した IMS / VoLTE 通話。
+   - **Stage 1A〜1C（`PROVEN`、2026-12-30）**：独自 KMDF **`EpiIpa.sys v1.0.0.12`**（IPA v4.11 PAS 15 `yupik_ipa_fws.elf` 認証・PoFx/PEP `AeoB`・`qcsmmu7325` MMUI・SMP2P `ipa`・AP EE0 GSI リング `ep=7/9/2/16`・8B QMAPv5 Generic(4) UL/DL DMA）＋ **`epiipaqmi.exe`**（`QMI_IPA 0x0031` `result=0`）＋ **`EpiMbb.sys`**（`qcipcrouter7325.sys` 直接 KMDF `QUERY_INTERFACE` 上の `MBBCx 1.0`＋`NetAdapterCx 2.2`）。**実 4G LTE** でデュアルスタック IPv4＋IPv6 通信を開通。
+   - **Stage 2〜2.5（`PROVEN`、2026-12-31）**：`SpacewarModem`（`epimodemd.exe`）コールドブート自動起動サービス、**`EpiMbb.sys v1.0.0.27`** Dual-SIM（`Spacewar Manager v1.0.0.11` からの WinRT `MobileBroadbandSlotManager` 切替）、`MBIM_UUID_SMS` ↔ QMI `WMS`（`0x05`、専用 `kPortWms` 着信リング、Windows 11 標準通知での実回線 SMS 送受信を確認）、5G NR NSA/SA EN-DC（`NAS 0x4D`＋`MBIM_RSRP_SNR_INFO`）。
+   - **Stage 3A〜3C（`PROVEN`、2026-12-31）**：**`epiimsd.exe`** AP 側 `QMI_IMSDCM (0x0302)` CSI サーバー＋`IMSA`/`VOICE` 監視により実回線で `IMS REGISTERED`（`VoIP=FULL_SERVICE`, `SMSoIP=FULL_SERVICE`）および VoLTE `CONVERSATION(3)` を確立し、**`EpiAudio.sys v1.3.0.6`** の CVD 2.4 Q6Voice（`MVM/CVS/CVP` Passive Dual-Control `0x11327`、CVP API v2 `0x1328F/0x1328E`、ステレオ MFC `0x10912`、`VoiceInterlock`）と接続して **実回線 VoLTE 通話音声の発声（`TFA9873 status1=0xE043`）** を実機達成。
+   - **Stage 3D（`NEXT`）**：`epiimsd` の `VOICE_ALL_CALL_STATUS_IND` 連動による `\\.\EpiAudioVoice` 自動起動・停止、ローカル IPC 接続の単独電話（Dialer）アプリ、および SIM 2 DSDS IMS PDN 対応。
 3. **画面内光学指紋認証（`Goodix GW9578` QSEE Bridge ＋ ネイティブ Windows Hello WBF、`PROVEN` — Stage 0〜3 全完了、[spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint)）**：`UniXNU/NativeTouchID` の QSEE TA ブリッジ設計に着想を得て、TZ 保護された `QUP1 SE6` を Windows から直接叩くのではなく、**`SpacewarFpWbdi.sys v1.0.0.3`** が `QcTrEE` の `PassThroughService`（`0x32000101`/`0x32000203`）＋ `< 4 GiB` `MemShareService` SMB 経由で純正署名済み **`goodixfp64.mbn`** TA（実行時にユーザー所有ファームから再結合・リポ非収録）を TrustZone へロードし、カーネル内自前リスナーで QSEE FS（`0x0A`）と GPFS/FTS（`0x7000`）を Windows NTFS 上に完結処理する（純正 `QcTrEE\Parameters\FSListener = 0` のまま・Android の `persist`/`userdata`/RPMB は一切非干渉、`EpiI2cSpb v1.0.0.5` が `qcpep` `AeoB` 経由で `QUP1 SE6` クロック供給）。**`SpacewarEngineAdapter.dll`**（WBF V3・`/INTEGRITYCHECK`・SHA-256/SHA-1 OID・孤立 TA スロット自動掃除、Windows 純正 `WinBioSensorAdapter.dll`/`WinBioStorageAdapter.dll` と連携）および **`SpacewarFodOverlay.exe`**（LocalSystem サービス→Session-N `TokenUIAccess=1` `ZBID_UIACCESS` ブローカー→WinUI 3 / Fluent 2 調 32-bit ARGB オーバーレイ、4方向画面回転対応、SDR 100% 純白発光）との組み合わせにより、**Windows 11 設定からの 20/20 登録・UAC・ロック画面時計カーテン上からのスワイプ無し即解除（141〜188 ms）** まで全段実機達成した。
 
 ### Tier 8 — Akatsuki GPU / 表示の残マイルストーン（`v20.0.2.209＋FL 12.0 で spacewar 目標すべて PROVEN`）
