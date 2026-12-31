@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 Documentation, patch specs, and tooling for running **Windows 11 ARM64 (22H2)** on **Nothing Phone (1)** (`A063` / `spacewar` / Snapdragon 778G+ `SM7325`).
 
-## Current Status (2026-12-30)
+## Current Status (2026-12-31)
 
 | Area | Status | Notes |
 |---|---|---|
@@ -13,16 +13,16 @@ Documentation, patch specs, and tooling for running **Windows 11 ARM64 (22H2)** 
 | **Display & GPU** | Working | Open-source **[Akatsuki](https://github.com/frost-1256/akatsuki)** (`v20.0.2.209` + FL 12.0 UMDs): 60/90/120 Hz DWM, **D3D11 + native inbox D3D12 Feature Level 12.0**, OS-wide Vulkan 1.3 ICD/WSI + Sparse VMA + HW PRR + Turnip zombie BO queue, `vkd3d-proton v3.2`, dynamic SoC/panel profiles, brightness, OLED sleep/wake, delayed PoFx F1 deep standby (`W-7b-2`), and CB0 auto-recovery (`W-5a`) |
 | **QUPv3 Buses** | Working | Independent OSS **[spacewar-qup](https://github.com/frost-1256/spacewar-qup)** (`EpiI2c` / `EpiI2cSpb` / `EpiUart` / `EpiGpi` / `EpiSpi`): replaces & removes stock `qci2c`, `qcuart`, `qcgpi`, `qcspi` |
 | **Touch** | Working | **[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)** (`v24.0.0.8`): 10-point multi-touch over hardware `EpiSpi` + IRQ, sleep/wake, DT2W + proximity pocket guard |
-| **Audio** | Working | Independent OSS **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)** (`v1.1.0.2`): stereo speakers (`EpiI2c`) + dual internal mic (`AMIC3`/`AMIC5`) full-duplex |
+| **Audio & VoLTE** | Working | Independent OSS **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)** (`v1.3.0.6`): stereo speakers (`EpiI2c`), top-earpiece (`0x34`) Receiver fix, dual internal mic (`AMIC3`/`AMIC5`) full-duplex, and CVD 2.4 Q6Voice VoLTE audio |
 | **Glyph LEDs** | Working | Independent OSS **[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)** (`v1.0.0.5`): 15-zone `LampArray` (Dynamic Lighting) over hardware `EpiI2c` |
-| **Sensors** | Working | Independent OSS **[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)**: 6 WinRT sensors (Accel/Gyro/Mag/ALS/Proximity/Orientation) + 360° auto-rotation |
+| **Sensors & GNSS** | Working | Independent OSS **[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)** (6 WinRT sensors + 360° auto-rotation) & **[spacewar-gnss](https://github.com/frost-1256/spacewar-gnss)** (`EpiGnss v1.0.0.3` replacing `qcgnss.dll` on `ACPI\QCOM0A6C`: native Windows 11 Location / `lfsvc`, 20–22 SVs, 15.6–22 m accuracy, 4.3 s warm TTFF) |
 | **Haptics** | Working | Independent OSS **[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)**: PM8350B 170 Hz LRA (touch/key feedback, music kick sync) |
 | **Battery, Qi & USB-C** | Working | Independent OSS **[spacewar-port](https://github.com/frost-1256/spacewar-port)** (`EpiPmicGlink` + `EpiPort v1.0.0.8`): 27ch TSENS temps, Qi wireless RX (`9 V`), 5 W Battery Share (with flash boost interlock), live VBUS/IBUS, mA limit, 80% limit, bypass charging, automatic USB-C OTG; Wi-Fi, Bluetooth, buttons, UFS |
-| **Cameras & Flash** | Working | Independent OSS **[spacewar-camera](https://github.com/frost-1256/spacewar-camera)** (`EpiFlash v1.0.0.3` + `EpiCamAvs v1.0.0.7` + `EpiCam v1.0.1.0`): native Windows 11 3-camera AVStream (50 MP w/ QSC / 16 MP / 4K 30fps / 1080p 60fps / 120fps profiles), 3-pass AF, PM8350C Flash & Torch *(still-photo green tint under investigation)* |
+| **Cameras & Flash** | Working | Independent OSS **[spacewar-camera](https://github.com/frost-1256/spacewar-camera)** (`EpiFlash v1.0.0.3` + `EpiCamAvs v1.0.0.9` + `EpiCam v1.0.1.0`): native Windows 11 3-camera AVStream (50 MP w/ QSC / 16 MP / 4K 30fps / 1080p 60fps / 120fps profiles), 3-pass AF (still-photo green tint & shutter blur cured), PM8350C Flash & Torch |
 | **Fingerprint (Windows Hello)** | Working | Independent OSS **[spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint)** (`SpacewarFpWbdi v1.0.0.3` + `SpacewarEngineAdapter.dll` + `SpacewarFodOverlay.exe`): native Goodix GW9578 UDFPS with 20/20 Settings enrollment, UAC, zero-swipe Lock Screen unlock, and Android dual-boot isolation |
-| **Cellular Modem (4G LTE)** | Working | Independent OSS **[spacewar-modem](https://github.com/frost-1256/spacewar-modem)** (**Stage 1C live-verified**): `EpiRmtfsMem v1.0.0.3` + CoW `epirmtfs` (zero UFS LUN 5 writes) + `EpiIpa v1.0.0.12` (IPA v4.11 GSI EE0, 8B QMAPv5) + `epiipaqmi` + `EpiMbb v1.0.0.18` (native Windows 11 `MBBCx`/`NetAdapterCx`) — live dual-stack 4G LTE IPv4 + IPv6 internet |
-| **Control Center & Toolbox** | Working | **[spacewar-manager](https://github.com/frost-1256/spacewar-manager)** (`v1.0.0.10`, 7-tab Nothing OS UI + Diagnostics) & **[woa-toolbox](https://github.com/frost-1256/woa-toolbox)** (Rust + egui PC diagnostics, repair, GPU switcher, UEFI & GPT recovery) |
-| **Not working** | — | S4 Hibernate (keep OFF), Dual-SIM switching / SMS / VoLTE-IMS (`spacewar-modem` Stage 2–3 next); USB-C analog headset, GNSS, NFC, CDSP, OSS GPIO/Batt/Thermal/BT/UCSI (PC-built & test-signed, hardware validation pending) |
+| **Cellular Modem, Phone & SMS** | Working | Independent OSS **[spacewar-modem](https://github.com/frost-1256/spacewar-modem)** + **[spacewar-phone](https://github.com/frost-1256/spacewar-phone)** + **[spacewar-messages](https://github.com/frost-1256/spacewar-messages)** (**Stage 3D + DSDV live-verified**): `EpiRmtfsMem` + CoW `epirmtfs` (zero UFS LUN 5 writes) + `EpiIpa v1.0.0.13` + `EpiMbb v1.0.0.28` + `epiimsd` (Dual-SIM Dual-VoLTE + Dual-SIM SMSoIP + auto `EpiAudioVoice`) + standalone WinUI 3 `SpacewarPhone` & `SpacewarMessages` |
+| **Control Center & Toolbox** | Working | **[spacewar-manager](https://github.com/frost-1256/spacewar-manager)** (`v1.0.0.11`, 7-tab Nothing OS UI + Dual-SIM switcher, UFS 3-layer Guard & Diagnostics) & **[woa-toolbox](https://github.com/frost-1256/woa-toolbox)** (Rust + egui PC diagnostics, repair, GPU switcher, UEFI & GPT recovery) |
+| **Not working** | — | S4 Hibernate (keep OFF); USB-C analog headset, NFC, CDSP, OSS GPIO/Batt/Thermal/BT/UCSI (PC-built & test-signed, hardware validation pending) |
 
 ## Documentation
 
@@ -50,11 +50,15 @@ Documentation, patch specs, and tooling for running **Windows 11 ARM64 (22H2)** 
 - [frost-1256/spacewar-audio](https://github.com/frost-1256/spacewar-audio) — Independent OSS audio driver (speakers + mic)
 - [frost-1256/spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) — Independent OSS Glyph LED driver (`LampArray`) & `EpiGlyphStudio`
 - [frost-1256/spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) — Independent OSS FastRPC (`EpiSensorRpc`) & UMDF (`EpiSensors`) sensor stack
+- [frost-1256/spacewar-gnss](https://github.com/frost-1256/spacewar-gnss) — Independent OSS UMDF 2.31 GNSS/GPS driver (`EpiGnss`, QMI `LOC` → Windows Location `lfsvc`)
 - [frost-1256/spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) — Independent OSS PM8350B LRA haptics driver & `EpiHapticsStudio`
 - [frost-1256/spacewar-port](https://github.com/frost-1256/spacewar-port) — Independent OSS PMIC GLINK, USB-C PD/OTG, Qi/reverse wireless, charge limit & bypass driver
 - [frost-1256/spacewar-camera](https://github.com/frost-1256/spacewar-camera) — Independent OSS 3-camera AVStream (`EpiCamAvs` / `EpiCam`) & PM8350C Flash/Torch (`EpiFlash`) drivers
 - [frost-1256/spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint) — Independent OSS Windows Hello Goodix GW9578 UDFPS stack (`SpacewarFpWbdi`, `SpacewarEngineAdapter`, `SpacewarFodOverlay`)
-- [frost-1256/spacewar-modem](https://github.com/frost-1256/spacewar-modem) — Independent OSS SM7325 cellular modem stack (`EpiRmtfsMem`, CoW `epirmtfs`, `EpiIpa`, `epiipaqmi`, `EpiMbb`)
+- [frost-1256/spacewar-modem](https://github.com/frost-1256/spacewar-modem) — Independent OSS SM7325 cellular modem stack (`EpiRmtfsMem`, CoW `epirmtfs`, `EpiIpa`, `epiipaqmi`, `EpiMbb`, `epiimsd`)
+- [frost-1256/spacewar-phone](https://github.com/frost-1256/spacewar-phone) — Standalone WinUI 3 ARM64 VoLTE Phone app (`SpacewarPhone`)
+- [frost-1256/spacewar-messages](https://github.com/frost-1256/spacewar-messages) — Standalone WinUI 3 ARM64 Dual-SIM SMS app (`SpacewarMessages`)
+- [frost-1256/spacewar-ufs-guard](https://github.com/frost-1256/spacewar-ufs-guard) — Boot-Start KMDF UFS LUN 1–5 write & UNMAP guard (`EpiUfsGuard`)
 - [frost-1256/spacewar-manager](https://github.com/frost-1256/spacewar-manager) — Unified Windows 11 ARM64 control center & diagnostics suite (`Spacewar Manager`)
 - [frost-1256/woa-toolbox](https://github.com/frost-1256/woa-toolbox) — PC-side Rust + egui diagnostics, repair, GPU switcher, UEFI & GPT recovery toolbox
 - [frost-1256/spacewar-glyph-android](https://github.com/frost-1256/spacewar-glyph-android) — Android (LineageOS 24.0 + KernelSU) ARM64 port of `EpiGlyphStudio`
