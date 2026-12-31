@@ -8,9 +8,9 @@ Applies to the **2026-12-30** `spacewar` / Windows 11 22H2 baseline (`Mu-Siliciu
 
 ## Active Issues & Hardware Safety Caveats
 
-### 1. Camera (`spacewar-camera`): Still photos turn green (`OPEN`)
-- **Symptom (reported 2026-12-29):** Still photos captured via `EpiCamAvs` / Windows Camera come out green.
-- **Investigation focus:** Still-capture (Photo pin / 50 MP mode switch) Bayer phase offset, NV12/YUY2 chroma (U/V) plane initialization or stride/alignment mismatch, and pre-capture AWB gain / warmup frame handling.
+### 1. Camera (`spacewar-camera`): Still photos turn green & lose focus (`RESOLVED` in `EpiCamAvs v1.0.0.9`, 2026-12-31)
+- **Root cause:** Still-pin mode switch (`Launch()` → `Drain()`) stopped the stream (`af_stop()` parked VCM at `Infinity`), wiped 3A/AWB gains back to unity `4096/4096/4096`, and `FOCUSMODE=AUTO` at shutter press restarted AF sweeps from `Position=0`.
+- **Fix:** `EpiCamAvs v1.0.0.9` snapshots converged 3A + pre-`af_stop` VCM DAC, resumes via `epc_stream_resume()` across all 3 cameras, preserves locked focus on unchanged-scene `AUTO`/`LOCK`, rebases cross-profile sharpness scores, and gates still capture on AF settlement.
 
 ### 2. Low-battery S4 Hibernate crash (`BugCheck 0x124`) & Touch Keyboard suppression
 - **S4 Hibernate (`PROVEN`, 2026-12-28):** When the battery drops to critical (~2%) with Hibernate enabled, Windows enters S4 (`SleepInProgress=5`) and `ntoskrnl` scans TrustZone-protected memory, triggering an ARM64 external abort (`ESR=0x96000010`).
