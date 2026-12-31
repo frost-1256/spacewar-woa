@@ -15,14 +15,14 @@
 | **タッチ** | 動作 | **[spacewar-ft3680](https://github.com/frost-1256/spacewar-ft3680)**（`v24.0.0.8`）：ハードウェア `EpiSpi`＋IRQ による 10 点マルチタッチ、画面連動スリープ復帰、ダブルタップ復帰（DT2W）＋近接ポケット保護 |
 | **オーディオ＆VoLTE** | 動作 | 独自 OSS **[spacewar-audio](https://github.com/frost-1256/spacewar-audio)**（`v1.3.0.6`）：ステレオスピーカー（`EpiI2c`）、上部受話口（`0x34`）Receiver 修正、内蔵デュアルマイク（`AMIC3`/`AMIC5`）フルデュプレックス、CVD 2.4 Q6Voice VoLTE 通話音声 |
 | **Glyph LED** | 動作 | 独自 OSS **[spacewar-glyph](https://github.com/frost-1256/spacewar-glyph)**（`v1.0.0.5`）：ハードウェア `EpiI2c` 駆動の 15 ゾーン `LampArray`（動的ライティング） |
-| **センサー＆GNSS** | 動作 | 独自 OSS **[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)**（WinRT 6 センサー＋360° 自動回転）＆ **[spacewar-gnss](https://github.com/frost-1256/spacewar-gnss)**（`ACPI\QCOM0A6C` 上の `qcgnss.dll` を置換する `EpiGnss v1.0.0.3`：Windows 11 位置情報 `lfsvc` 対応、20〜22 衛星捕捉・精度 15.6〜22 m・ウォーム 4.3 秒 TTFF） |
+| **センサー・GNSS・NFC** | 動作 | 独自 OSS **[spacewar-sensors](https://github.com/frost-1256/spacewar-sensors)**（WinRT 6 センサー＋360° 自動回転）、**[spacewar-gnss](https://github.com/frost-1256/spacewar-gnss)**（`EpiGnss v1.0.0.3`：20〜22 衛星・4.3 秒ウォーム TTFF）、**[spacewar-nfc](https://github.com/frost-1256/spacewar-nfc)**（`EpiNfc v1.0.0.2`：`NfcCx0102` Proximity＋PC/SC `Microsoft IFD 0`、NFC-A ISO-DEP＆NFC-F FeliCa 実機確認） |
 | **ハプティクス** | 動作 | 独自 OSS **[spacewar-haptics](https://github.com/frost-1256/spacewar-haptics)**：PM8350B 170 Hz LRA（タップ／打鍵振動・音楽キック連動） |
 | **バッテリー・Qi・USB-C** | 動作 | 独自 OSS **[spacewar-port](https://github.com/frost-1256/spacewar-port)**（`EpiPmicGlink`＋`EpiPort v1.0.0.8`）：27ch TSENS 温度、Qi 受信（`9 V`）、5 W バッテリーシェア（フラッシュ昇圧相互保護付）、実測 VBUS/IBUS、mA 制限、80% 上限、パススルー給電、USB-C OTG 自動切替；Wi-Fi・Bluetooth・物理ボタン・UFS |
 | **カメラ＆フラッシュ** | 動作 | 独自 OSS **[spacewar-camera](https://github.com/frost-1256/spacewar-camera)**（`EpiFlash v1.0.0.3`＋`EpiCamAvs v1.0.0.9`＋`EpiCam v1.0.1.0`）：Windows 11 ネイティブ 3眼 AVStream（50 MP QSC 付 / 16 MP / 4K 30fps / 1080p 60fps / 120fps）、3段階 AF（静止画緑変＆シャッター時ボケ完治）、PM8350C フラッシュ＆トーチ |
 | **指紋認証（Windows Hello）** | 動作 | 独自 OSS **[spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint)**（`SpacewarFpWbdi v1.0.0.3`＋`SpacewarEngineAdapter.dll`＋`SpacewarFodOverlay.exe`）：Goodix GW9578 UDFPS で 20/20 設定登録・UAC・スワイプ無しロック画面即解除、Android 完全非干渉 |
 | **携帯モデム・電話＆SMS** | 動作 | 独自 OSS **[spacewar-modem](https://github.com/frost-1256/spacewar-modem)**＋**[spacewar-phone](https://github.com/frost-1256/spacewar-phone)**＋**[spacewar-messages](https://github.com/frost-1256/spacewar-messages)**（**Stage 3D＋DSDV 実機開通**）：`EpiRmtfsMem`＋CoW `epirmtfs`（UFS LUN 5 書込ゼロ）＋`EpiIpa v1.0.0.13`＋`EpiMbb v1.0.0.28`＋`epiimsd`（Dual-SIM 同時 VoLTE＋SMSoIP＋自動 `EpiAudioVoice`）＋単独 WinUI 3 `SpacewarPhone`＆`SpacewarMessages` |
 | **管理アプリ＆PC ツール** | 動作 | **[spacewar-manager](https://github.com/frost-1256/spacewar-manager)**（`v1.0.0.11`・7 タブ Nothing OS 風 UI＋Dual-SIM 切替・UFS 3層防御＆診断）＆ **[woa-toolbox](https://github.com/frost-1256/woa-toolbox)**（Rust + egui PC 診断・修復・GPU 切替・UEFI/GPT 復旧） |
-| **未対応・検証待ち** | — | S4 休止状態（OFF 維持）；USB-C アナログヘッドセット・NFC・CDSP・OSS GPIO/Batt/Thermal/BT/UCSI（PC ビルド＆テスト署名済・実機検証待ち） |
+| **未対応・検証待ち** | — | S4 休止状態（OFF 維持）；USB-C アナログヘッドセット・CDSP・OSS GPIO/Batt/Thermal/BT/UCSI（PC ビルド＆テスト署名済・実機検証待ち） |
 
 ## ドキュメント一覧
 
@@ -51,6 +51,7 @@
 - [frost-1256/spacewar-glyph](https://github.com/frost-1256/spacewar-glyph) — 独自 OSS Glyph LED ドライバ（`LampArray`）＆ `EpiGlyphStudio`
 - [frost-1256/spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) — 独自 OSS FastRPC（`EpiSensorRpc`）＆ UMDF（`EpiSensors`）センサースタック
 - [frost-1256/spacewar-gnss](https://github.com/frost-1256/spacewar-gnss) — 独自 OSS UMDF 2.31 GNSS/GPS ドライバ（`EpiGnss`、QMI `LOC` → Windows 位置情報 `lfsvc`）
+- [frost-1256/spacewar-nfc](https://github.com/frost-1256/spacewar-nfc) — 独自 OSS UMDF 2.31 `NfcCx` NCI 2.0 NFC ドライバ（`EpiNfc`、Proximity＆PC/SC スマートカード）
 - [frost-1256/spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) — 独自 OSS PM8350B LRA ハプティクスドライバ＆ `EpiHapticsStudio`
 - [frost-1256/spacewar-port](https://github.com/frost-1256/spacewar-port) — 独自 OSS PMIC GLINK・USB-C PD/OTG・Qi/逆無線充電・充電上限＆パススルー給電ドライバ
 - [frost-1256/spacewar-camera](https://github.com/frost-1256/spacewar-camera) — 独自 OSS 3眼カメラ AVStream（`EpiCamAvs` / `EpiCam`）＆ PM8350C フラッシュ（`EpiFlash`）
