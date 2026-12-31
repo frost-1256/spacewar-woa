@@ -31,7 +31,7 @@ Snapshot: **2026-12-31** — Nothing Phone (1) `A063` / `SM7325`. “Working” 
 | Area | Next Steps |
 |---|---|
 | **Cellular Modem (`spacewar-modem` / `spacewar-phone` / `spacewar-messages`)** | Shared contacts, ringtone/SMS chime & login auto-start live-verified; next: Bluetooth HFP/headset call routing & long-call stability |
-| **Akatsuki GPU** | Off-AC DRIPS residency measurement and `M6` non-`spacewar` Adreno WoA validation |
+| **Akatsuki GPU / Modern Standby** | Off-AC Modern Standby baseline measured (**~378 mW**, 27 mWh / 257 s with DSDV VoLTE + SMSoIP + Wi-Fi + BT + `EpiDeepStandby=3` GDSC collapse); remaining `0%` HW DRIPS blockers identified (`EpiI2cSpb` D0 lease w/ `SpacewarFpWbdi` SE6 clock, `EpiIpa` active-mode GSI suspend/resume); `M6` non-`spacewar` Adreno WoA validation |
 | **OSS Peripheral Drivers (PC-built & test-signed)** | Hardware bring-up & live verification for `EpiAudio v1.2.0.0` (USB-C analog headset), `EpiGpio`, `EpiBatt`+`EpiThermal`, `EpiBt`, `EpiUcsi`+`EpiUsbPhyFilter`, `EpiI2cSpb` 560B + `EpiNfc`, `EpiGnss`, and `EpiCdsp`+`libcdsprpc` (Hexagon NPU / future MCDM) |
 
 ## Not Working / Out of Scope

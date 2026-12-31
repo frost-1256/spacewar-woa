@@ -31,7 +31,7 @@
 | 分野 | 次のステップ |
 |---|---|
 | **携帯モデム（`spacewar-modem` / `spacewar-phone` / `spacewar-messages`）** | 共通連絡先・着信音＆SMS 通知音・サインイン時自動起動まで実機反映済み；次は Bluetooth HFP/ヘッドセット通話切替・長時間通話検証 |
-| **Akatsuki GPU** | バッテリー単体時の DRIPS 率計測、`M6` の他 Adreno WoA 機種での検証 |
+| **Akatsuki GPU / Modern Standby** | バッテリー単体 Modern Standby 実測完了（DSDV VoLTE＋SMSoIP＋Wi-Fi＋BT＋`EpiDeepStandby=3` GDSC 電源断込みで **約 `378 mW`〔27 mWh / 257 秒〕**）；残り HW DRIPS `0%` ブロッカー特定済み（`EpiI2cSpb` D0 リース＋`SpacewarFpWbdi` SE6 クロック、`EpiIpa` アクティブ時 GSI サスペンド／レジューム）；`M6` 他 Adreno WoA 検証 |
 | **周辺 OSS ドライバ群（PC ビルド＆テスト署名済）** | `EpiAudio v1.2.0.0`（USB-C アナログヘッドセット）、`EpiGpio`、`EpiBatt`+`EpiThermal`、`EpiBt`、`EpiUcsi`+`EpiUsbPhyFilter`、`EpiI2cSpb` 560B＋`EpiNfc`、`EpiGnss`、`EpiCdsp`+`libcdsprpc`（Hexagon NPU / 将来 MCDM）の実機検証 |
 
 ## 未対応・対象外
