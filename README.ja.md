@@ -22,7 +22,8 @@
 | **指紋認証（Windows Hello）** | 動作 | 独自 OSS **[spacewar-fingerprint](https://github.com/frost-1256/spacewar-fingerprint)**（`SpacewarFpWbdi v1.0.0.3`＋`SpacewarEngineAdapter.dll`＋`SpacewarFodOverlay.exe`）：Goodix GW9578 UDFPS で 20/20 設定登録・UAC・スワイプ無しロック画面即解除、Android 完全非干渉 |
 | **携帯モデム・電話＆SMS** | 動作 | 独自 OSS **[spacewar-modem](https://github.com/frost-1256/spacewar-modem)**＋**[spacewar-phone](https://github.com/frost-1256/spacewar-phone)**＋**[spacewar-messages](https://github.com/frost-1256/spacewar-messages)**（**Stage 3D＋DSDV 実機開通**）：`EpiRmtfsMem`＋CoW `epirmtfs`（UFS LUN 5 書込ゼロ）＋`EpiIpa v1.0.0.13`＋`EpiMbb v1.0.0.28`＋`epiimsd`（Dual-SIM 同時 VoLTE＋SMSoIP＋自動 `EpiAudioVoice`）＋単独 WinUI 3 `SpacewarPhone`＆`SpacewarMessages` |
 | **管理アプリ＆PC ツール** | 動作 | **[spacewar-manager](https://github.com/frost-1256/spacewar-manager)**（`v1.0.0.11`・7 タブ Nothing OS 風 UI＋Dual-SIM 切替・UFS 3層防御＆診断）＆ **[woa-toolbox](https://github.com/frost-1256/woa-toolbox)**（Rust + egui PC 診断・修復・GPU 切替・UEFI/GPT 復旧） |
-| **未対応・検証待ち** | — | S4 休止状態（OFF 維持）；USB-C アナログヘッドセット・CDSP・OSS GPIO/Batt/Thermal/BT/UCSI（PC ビルド＆テスト署名済・実機検証待ち） |
+| **Hexagon CDSP / NPU** | 動作 | 独自 OSS **[spacewar-cdsp](https://github.com/frost-1256/spacewar-cdsp)**（`EpiCdsp v1.0.0.7`＋`libcdsprpc.dll`＋`epicdspctl`）：Stage 1 FastRPC（SMMU CB `13/13` 安全、Root-PD・Signed User-PD `libsysmonquery`/`libbenchmark` 512B HVX・Unsigned User-PD `fastrpc_shell_unsigned_3`・`apps_std`/`apps_mem` `INIT_MMAP` 実機検証済） |
+| **未対応・検証待ち** | — | S4 休止状態（OFF 維持）；USB-C アナログヘッドセット・Venus 動画コーデック・CDSP MCDM/タスクマネージャー NPU タブ（Stage 2）・OSS GPIO/Batt/Thermal/BT/UCSI（PC ビルド＆テスト署名済・実機検証待ち） |
 
 ## ドキュメント一覧
 
@@ -52,6 +53,7 @@
 - [frost-1256/spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) — 独自 OSS FastRPC（`EpiSensorRpc`）＆ UMDF（`EpiSensors`）センサースタック
 - [frost-1256/spacewar-gnss](https://github.com/frost-1256/spacewar-gnss) — 独自 OSS UMDF 2.31 GNSS/GPS ドライバ（`EpiGnss`、QMI `LOC` → Windows 位置情報 `lfsvc`）
 - [frost-1256/spacewar-nfc](https://github.com/frost-1256/spacewar-nfc) — 独自 OSS UMDF 2.31 `NfcCx` NCI 2.0 NFC ドライバ（`EpiNfc`、Proximity＆PC/SC スマートカード）
+- [frost-1256/spacewar-cdsp](https://github.com/frost-1256/spacewar-cdsp) — 独自 OSS Hexagon CDSP FastRPC ドライバ（`EpiCdsp`）・`libcdsprpc.dll`・`epicdspctl` CLI
 - [frost-1256/spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) — 独自 OSS PM8350B LRA ハプティクスドライバ＆ `EpiHapticsStudio`
 - [frost-1256/spacewar-port](https://github.com/frost-1256/spacewar-port) — 独自 OSS PMIC GLINK・USB-C PD/OTG・Qi/逆無線充電・充電上限＆パススルー給電ドライバ
 - [frost-1256/spacewar-camera](https://github.com/frost-1256/spacewar-camera) — 独自 OSS 3眼カメラ AVStream（`EpiCamAvs` / `EpiCam`）＆ PM8350C フラッシュ（`EpiFlash`）

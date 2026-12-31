@@ -34,6 +34,7 @@ SM7325 では SoC の Secure Boot と TrustZone（PAS SMC）が、各コプロ�
 | **センサー（ADSP SSC）** | [spacewar-sensors](https://github.com/frost-1256/spacewar-sensors) | `EpiSensorRpc` FastRPC ファイルサーバー＋UMDF2 `SensorsCx`（`EpiSensors v1.0.0.1`）：加速度・ジャイロ・地磁気・照度・近接＆360° 自動回転 |
 | **GNSS / GPS（MPSS QMI `LOC`）** | [spacewar-gnss](https://github.com/frost-1256/spacewar-gnss) | `EpiGnss v1.0.0.3` UMDF 2.31（`ACPI\QCOM0A6C` → `GUID_DEVINTERFACE_GNSS`）：`qcgnss.dll` を置換、20〜22 衛星・精度 15.6〜22 m・ウォーム 4.3 秒 TTFF・A-GNSS 時刻＆位置注入を実機実証済み |
 | **NFC（NXP NCI 2.0 / `NfcCx`）** | [spacewar-nfc](https://github.com/frost-1256/spacewar-nfc) | `EpiNfc v1.0.0.2` UMDF 2.31＋`NfcCx0102`（`EpiI2cSpb v1.0.0.9` `IC10 0x28`＋SSDT）：`ProximityDevice`・PC/SC `Microsoft IFD 0`・NFC-A ISO-DEP＆NFC-F T3T（FeliCa）検出を実機実証済み |
+| **Hexagon CDSP / NPU（FastRPC）** | [spacewar-cdsp](https://github.com/frost-1256/spacewar-cdsp) | `EpiCdsp v1.0.0.7` KMDF 1.31＋`libcdsprpc.dll`＋`epicdspctl`：SMMU CB `13/13` 安全、Root-PD・Signed User-PD（`libsysmonquery`/`libbenchmark` 512B HVX）・Unsigned User-PD（`fastrpc_shell_unsigned_3`）・`apps_std`＋`apps_mem` `INIT_MMAP` 実機実証済み |
 | **ハプティクス（PM8350B LRA）** | [spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) | `EpiHaptics v1.0.0.3`（SPMI Arbiter v5）：170 Hz LRA タップ／打鍵振動＆音楽キック連動 |
 | **USB-C PD / OTG・Qi・温度・PMIC GLINK** | [spacewar-port](https://github.com/frost-1256/spacewar-port) | `EpiPmicGlink v1.0.0.1`（`qcpmicglink7325.sys` 完全置換）＋`EpiPort v1.0.0.8`（`EpiFlash` 昇圧相互保護付）：27ch TSENS・Qi 受信・5 W バッテリーシェア・実測 VBUS/IBUS・mA 制限・50〜100% 上限・バイパス給電・自動 OTG |
 | **3眼カメラ＆PM8350C フラッシュ** | [spacewar-camera](https://github.com/frost-1256/spacewar-camera) | `EpiFlash v1.0.0.3`＋`EpiCam v1.0.1.0`＋`EpiCamAvs v1.0.0.9`：Windows 11 ネイティブ 3眼 AVStream（50 MP QSC 付 / 16 MP / 4K30 / 1080p60 / 120fps）、モード切替 3A/VCM 引き継ぎ付 3段階 AF（静止画緑変＆シャッター時ボケ完治）、PM8350C フラッシュ＆トーチ |
@@ -83,11 +84,11 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
 - **NFC（`PROVEN`、[spacewar-nfc](https://github.com/frost-1256/spacewar-nfc) `v1.0.0.2`）**：`EpiI2cSpb v1.0.0.9`（`IC10 0x28`・560 B 転送）＋ SSDT（`ACPI\NXP1001`）上の UMDF 2.31＋Windows 標準 `NfcCx0102` NCI 2.0 ドライバ。`ProximityDevice`・PC/SC `Microsoft IFD 0` スマートカードリーダー・NFC-A ISO-DEP（タッチ決済クレカ／IC カード＋認識音）・NFC-F T3T（FeliCa）検出を実機実証済み。
 - **Bluetooth（`btqca` / HCI UART、`PLANNED`）**：QUPv3 UART 上の Linux `hci_qca` 相当 → Windows `BthMini` / `SerCx2`。
 
-### Tier 6 — カメラパイプライン・フラッシュ・ハードウェア動画デコード／エンコード（`3眼カメラ＆フラッシュ PROVEN` / `Venus & CDSP PLANNED`）
+### Tier 6 — カメラパイプライン・フラッシュ・Hexagon CDSP・ハードウェア動画コーデック（`3眼カメラ＆フラッシュ＆CDSP Stage 1 PROVEN` / `Venus & CDSP MCDM PLANNED`）
 - **3眼カメラ＆PM8350C フラッシュ（`PROVEN`、[spacewar-camera](https://github.com/frost-1256/spacewar-camera) `EpiFlash v1.0.0.3`＋`EpiCam v1.0.1.0`＋`EpiCamAvs v1.0.0.7`）**：Titan CAMCC・CCI0/1・CSIPHY0/2/3（D-PHY / 3トリオ C-PHY）・Lite0 CSID/VFE WM0（64 KiB ヘッダ専用ページ＋`qcsmmu7325` `CB19` Stage-1）の独自 OSS ドライバにより、Windows 11 標準カメラで Front `IMX471`（16 MP）・Rear Wide `IMX766`（50 MP 工場出荷 QSC `0x1E30→0xC800` / 4K30 / 1080p60 / 120fps プロファイル）・Rear UW `S5KJN1`（50 MP Quad-Bayer / 4K30 / 1080p60）、`AK7377`/`DW9800W` 3段階精密 AF、無発振 AE/AWB、PM8350C ネイティブフラッシュ＆トーチ（`EpiPort` 昇圧相互保護付）をすべて実機達成。
 - **ハードウェア動画エンコード／デコード（`qcom,venus@aab0000`）**：Qualcomm Venus VPU（H.264 / HEVC / VP9 ハードウェア動画処理、PIL Venus ファーム使用）の独自 OSS ドライバ → Windows Media Foundation MFT / D3D11 Video / Vulkan Video。
 - **CDSP / Hexagon NPU（`FastRPC` → Windows NPU / MCDM）**：
-  - **Stage 1（`IN PROGRESS` — PC ビルド＆テスト署名済、`spacewar-cdsp`）**：GLINK 経由の独自 OSS FastRPC ドライバ（`EpiCdsp.sys`、`Class=System`）＋ `libcdsprpc.dll` による CDSP オフロード（Hexagon SDK / QNN / ONNX Runtime QNN EP 向け）。
+  - **Stage 1（`PROVEN`、[spacewar-cdsp](https://github.com/frost-1256/spacewar-cdsp) `EpiCdsp v1.0.0.7`）**：GLINK 経由の独自 OSS FastRPC ドライバ（`EpiCdsp.sys`、`Class=System`）＋`libcdsprpc.dll`＋`epicdspctl`（SMMU `CB25..CB37` `13/13` 安全、`adsp_default_listener` `apps_std`＋`apps_mem` `INIT_MMAP`/`INIT_MUNMAP`、Root-PD・Signed User-PD `libsysmonquery_skel.so` `0`＆`libbenchmark_skel.so` `benchmark_get_hvx_units = 512`・Unsigned User-PD `fastrpc_shell_unsigned_3`・`libcdsprpc.dll` ABI すべて実機実証済み）。
   - **Stage 2（`PLANNED` — Windows NPU 表示＆稼働率監視）**：`EpiCdsp` の上に **MCDM（Microsoft Compute Driver Model、`Class=ComputeAccelerator` / `ComputeOnly=1`）ミニポート** を載せ、Windows 11 デバイスマネージャー（「ニューラル プロセッサ」）およびタスクマネージャーの **「NPU」タブ／稼働率グラフ** に Hexagon CDSP をネイティブ表示させる。
   - **Stage 3（`PLANNED` — DirectML / OS 標準 AI 連携）**：MCDM 対応 UMD（DirectML メタコマンド／QNN ブリッジ）を追加し、Windows 標準の DirectML・AI 推論ワークロードから Hexagon NPU を使えるようにする。
 
@@ -108,7 +109,7 @@ ADSP・WPSS・CDSP・MPSS すべてが共有する心臓部。ここを書き直
   - **Milestone E / Phase 6（`M6-1`〜`M6-3` `spacewar` 実機 `PROVEN`）**：動的 SoC/パネルプロファイル選択（`ProfileSocId=1, ProfilePanelId=1, ProfileFallback=0`）、`EPI_ESCAPE_QUERY_GPU_INFO` Turnip ハンドシェイク、`docs/PORTING_GUIDE.md`。
   - **Milestone C / `W-7b-2` ディープスタンバイ Stage C1〜C3＆時間差遮断（`PROVEN`）**：6 コンポーネント PEP0 整合 PoFx（`G0MD/G4MD/G5MD`）、`EpiDeepStandbyDelaySec`、ウォーム再起動時の残留 SMMU FSR W1C クリア、`VidMem` `PreservedDuringStandby=TRUE`、W-4b 自動復帰（`EpiDeepStandby=3`＋`DelaySec=30` で 10 秒即復帰＋45 秒時間差発動・失敗 0 を確認）。
 - **PC ビルド＆テスト署名済みの周辺 OSS ドライバ群（`IN PROGRESS` — 実機検証待ち）**：
-  - `EpiAudio v1.2.0.0`（Tier 1 USB-C アナログヘッドセット `FSA4480`＋WCD938x RX）、`EpiGpio`（Tier 2 TLMM）、`EpiBatt`+`EpiThermal`（Tier 4）、`EpiBt`（Tier 5 WCN6750 HCI UART）、`EpiUcsi`+`EpiUsbPhyFilter`（USB-C）、`EpiCdsp`+`libcdsprpc`（Tier 6 FastRPC）。
+  - `EpiAudio v1.2.0.0`（Tier 1 USB-C アナログヘッドセット `FSA4480`＋WCD938x RX）、`EpiGpio`（Tier 2 TLMM）、`EpiBatt`+`EpiThermal`（Tier 4）、`EpiBt`（Tier 5 WCN6750 HCI UART）、`EpiUcsi`+`EpiUsbPhyFilter`（USB-C）。
 - **残マイルストーン（`PLANNED`）**：バッテリー単体時の DRIPS 率計測、および他 Adreno 6xx/7xx/8xx WoA 実機での `M6` 検証。
 
 ### Tier 9 — 最終ボス枠：Windows PEP（`qcpep7325.sys` 完全 OSS 置換、`PLANNED`）
