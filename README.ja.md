@@ -23,7 +23,8 @@
 | **携帯モデム・電話＆SMS** | 動作 | 独自 OSS **[spacewar-modem](https://github.com/frost-1256/spacewar-modem)**＋**[spacewar-phone](https://github.com/frost-1256/spacewar-phone)**＋**[spacewar-messages](https://github.com/frost-1256/spacewar-messages)**（**Stage 3D＋DSDV 実機開通**）：`EpiRmtfsMem`＋CoW `epirmtfs`（UFS LUN 5 書込ゼロ）＋`EpiIpa v1.0.0.14`（アクティブ時 GSI/PoFx 省電力対応）＋`EpiMbb v1.0.0.28`＋`epiimsd`（Dual-SIM 同時 VoLTE＋SMSoIP＋自動 `EpiAudioVoice`）＋単独 WinUI 3 `SpacewarPhone`＆`SpacewarMessages` |
 | **管理アプリ＆PC ツール** | 動作 | **[spacewar-manager](https://github.com/frost-1256/spacewar-manager)**（`v1.0.0.12`・7 タブ Nothing OS 風 UI＋Dual-SIM 切替・UFS 3層防御＆診断・スリープ時 AudioHub 自動停止）＆ **[woa-toolbox](https://github.com/frost-1256/woa-toolbox)**（Rust + egui PC 診断・修復・GPU 切替・UEFI/GPT 復旧） |
 | **Hexagon CDSP / NPU** | 動作 | 独自 OSS **[spacewar-cdsp](https://github.com/frost-1256/spacewar-cdsp)**（`EpiCdsp v1.0.0.7`＋**`EpiNpu v1.0.0.1` MCDM**＋`libcdsprpc.dll`）：Stage 1 FastRPC（Root/Signed/Unsigned PD・HVX 3.12 GB/s＆HMX AI 畳み込み実機計算）＋ Stage 2 MCDM（デバイスマネージャー「ニューラル プロセッサ」・DXCore NPU・Windows 11 タスクマネージャー「NPU」稼働率グラフ連動） |
-| **未対応・検証待ち** | — | S4 休止状態（OFF 維持）；USB-C アナログヘッドセット・Venus 動画コーデック・CDSP DirectML UMD（Stage 3）・OSS GPIO/Batt/Thermal/BT/UCSI（PC ビルド＆テスト署名済・実機検証待ち） |
+| **Venus 動画コーデック（VPU）** | 動作 | 独自 OSS **[spacewar-venus](https://github.com/frost-1256/spacewar-venus)**（`EpiVenus v1.0.0.12`＋`epivenusctl.exe`＋`EpiVenusMft.dll`）：H.264 / HEVC / VP9 ハードウェアデコード（NV12 出力・`ffmpeg` と 100% ビット完全一致・1080p60 120/120 フレーム）＋ Windows Media Foundation 非同期 MFT（`MFTEnumEx` H264/HEVC/VP9 登録済） |
+| **未対応・検証待ち** | — | S4 休止状態（OFF 維持）；USB-C アナログヘッドセット・Venus HW エンコード／D3D11VA 出力・CDSP DirectML UMD（Stage 3）・OSS GPIO/Batt/Thermal/BT/UCSI（PC ビルド＆テスト署名済・実機検証待ち） |
 
 ## ドキュメント一覧
 
@@ -54,6 +55,7 @@
 - [frost-1256/spacewar-gnss](https://github.com/frost-1256/spacewar-gnss) — 独自 OSS UMDF 2.31 GNSS/GPS ドライバ（`EpiGnss`、QMI `LOC` → Windows 位置情報 `lfsvc`）
 - [frost-1256/spacewar-nfc](https://github.com/frost-1256/spacewar-nfc) — 独自 OSS UMDF 2.31 `NfcCx` NCI 2.0 NFC ドライバ（`EpiNfc`、Proximity＆PC/SC スマートカード）
 - [frost-1256/spacewar-cdsp](https://github.com/frost-1256/spacewar-cdsp) — 独自 OSS Hexagon 770 CDSP FastRPC（`EpiCdsp`）・MCDM WDDM 2.6 NPU ミニポート（`EpiNpu`）・`libcdsprpc.dll`・CLI 群
+- [frost-1256/spacewar-venus](https://github.com/frost-1256/spacewar-venus) — 独自 OSS Qualcomm SM7325 Venus VPU（`IRIS2_1`）ハードウェア動画デコードドライバ（`EpiVenus`）＆ Windows Media Foundation 非同期 MFT（`EpiVenusMft`）
 - [frost-1256/spacewar-haptics](https://github.com/frost-1256/spacewar-haptics) — 独自 OSS PM8350B LRA ハプティクスドライバ＆ `EpiHapticsStudio`
 - [frost-1256/spacewar-port](https://github.com/frost-1256/spacewar-port) — 独自 OSS PMIC GLINK・USB-C PD/OTG・Qi/逆無線充電・充電上限＆パススルー給電ドライバ
 - [frost-1256/spacewar-camera](https://github.com/frost-1256/spacewar-camera) — 独自 OSS 3眼カメラ AVStream（`EpiCamAvs` / `EpiCam`）＆ PM8350C フラッシュ（`EpiFlash`）
