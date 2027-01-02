@@ -2,7 +2,7 @@ English | [日本語](README.ja.md)
 
 # spacewar-kit — Reinstall Backup, Apply, and Preflight Doctor
 
-Zero-dependency MIT PowerShell toolkit for Nothing Phone (1) (`spacewar` / SM7325) Windows 11 ARM64 so clean installs and reinstalls bring up **Wi-Fi, Bluetooth, Touch, WinRM, and Akatsuki Epinephrine on the first boot** without hitting the classic registry traps.
+Zero-dependency MIT PowerShell toolkit for Nothing Phone (1) (`spacewar` / SM7325) running Windows 11 ARM64 (22H2 & 26H2) so clean installs and reinstalls bring up **Wi-Fi, Bluetooth, Touch, WinRM, and Akatsuki Epinephrine on the first boot** without hitting registry traps.
 
 Never exports or stores user passwords, private keys, certificates, or proprietary driver binaries.
 
@@ -10,9 +10,9 @@ Never exports or stores user passwords, private keys, certificates, or proprieta
 
 | Script | Purpose | Modes |
 |---|---|---|
-| `spacewar-backup.ps1` | Exports the critical registry keys lost across `dism /Export-Driver` (`QcTrEE\Parameters`, `PILC (QCOM06E0)`, `WPSS (QCOM0AE2)`, `SSDD (QCOM0A20)`, `WCN6750` Net class) plus BCD, PnP driver inventory, and service inventory (`manifest.json` including OSS QUPv3, `EpiFlash`, `EpiCamAvs`, and Windows Hello Fingerprint services) | WinRM / Local / Offline (Gadget) |
-| `spacewar-apply.ps1` | Applies BCD (`testsigning`, `debug=off`, full 8 cores), boot-disabled subsystems (plus `-EnableAdsp` w/ `WaitForVolStartupAppComplete=0`, `-EnableCdsp`), `HalExtQCWdogTimer` (`VEN_QCOM&DEV_100B`) removal, `qci2c`/`cnghwassist`/`QcTrEE` (plus `-DeferQcTrEE` for 26H2 `specialize`), Wi-Fi (`PILC`/`WPSS`/`SSDD`, preserves `00228`/`00816` or sets `-WlanFwVersion`), `PreventDeviceEncryption=1`, `SleepStudyDisabled=1`, `HibernateEnabled=0`, `HiberbootEnabled=0`, `ConvertibleSlateMode=0`, `EpiSensorRpc\Parameters\AutoAttach=1`, optional `-EnableUsbOtg`, optional `-DisableVirtualButtonKeyboard` (`COL01` + `TouchKeyboardTapInvoke=2`), SAM `PwdLastSet` repair, and guarded Akatsuki Epinephrine first-time bind (`-DryRun` supported) | Offline (Gadget `R:\`+`Y:\`) / Local |
-| `spacewar-doctor.ps1` | Read-only verifier (`PASS / WARN / FAIL`) covering 22H2 & 26H2 reinstall traps (`HalExtQCWdogTimer` guard, `qci2c` absent-OK, ADSP/CDSP, `EpiUfsGuard`, `PreventDeviceEncryption`, `EpiSensorRpc\AutoAttach`, Hibernate, tablet mode, `COL01`) plus online PnP checks (8-core CPU, Epinephrine, FT3680 Touch, Bluetooth, Wi-Fi `00228`/`00816`, USB-C UCSI/URS/xHCI idle-aware, Battery, OSS QUPv3, Windows Hello Fingerprint, and OSS drivers `EpiAudio` / `EpiGlyph` / `EpiSensorRpc` / `EpiSensors` / `EpiHaptics` / `EpiPort` / `EpiFlash` / `EpiCamAvs` / `EpiVenus` / `EpiCdsp` / `EpiNpu` / `EpiGnss` / `EpiNfc` / `EpiIpa` / `EpiMbb`) | Offline / WinRM / Local |
+| `spacewar-backup.ps1` | Exports reinstall-critical registry keys omitted by `dism /Export-Driver` (`QcTrEE`, Wi-Fi `PILC`/`WPSS`/`SSDD`/`WCN6750`) plus BCD, PnP driver list, and service inventory (`manifest.json`). | WinRM / Local / Offline (Gadget) |
+| `spacewar-apply.ps1` | Applies 22H2 & 26H2 BCD settings, watchdog & boot-disable guards, ADSP/CDSP & Wi-Fi firmware config (`00228`/`00816`), UFS/encryption/power policies, optional USB OTG & touch-keyboard fixes, SAM `PwdLastSet` repair, and guarded Akatsuki Epinephrine binding (`-DryRun` supported). | Offline (Gadget `R:\`+`Y:\`) / Local |
+| `spacewar-doctor.ps1` | Read-only preflight and live verifier (`PASS / WARN / FAIL`) checking boot/watchdog guards, UFS & power policies, Wi-Fi/ADSP/CDSP config, and online PnP health across CPU, Akatsuki GPU, buses, touch, wireless, and OSS drivers. | Offline / WinRM / Local |
 
 ## Typical Reinstall Workflow
 
@@ -32,7 +32,7 @@ powershell -ExecutionPolicy Bypass -File spacewar-apply.ps1 `
 powershell -ExecutionPolicy Bypass -File spacewar-doctor.ps1 `
   -OfflineWinRoot R:\ -OfflineEspRoot Y:\
 
-# 4. Boot with `Mu-spacewar.img` (`Mu-Silicium` `main` / `v36 RELEASE`), then verify online
+# 4. Boot with `Mu-spacewar.img` (`Mu-Silicium` `main` / `v38 RELEASE`), then verify online
 powershell -ExecutionPolicy Bypass -File spacewar-doctor.ps1 `
   -ComputerName <PHONE_IP> -CredentialXml "$env:USERPROFILE\phone_cred.xml"
 ```

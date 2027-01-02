@@ -2,17 +2,17 @@
 
 # ツール
 
-## spacewar-kit/（推奨・再インストール＆診断ツール）
+## spacewar-kit/（推奨：再インストール＆事前診断）
 
-Windows 11 22H2 ＆ 26H2 の再インストール時に失われる Wi-Fi（PILC / WPSS / SSDD / `QcTrEE\Parameters` / Nothing 純正 `wpss.mbn` 用 `fwVersion=00228` または `00816`）・`HalExtQCWdogTimer`（`VEN_QCOM&DEV_100B`）ガード・`ConfigFlags`（`-EnableAdsp`/`-EnableCdsp` 対応）・ADSP/CDSP Class サブキー（`Interfaces`/`MANU`/`RPE_RestartingClientList`）・`EpiSensorRpc\Parameters\AutoAttach=1`・`EpiUfsGuard`（`DiskDrive\LowerFilters`）・`PreventDeviceEncryption=1`・`HibernateEnabled=0`・`HiberbootEnabled=0`・`ConvertibleSlateMode=0`・`-EnableUsbOtg`・`-DisableVirtualButtonKeyboard`・`qci2c`（OSS `spacewar-qup` 環境では不在 `PASS`）/`-DeferQcTrEE`・`SleepStudyDisabled`・`PwdLastSet`・Akatsuki Epinephrine・OSS QUPv3（`EpiI2c`/`EpiI2cSpb`/`EpiUart`/`EpiGpi`/`EpiSpi`）・Windows Hello 指紋認証（`SpacewarFpWbdi`/`SpacewarEngineAdapter.dll`/`SpacewarFodOverlay`）・各 OSS ドライバ（`EpiAudio`/`EpiGlyph`/`EpiSensors`/`EpiHaptics`/`EpiPort`/`EpiFlash`/`EpiCamAvs`/`EpiVenus`/`EpiCdsp`/`EpiNpu`/`EpiGnss`/`EpiNfc`/`EpiIpa`/`EpiMbb`/`SpacewarModem`）を一括バックアップ／適用／事前診断する PowerShell ツールキット（端末側の日常操作は **Spacewar Manager** を併用）。[spacewar-kit/README.ja.md](spacewar-kit/README.ja.md) を参照。
+Windows 11 22H2 ＆ 26H2 の再インストール時に必要な起動・Wi-Fi・電源・UFS 保護・各種ドライバ設定を、一括でバックアップ・適用（USB ガジェット経由のオフラインまたは端末ローカル）・事前診断する外部依存なしの PowerShell ツールキットです。日常の端末側管理は **Spacewar Manager** と併用します（詳細は [spacewar-kit/README.ja.md](spacewar-kit/README.ja.md)）。
 
 ## pmos-live/（postmarketOS RAM ライブブート生成・Nix 対応）
 
-U-Boot Fastboot（`fastboot boot`）から UFS 無変更で完全 RAM 起動する **postmarketOS `v26.12`（Phosh GUI）** イメージを生成する Nix flake（`flake.nix`）とビルドスクリプト（`build-pmos-live.sh`）。[pmos-live/README.ja.md](pmos-live/README.ja.md) を参照。
+U-Boot Fastboot（`fastboot boot`）から UFS 無変更で完全 RAM 起動する **postmarketOS `v26.12`（Phosh GUI）** イメージを生成する Nix flake（`flake.nix`）とビルドスクリプト（`build-pmos-live.sh`）です。[pmos-live/README.ja.md](pmos-live/README.ja.md) を参照してください。
 
 ## dscprobe/
 
-**DscProbe** のソース。稼働中セッションでグラフィックスドライバの 表示／DSC 状態を調べるための読み取り専用カーネルプローブ。 [dscprobe/README.ja.md](dscprobe/README.ja.md) を参照。
+**DscProbe** のソースです。稼働中セッションでグラフィックスドライバの表示／DSC 状態を調べる読み取り専用カーネルプローブです。[dscprobe/README.ja.md](dscprobe/README.ja.md) を参照してください。
 
 ## phone/
 
@@ -20,15 +20,14 @@ U-Boot Fastboot（`fastboot boot`）から UFS 無変更で完全 RAM 起動す�
 
 | ファイル | 用途 |
 |---|---|
-| `gpu_now.bat` / `gpu_now.ps1` | GPU デバイスを手動で有効化し、状態を `C:\gpu_now.log` へ 5 分間ポーリング記録する。**後片付けはしない** — テスト後は自分で無効化し、再起動前に `ConfigFlags` が 1 に戻っていることを確認すること（[../STATUS.ja.md](../STATUS.ja.md) 参照）。 |
+| `gpu_now.bat` / `gpu_now.ps1` | 旧 GPU デバイスを手動で有効化し、状態を `C:\gpu_now.log` へ 5 分間ポーリング記録する。**後片付けはしない** — テスト後は自分で無効化し、再起動前に `ConfigFlags` が 1 に戻っていることを確認すること（[../STATUS.ja.md](../STATUS.ja.md) 参照）。 |
 | `kd_on.bat` | カーネルデバッグを有効化（`bcdedit /debug on`）。WinDbg／KDNET セッション用。 |
-| `kd_off.bat` | カーネルデバッグを無効化（既定）。オンのままホストが居ないと、ブートが KD トランスポート待ちで止まる。 |
-
+| `kd_off.bat` | カーネルデバッグを無効化（既定）。オンのままホストがいないと、ブートが KD トランスポート待ちで止まる。 |
 
 ## 採取の流れと後片付け
 
-GPU 有効化前に[既知の問題](../docs/known-issues.ja.md)を読む。BAT は昇格して電話ルートの PowerShell を呼ぶ前提なので、gpu_now の2ファイルを一緒に配置する。10秒間隔30回の状態記録を行うが、MMIO 採取や DscProbe の代わりにはならない。通常ドライバが表示を給電・クロック有効にしている間に、プローブを別に実行する。
+旧 GPU を有効化する前に[既知の問題](../docs/known-issues.ja.md)を確認してください。`gpu_now` の 2 ファイルを `C:\` 直下に揃えて置くと、BAT ラッパーが管理者昇格で PowerShell スクリプトを起動し、10 秒間隔で 30 回の状態記録を行います。MMIO 採取や `DscProbe` の代替にはならないため、プローブは表示ドライバが MDSS に給電・クロック供給している状態で別途実行してください。
 
-採取後は graphics を無効化し、ConfigFlags を照会して再起動前に1を確認する。後片付け前に凍結したら、ガジェットモードから電話の SYSTEM ハイブをオフラインで確認・修復する。読み取り専用でもプロセッサ間ランデブーは防げず、5分間のログは安定性認証ではない。
+採取後は旧グラフィックスインスタンスを無効化し、再起動前に `ConfigFlags=1` を確認してください。後片付け前にフリーズした場合は、USB ガジェットモードから `SYSTEM` ハイブをオフラインで修復します。
 
-ログ、署名 SYS、中間成果物、証明書はリポジトリ外に置く。所有者識別情報を除かずに生ログを投稿しない。カーネルデバッグスクリプトは電話の BCD を変更するが、デバッガ接続の作成・設定はしない。
+ログ、署名済み `.sys`、ビルド中間生成物、証明書はリポジトリ外に保管し、診断出力を共有する際は端末・所有者識別情報を必ず除去してください。
