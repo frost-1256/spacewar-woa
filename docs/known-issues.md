@@ -2,7 +2,7 @@ English | [日本語](known-issues.ja.md)
 
 # Known Issues, Safety Caveats & Recovery
 
-Applies to the **2026-12-30** `spacewar` / Windows 11 22H2 baseline (`Mu-Silicium` `main` + DSDT `v36`).
+Applies to the **2027-01-02** `spacewar` / Windows 11 **22H2 & 26H2 (`26300.10253`)** baseline (`Mu-Silicium` `v38` + DSDT `v36`).
 
 ---
 
@@ -25,7 +25,12 @@ Applies to the **2026-12-30** `spacewar` / Windows 11 22H2 baseline (`Mu-Siliciu
 - Plugging in a USB-PD charger or firing the rear LED flash while 5 W reverse wireless charging (`WLS_BOOST_EN=1`) is active can trip an instant PM8350B hardware power-off (`Event 41`, no BSOD).
 - Always turn Battery Share OFF before plugging in a charger; `EpiPort v1.0.0.8` ↔ `EpiFlash v1.0.0.3` and `Spacewar Manager` enforce mutual kernel/UI interlocks.
 
-### 5. Servicing & Driver Update Rules
+### 5. Servicing & Driver Update Rules (22H2 & 26H2)
+- **Never stage `HalExtQCWdogTimer7325.inf` (`HALs\WatchDog`) offline (`PROVEN`, `BugCheck 0x124 / Param1=0x11`):** Staging `HalExtQCWdogTimer7325.inf` from the Kodiak pack via `dism /Add-Driver` registers `SYSTEM\ControlSet001\Control\OSExtensionDatabase\VEN_QCOM&DEV_100B`, matching `Kodiak/CSRT.aml` (`0x17C10000`) so `winload.efi` loads `HalExtQCWdogTimer.dll`. During early `HalInitSystem`, `HalExtQCWdogTimer.dll+0x1140` executes `str wzr, [x9]` to physical `0x17C10008` (`APSS_WDOG_CTL`), which hits Nothing Phone (1)'s TZ/XPU firewall and triggers a Synchronous External Abort (`DFSC=0x10`) → pre-display silent `WHEA_UNCORRECTABLE_ERROR` (`0x124`, `Param1=0x11` `WheaErrSrcTypeSea`).
+  - **Prevention / recovery:** Exclude `HALs\WatchDog` before `dism /Add-Driver`. If already staged, delete `ControlSet001\Control\OSExtensionDatabase\VEN_QCOM&DEV_100B` from the offline `SYSTEM` hive (`spacewar`'s DSDT does not declare `QCOM0A04`, so PnP will not recreate it; `spacewar-apply.ps1` removes it automatically).
+- **26H2 `QcTrEE.inf` `specialize` overwrite (~10 s spinning-dots freeze + PMIC `PS_HOLD` power drop, `PROVEN`):** On a clean 26H2 install, first-boot `specialize` re-applies `QcTrEE.inf` and overwrites offline `QcTrEE\Parameters` back to `FSListener=1`, `QseeLogBuffer=1`, and 5 forbidden `SecureServices`. Keep `QcTrEE` `Start=4` through `specialize` (`spacewar-apply.ps1 -DeferQcTrEE`), then re-apply safe `QcTrEE\Parameters` (`FSListener=0`, `QseeLogBuffer=0`, `RegisterShmBridge=1`, exact 3 `SecureServices`) and `Start=3` post-specialize.
+- **WPSS `Code 43` (`0xC000009E`) & missing WCN6750 from generic Kodiak `00816` firmware (`PROVEN`):** Generic Kodiak `qcwlan7325` (`WlanFWVer=00816`, generic `wpss.mbn`/`bdwlan.elf`/`regdb.bin`) outranks Nothing Phone (1)'s `WlanFWVer=00228` OEM-signed `wpss.mbn` package and fails TZ/PIL verification. Delete any generic `qcwlan7325` package and bind the `sarv2-allow`-patched `spacewar` `00228` package.
+- **ADSP/CDSP `Code 43` (`CM_PROB_FAILED_POST_START`) & missing auto-rotation on 26H2 (`PROVEN`):** If `qcsubsys_ext_{adsp,cdsp}7325.inf` are staged while `QCOM0A1B`/`QCOM0AB0` are disabled (`ConfigFlags=1`), their Class subkeys miss `Interfaces`, `MANU` (ADSP), and `RPE_RestartingClientList`. Also ensure `QCOM0A1B` `WaitForVolStartupAppComplete=0`, `C:\Windows\System32\drivers\spacewar\{spacewar_adsp.mbn,spacewar_cdsp.mbn,battmgr.jsn}`, and `Services\EpiSensorRpc\Parameters\AutoAttach=1` (required for accelerometer / auto-rotation / light sensor).
 - **Live `Epinephrine` update (`BugCheck 0x10E`):** Running `devcon update` against an active `Epinephrine` display driver while DWM is running can trigger `VIDEO_MEMORY_MANAGEMENT_INTERNAL` (`0x10E`). Stage the new package in DriverStore, update references (or apply offline), and reboot cleanly.
 - **Protected DriverStore files:** Replace offline via USB gadget mode only (phone Windows stopped). Keep `bcdedit /debug off` outside active WinDbg sessions.
 - **Unclocked MMIO / `GCC VOTE2`:** Never read/write unclocked LPASS/QUP registers or write `GCC` `VOTE2` (`0x00152008`, owned by `qcpep7325` under a private lock) — triggers `WHEA_UNCORRECTABLE_ERROR` (`0x124`).

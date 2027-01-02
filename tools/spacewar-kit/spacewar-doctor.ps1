@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Read-only health & preflight verifier for Nothing Phone (1) (spacewar / SM7325) WoA + OSS drivers.
-# Checks reinstall traps (BCD, boot-disabled subsystems, ADSP, qci2c/cnghwassist, QcTrEE,
-# PILC/WPSS Wi-Fi chain, WCN6750 fwVersion=00816, SleepStudyDisabled, HibernateEnabled,
-# ConvertibleSlateMode, SAM PwdLastSet) plus live PnP checks (Epinephrine, Touch, Audio,
-# Glyph, Sensors, Haptics, Flash LED, Cameras, OSS QUPv3 spacewar-qup, Windows Hello
+# Checks reinstall traps (BCD, HalExtQCWdogTimer, boot-disabled subsystems, ADSP/CDSP,
+# qci2c/cnghwassist, QcTrEE, PILC/WPSS Wi-Fi chain, WCN6750 fwVersion 00228/00816,
+# EpiUfsGuard, PreventDeviceEncryption, SleepStudyDisabled, HibernateEnabled,
+# ConvertibleSlateMode, EpiSensorRpc AutoAttach, SAM PwdLastSet) plus live PnP checks
+# (Epinephrine, Touch, Audio, Glyph, Sensors, Haptics, Flash LED, Cameras, Venus VPU,
+# CDSP/NPU, GNSS, NFC, Cellular Modem, OSS QUPv3 spacewar-qup, Windows Hello
 # Fingerprint spacewar-fingerprint, USB-C UCSI/URS, Battery, Bluetooth, Wi-Fi).
 #
 # Usage (online via WinRM):
@@ -59,7 +61,6 @@ $checkCore = {
     $mustDisable = @(
         @{ Id = 'ACPI\QCOM0A1C'; Name = 'AMSS (QCOM0A1C)' },
         @{ Id = 'ACPI\QCOM0A1E'; Name = 'QSM (QCOM0A1E)' },
-        @{ Id = 'ACPI\QCOM0AB0'; Name = 'CDSP (QCOM0AB0)' },
         @{ Id = 'ACPI\VEN_QCOM&DEV_0A36&SUBSYS_IDP07325&REV_0118'; Name = 'Legacy qcdxkm GPU0 (QCOM0A36)' }
     )
     foreach ($d in $mustDisable) {
@@ -100,6 +101,35 @@ $checkCore = {
         } else {
             Add-Check 'ADSP (QCOM0A1B)' 'WARN' 'ConfigFlags=0 (OK only on DSDT v35+ with spacewar_adsp.mbn; keep 1 on DSDT <= v34b)'
         }
+    }
+
+    # 2c. CDSP (QCOM0AB0): disabled unless stock spacewar_cdsp.mbn + EpiCdsp/EpiNpu are staged
+    $cdspBase = "$SysPrefix\Enum\ACPI\QCOM0AB0"
+    if (-not (Test-Path $cdspBase)) {
+        Add-Check 'CDSP (QCOM0AB0)' 'WARN' 'Instance key absent yet'
+    } else {
+        $cdspInst = Get-ChildItem $cdspBase -ErrorAction SilentlyContinue | Select-Object -First 1
+        $cdspCf = if ($cdspInst) { (Get-ItemProperty $cdspInst.PSPath -Name ConfigFlags -ErrorAction SilentlyContinue).ConfigFlags } else { $null }
+        if ($cdspCf -band 1) {
+            Add-Check 'CDSP (QCOM0AB0)' 'PASS' 'ConfigFlags=1 (boot-disabled; enable when spacewar_cdsp.mbn + EpiCdsp are staged)'
+        } elseif ($IsOnline) {
+            $cdspPnp = Get-PnpDevice | Where-Object { $_.InstanceId -like 'ACPI\QCOM0AB0\*' } | Select-Object -First 1
+            if ($cdspPnp -and $cdspPnp.Status -eq 'OK') {
+                Add-Check 'CDSP (QCOM0AB0)' 'PASS' "ConfigFlags=0, Status=OK ($($cdspPnp.FriendlyName))"
+            } else {
+                Add-Check 'CDSP (QCOM0AB0)' 'FAIL' ("ConfigFlags=0, PnP Status=" + $(if ($cdspPnp) { $cdspPnp.Status } else { 'missing' }))
+            }
+        } else {
+            Add-Check 'CDSP (QCOM0AB0)' 'WARN' 'ConfigFlags=0 (OK only when spacewar_cdsp.mbn + CDSP Class Interfaces are staged)'
+        }
+    }
+
+    # 2d. HalExtQCWdogTimer guard (CSRT VEN_QCOM&DEV_100B causes pre-display SEA BugCheck 0x124/0x11)
+    $wdogExt = "$SysPrefix\Control\OSExtensionDatabase\VEN_QCOM&DEV_100B"
+    if (Test-Path $wdogExt) {
+        Add-Check 'HalExtQCWdogTimer guard' 'FAIL' 'OSExtensionDatabase\VEN_QCOM&DEV_100B present (causes BugCheck 0x124/0x11 SEA on APSS_WDOG_CTL)'
+    } else {
+        Add-Check 'HalExtQCWdogTimer guard' 'PASS' 'VEN_QCOM&DEV_100B absent'
     }
 
     # 3. Critical service Start values
@@ -171,7 +201,7 @@ $checkCore = {
         Add-Check 'Wi-Fi WPSS (QCOM0AE2)' 'FAIL' 'ACPI\QCOM0AE2 instance key missing (restore wpss_qcom0ae2.reg)'
     }
 
-    # 6. WLAN Net class fwVersion=00816 & GlobalDebugLogOutput
+    # 6. WLAN Net class fwVersion (00228 stock spacewar wpss.mbn OR 00816 Kodiak) & GlobalDebugLogOutput
     $netClass = "$SysPrefix\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}"
     $wlanSub = Get-ChildItem $netClass -ErrorAction SilentlyContinue | Where-Object {
         $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
@@ -179,17 +209,34 @@ $checkCore = {
     } | Select-Object -First 1
     if ($wlanSub) {
         $wp = Get-ItemProperty $wlanSub.PSPath
-        if ($wp.fwVersion -eq '00816') {
+        if ($wp.fwVersion -in @('00228', '00816')) {
             $dbgNote = if ($wp.GlobalDebugLogOutput -eq 1) { ' (WARN: GlobalDebugLogOutput=1 slows WLAN)' } else { '' }
-            Add-Check 'WLAN fwVersion' 'PASS' ("$($wlanSub.PSChildName): fwVersion=00816$dbgNote")
+            Add-Check 'WLAN fwVersion' 'PASS' ("$($wlanSub.PSChildName): fwVersion=$($wp.fwVersion)$dbgNote")
         } else {
-            Add-Check 'WLAN fwVersion' 'FAIL' ("$($wlanSub.PSChildName): fwVersion=$($wp.fwVersion), expected 00816")
+            Add-Check 'WLAN fwVersion' 'FAIL' ("$($wlanSub.PSChildName): fwVersion=$($wp.fwVersion), expected 00228 (spacewar wpss.mbn) or 00816")
         }
     } else {
-        Add-Check 'WLAN fwVersion' 'WARN' 'WCN6750 Net class entry not created yet (check INF WlanFWVer=00816)'
+        Add-Check 'WLAN fwVersion' 'WARN' 'WCN6750 Net class entry not created yet (use spacewar wpss.mbn + WlanFWVer=00228)'
     }
 
-    # 7. Power & Tablet mode settings
+    # 7. Power, BitLocker, UFS 3-layer guard & Tablet mode settings
+    $diskClass = "$SysPrefix\Control\Class\{4d36e967-e325-11ce-bfc1-08002be10318}"
+    $diskLf = (Get-ItemProperty $diskClass -Name LowerFilters -ErrorAction SilentlyContinue).LowerFilters
+    if ($diskLf -and ($diskLf -contains 'EpiUfsGuard')) {
+        Add-Check 'UFS Guard (EpiUfsGuard)' 'PASS' ("DiskDrive LowerFilters=" + ($diskLf -join ','))
+    } else {
+        Add-Check 'UFS Guard (EpiUfsGuard)' 'WARN' 'EpiUfsGuard not in DiskDrive LowerFilters (recommended for LUN 1-5 & UNMAP protection)'
+    }
+
+    $bde = (Get-ItemProperty "$SysPrefix\Control\BitLocker" -Name PreventDeviceEncryption -ErrorAction SilentlyContinue).PreventDeviceEncryption
+    if ($bde -eq 1) { Add-Check 'BitLocker PreventEnc' 'PASS' 'PreventDeviceEncryption=1' }
+    else { Add-Check 'BitLocker PreventEnc' 'WARN' "PreventDeviceEncryption=$bde (1 recommended on 26H2 to prevent automatic BitLocker)" }
+
+    if (Test-Path "$SysPrefix\Services\EpiSensorRpc") {
+        $autoAtt = (Get-ItemProperty "$SysPrefix\Services\EpiSensorRpc\Parameters" -Name AutoAttach -ErrorAction SilentlyContinue).AutoAttach
+        if ($autoAtt -eq 1) { Add-Check 'EpiSensorRpc AutoAttach' 'PASS' 'AutoAttach=1 (ADSP sensors / auto-rotation enabled)' }
+        else { Add-Check 'EpiSensorRpc AutoAttach' 'WARN' "AutoAttach=$autoAtt (set to 1 for accelerometer & auto-rotation)" }
+    }
     $ss = (Get-ItemProperty "$SysPrefix\Control\Power" -Name SleepStudyDisabled -ErrorAction SilentlyContinue).SleepStudyDisabled
     if ($ss -eq 1) { Add-Check 'SleepStudyDisabled' 'PASS' 'SleepStudyDisabled=1 (avoids 0xA0/0x605)' }
     else { Add-Check 'SleepStudyDisabled' 'FAIL' "SleepStudyDisabled=$ss, expected 1" }
@@ -360,7 +407,7 @@ $checkCore = {
             Add-Check 'Fingerprint (SpacewarFpWbdi)' 'WARN' 'Not installed (optional OSS driver)'
         }
 
-        # Optional independent OSS drivers (EpiAudio, EpiGlyph, EpiSensorRpc, EpiSensors, EpiHaptics, EpiPmicGlink, EpiPort, EpiFlash, EpiCamAvs)
+        # Optional independent OSS drivers (EpiAudio, EpiGlyph, EpiSensorRpc, EpiSensors, EpiHaptics, EpiPmicGlink, EpiPort, EpiFlash, EpiCamAvs, EpiVenus, EpiCdsp, EpiNpu, EpiGnss, EpiNfc, EpiIpa, EpiMbb)
         foreach ($oss in @(
             @{ Label = 'Audio (EpiAudio)';         Test = { param($d) $d.Service -eq 'EpiAudio' -or $d.InstanceId -like 'ROOT\EPIAUDIO*' } },
             @{ Label = 'Glyph (EpiGlyph)';         Test = { param($d) $d.Service -eq 'EpiGlyph' -or $d.FriendlyName -like '*EpiGlyph*' } },
@@ -370,7 +417,14 @@ $checkCore = {
             @{ Label = 'PMIC GLINK (QCOM0A8E)';    Test = { param($d) $d.InstanceId -like 'ACPI\QCOM0A8E*' } },
             @{ Label = 'USB-C/Power (EpiPort)';    Test = { param($d) $d.Service -eq 'EpiPort' } },
             @{ Label = 'Flash LED (EpiFlash)';     Test = { param($d) $d.Service -eq 'EpiFlash' } },
-            @{ Label = 'Cameras (EpiCamAvs)';      Test = { param($d) $d.Service -eq 'EpiCamAvs' } }
+            @{ Label = 'Cameras (EpiCamAvs)';      Test = { param($d) $d.Service -eq 'EpiCamAvs' } },
+            @{ Label = 'Video VPU (EpiVenus)';     Test = { param($d) $d.Service -eq 'EpiVenus' } },
+            @{ Label = 'CDSP (EpiCdsp)';           Test = { param($d) $d.Service -eq 'EpiCdsp' } },
+            @{ Label = 'NPU (EpiNpu)';             Test = { param($d) $d.Service -eq 'EpiNpu' } },
+            @{ Label = 'GNSS (EpiGnss)';           Test = { param($d) $d.InstanceId -like 'ACPI\QCOM0A6C*' } },
+            @{ Label = 'NFC (EpiNfc)';             Test = { param($d) $d.InstanceId -like 'ACPI\NXP1001*' } },
+            @{ Label = 'Modem IPA (EpiIpa)';       Test = { param($d) $d.Service -eq 'EpiIpa' } },
+            @{ Label = 'Modem MBB (EpiMbb)';       Test = { param($d) $d.Service -eq 'EpiMbb' } }
         )) {
             $found = $allPnp | Where-Object { & $oss.Test $_ } | Select-Object -First 1
             if ($found -and $found.Status -eq 'OK') {

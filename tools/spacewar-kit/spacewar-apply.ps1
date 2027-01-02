@@ -2,13 +2,13 @@
 # Apply the verified Nothing Phone (1) (spacewar / SM7325) WoA + Akatsuki baseline settings
 # offline (Gadget mode R:\ + Y:\) or online (local / WinRM), solving all known reinstall traps:
 #   1. BCD: testsigning=Yes, nointegritychecks=Yes, debug=No, removes legacy numproc cap
-#   2. Boot-disabled subsystems: ConfigFlags=1 on AMSS, QSM, CDSP, legacy QCOM0A36 (and ADSP unless -EnableAdsp)
-#   3. Services: qci2c Start=4 (when present; absent with OSS spacewar-qup), cnghwassist Start=4, QcTrEE Start=3
-#   4. QcTrEE\Parameters: FSListener=0, QseeLogBuffer=0, exact 3 working SecureServices
+#   2. Boot-disabled subsystems: ConfigFlags=1 on AMSS, QSM, legacy QCOM0A36 (plus ADSP unless -EnableAdsp, CDSP unless -EnableCdsp)
+#   3. Services & HAL guard: qci2c Start=4 (when present; absent with OSS spacewar-qup), cnghwassist Start=4, QcTrEE Start=3 (or 4 during 26H2 specialize via -DeferQcTrEE), removes HalExtQCWdogTimer OSExtensionDatabase entry
+#   4. QcTrEE\Parameters: FSListener=0, QseeLogBuffer=0, RegisterShmBridge=1, exact 3 working SecureServices
 #   5. Wi-Fi PILC (QCOM06E0) & WPSS (QCOM0AE2) & SSDD (QCOM0A20) hardware keys from backup dir
-#   6. WCN6750 Net class fwVersion=00816 & GlobalDebugLogOutput=0
-#   7. Power & Tablet: SleepStudyDisabled=1 (avoids 0xA0/0x605), HibernateEnabled=0 (avoids S4 0x124), ConvertibleSlateMode=0
-#   8. Optional: -EnableAdsp (DSDT v35+), -EnableUsbOtg (URS Host), -DisableVirtualButtonKeyboard (COL01 touch-keyboard fix)
+#   6. WCN6750 Net class: GlobalDebugLogOutput=0 (preserves existing 00228/00816 fwVersion unless -WlanFwVersion is specified)
+#   7. Power, UFS & Tablet: SleepStudyDisabled=1, HibernateEnabled=0, HiberbootEnabled=0, PreventDeviceEncryption=1, DisableDeleteNotify=1, ConvertibleSlateMode=0, EpiSensorRpc AutoAttach=1
+#   8. Optional: -EnableAdsp (DSDT v35+ + WaitForVolStartupAppComplete=0), -EnableCdsp, -EnableUsbOtg (URS Host), -DisableVirtualButtonKeyboard (COL01 touch-keyboard fix)
 #   9. Optional SAM PwdLastSet fix (prevents WinRM / AutoAdminLogon 0xC0000071)
 #  10. Optional public test cert import + Akatsuki Epinephrine first-time forced bind (online)
 #
@@ -26,6 +26,9 @@ param(
     [string]$EpinephrineInf,
     [switch]$ForceLiveEpinephrineUpdate,
     [switch]$EnableAdsp,
+    [switch]$EnableCdsp,
+    [switch]$DeferQcTrEE,
+    [string]$WlanFwVersion,
     [switch]$EnableUsbOtg,
     [switch]$DisableVirtualButtonKeyboard,
     [switch]$FixPwdLastSet,
@@ -131,9 +134,12 @@ function Apply-SystemHiveBaseline {
     }
 
     # 3. Enforce QcTrEE safe baseline even without a backup file
+    #    (On Windows 11 26H2 first-boot specialize, QcTrEE.inf overwrites these keys back to FSListener=1 /
+    #    QseeLogBuffer=1 / 5 extra SecureServices; pass -DeferQcTrEE offline before first boot, then re-run post-OOBE.)
     $qtPath = "$PsSysPrefix\Services\QcTrEE\Parameters"
     Set-RegDwordSafe $qtPath 'FSListener' 0
     Set-RegDwordSafe $qtPath 'QseeLogBuffer' 0
+    Set-RegDwordSafe $qtPath 'RegisterShmBridge' 1
     $secKeep = @('{16A1AB50-7413-4875-893D-2E5AA0B79888}', '{AE865C08-4A07-404D-BE51-D9A0465E23E5}', '{EB3C7242-1B1A-4D51-AB55-F268F018F860}')
     $secDir = "$qtPath\SecureServices"
     if (Test-Path $secDir) {
@@ -143,11 +149,19 @@ function Apply-SystemHiveBaseline {
         }
     }
 
+    # 3b. Guard against HalExtQCWdogTimer7325 (CSRT VEN_QCOM&DEV_100B -> APSS_WDOG_CTL SEA BugCheck 0x124/0x11)
+    $wdogExt = "$PsSysPrefix\Control\OSExtensionDatabase\VEN_QCOM&DEV_100B"
+    if (Test-Path $wdogExt) {
+        Step-Log "Removing unsafe HalExtQCWdogTimer OSExtensionDatabase entry: $wdogExt"
+        if (-not $DryRun) {
+            Remove-Item -Path $wdogExt -Recurse -Force
+        }
+    }
+
     # 4. Boot-disable known crash/unused subsystems (ConfigFlags = 1)
     $disableList = @(
         'Enum\ACPI\QCOM0A1C\2&daba3ff&0',
         'Enum\ACPI\QCOM0A1E\2&daba3ff&0',
-        'Enum\ACPI\QCOM0AB0\2&daba3ff&0',
         'Enum\ACPI\VEN_QCOM&DEV_0A36&SUBSYS_IDP07325&REV_0118\0'
     )
     if ($EnableAdsp) {
@@ -155,10 +169,21 @@ function Apply-SystemHiveBaseline {
         if (Test-Path $adspBase) {
             Get-ChildItem $adspBase -ErrorAction SilentlyContinue | ForEach-Object {
                 Clear-ConfigFlagsDisableBit $_.PSPath
+                Set-RegDwordSafe "$($_.PSPath)\Device Parameters" 'WaitForVolStartupAppComplete' 0
             }
         }
     } else {
         $disableList = @('Enum\ACPI\QCOM0A1B\2&daba3ff&0') + $disableList
+    }
+    if ($EnableCdsp) {
+        $cdspBase = "$PsSysPrefix\Enum\ACPI\QCOM0AB0"
+        if (Test-Path $cdspBase) {
+            Get-ChildItem $cdspBase -ErrorAction SilentlyContinue | ForEach-Object {
+                Clear-ConfigFlagsDisableBit $_.PSPath
+            }
+        }
+    } else {
+        $disableList += 'Enum\ACPI\QCOM0AB0\2&daba3ff&0'
     }
     foreach ($rel in $disableList) {
         Set-ConfigFlagsDisableBit "$PsSysPrefix\$rel"
@@ -167,28 +192,36 @@ function Apply-SystemHiveBaseline {
     # 5. Services
     if (Test-Path "$PsSysPrefix\Services\qci2c")       { Set-RegDwordSafe "$PsSysPrefix\Services\qci2c" 'Start' 4 }
     if (Test-Path "$PsSysPrefix\Services\cnghwassist") { Set-RegDwordSafe "$PsSysPrefix\Services\cnghwassist" 'Start' 4 }
-    if (Test-Path "$PsSysPrefix\Services\QcTrEE")      { Set-RegDwordSafe "$PsSysPrefix\Services\QcTrEE" 'Start' 3 }
+    if (Test-Path "$PsSysPrefix\Services\QcTrEE") {
+        $qtStart = if ($DeferQcTrEE) { 4 } else { 3 }
+        Set-RegDwordSafe "$PsSysPrefix\Services\QcTrEE" 'Start' $qtStart
+    }
+    if (Test-Path "$PsSysPrefix\Services\EpiSensorRpc") {
+        Set-RegDwordSafe "$PsSysPrefix\Services\EpiSensorRpc\Parameters" 'AutoAttach' 1
+    }
 
-    # 6. WLAN Net class fwVersion=00816 & GlobalDebugLogOutput=0
+    # 6. WLAN Net class GlobalDebugLogOutput=0 (preserve working 00228/00816 fwVersion unless -WlanFwVersion specified)
     $netClass = "$PsSysPrefix\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}"
     if (Test-Path $netClass) {
         Get-ChildItem $netClass -ErrorAction SilentlyContinue | ForEach-Object {
             $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
             if ($p -and ($p.DriverDesc -match 'Qualcomm|WCN6750|FastConnect' -or $p.fwVersion)) {
-                Step-Log "WLAN $($_.PSChildName): fwVersion=00816, GlobalDebugLogOutput=0"
+                $targetFw = if ($WlanFwVersion) { $WlanFwVersion } elseif ($p.fwVersion -in @('00228', '00816')) { $p.fwVersion } else { '00228' }
+                Step-Log "WLAN $($_.PSChildName): fwVersion=$targetFw, GlobalDebugLogOutput=0"
                 if (-not $DryRun) {
-                    Set-ItemProperty $_.PSPath -Name fwVersion -Value '00816' -Type String
+                    Set-ItemProperty $_.PSPath -Name fwVersion -Value $targetFw -Type String
                     Set-ItemProperty $_.PSPath -Name GlobalDebugLogOutput -Value 0 -Type DWord
                 }
             }
         }
     }
 
-    # 7. Power, UFS UNMAP & Tablet mode: SleepStudyDisabled=1, HibernateEnabled=0, HiberbootEnabled=0,
-    #    DisableDeleteNotify=1 (stops OS SCSI UNMAP/TRIM), ConvertibleSlateMode=0
+    # 7. Power, BitLocker, UFS UNMAP & Tablet mode: SleepStudyDisabled=1, HibernateEnabled=0, HiberbootEnabled=0,
+    #    PreventDeviceEncryption=1, DisableDeleteNotify=1 (stops OS SCSI UNMAP/TRIM), ConvertibleSlateMode=0
     Set-RegDwordSafe "$PsSysPrefix\Control\Power" 'SleepStudyDisabled' 1
     Set-RegDwordSafe "$PsSysPrefix\Control\Power" 'HibernateEnabled' 0
     Set-RegDwordSafe "$PsSysPrefix\Control\Session Manager\Power" 'HiberbootEnabled' 0
+    Set-RegDwordSafe "$PsSysPrefix\Control\BitLocker" 'PreventDeviceEncryption' 1
     Set-RegDwordSafe "$PsSysPrefix\Control\FileSystem" 'DisableDeleteNotify' 1
     Set-RegDwordSafe "$PsSysPrefix\Control\FileSystem" 'NtfsDisableDeleteNotify' 1
     Set-RegDwordSafe "$PsSysPrefix\Control\FileSystem" 'RefsDisableDeleteNotify' 1
@@ -288,6 +321,8 @@ if (-not $DryRun) {
 
 if ($DisableVirtualButtonKeyboard) {
     Set-RegDwordSafe 'HKCU:\Software\Microsoft\TabletTip\1.7' 'EnableDesktopModeAutoInvoke' 1
+    Set-RegDwordSafe 'HKCU:\Software\Microsoft\TabletTip\1.7' 'DisableNewKeyboardExperience' 0
+    Set-RegDwordSafe 'HKCU:\Software\Microsoft\TabletTip\1.7' 'TouchKeyboardTapInvoke' 2
 }
 
 if ($TestCertCer) {

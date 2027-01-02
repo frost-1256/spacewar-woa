@@ -2,7 +2,7 @@
 
 # 既知の不具合・安全上の注意点と復旧手順
 
-**2026-12-30** 時点の `spacewar` / Windows 11 22H2 ベースライン（`Mu-Silicium` `main` ＋ DSDT `v36`）に適用されます。
+**2027-01-02** 時点の `spacewar` / Windows 11 **22H2 ＆ 26H2（`26300.10253`）** ベースライン（`Mu-Silicium` `v38` ＋ DSDT `v36`）に適用されます。
 
 ---
 
@@ -25,7 +25,12 @@
 - 5 W 逆無線充電（`WLS_BOOST_EN=1`）稼働中に USB-PD 充電器を挿したり背面 LED フラッシュを点灯すると、PM8350B が即座にハードウェア電源断（`Event 41`・BSOD なし）を起こしうる。
 - 充電器を挿す前に必ずバッテリーシェアを OFF にすること（`EpiPort v1.0.0.8` ⇔ `EpiFlash v1.0.0.3` と `Spacewar Manager` でもカーネル／UI 相互ロックを実施）。
 
-### 5. 保守・ドライバ更新時の安全規則
+### 5. 保守・ドライバ更新時の安全規則（22H2 ＆ 26H2）
+- **`HalExtQCWdogTimer7325.inf`（`HALs\WatchDog`）は絶対にオフライン注入しない（`PROVEN`、`BugCheck 0x124 / Param1=0x11`）：** Kodiak パックの `HalExtQCWdogTimer7325.inf` を `dism /Add-Driver` で導入すると、`SYSTEM\ControlSet001\Control\OSExtensionDatabase\VEN_QCOM&DEV_100B` が登録され、`Kodiak/CSRT.aml`（`0x17C10000`）に一致して `winload.efi` が `HalExtQCWdogTimer.dll` をロードする。起動直後の `HalInitSystem` で `HalExtQCWdogTimer.dll+0x1140` が `APSS_WDOG_CTL`（物理 `0x17C10008`）へ `0` を書き込んだ瞬間、Nothing Phone (1) の TZ/XPU 保護により同期外部アボート（SEA、`DFSC=0x10`）→ 画面初期化前の無表示 `WHEA_UNCORRECTABLE_ERROR`（`0x124`, `Param1=0x11` `WheaErrSrcTypeSea`）で停止する。
+  - **予防・復旧：** オフライン注入前に `HALs\WatchDog` を除外する。すでに注入した場合はオフライン `SYSTEM` ハイブから `ControlSet001\Control\OSExtensionDatabase\VEN_QCOM&DEV_100B` を削除する（`spacewar` の `DSDT` には `QCOM0A04` が無いため再生成されない；`spacewar-apply.ps1` でも自動削除）。
+- **26H2 `QcTrEE.inf` の `specialize` 上書き（約 10 秒スピン停止→PMIC `PS_HOLD` 電源断、`PROVEN`）：** 26H2 クリーン導入時の初回 `specialize` が `QcTrEE.inf` を再適用し、オフライン設定した `QcTrEE\Parameters` を `FSListener=1`・`QseeLogBuffer=1`・禁止 `SecureServices` 5 種へ戻してしまう。初回起動前は `spacewar-apply.ps1 -DeferQcTrEE` で `QcTrEE Start=4` のまま `specialize` を通過させ、通過後に安全な `QcTrEE\Parameters`（`FSListener=0`, `QseeLogBuffer=0`, `RegisterShmBridge=1`, 必須 3 種のみ）と `Start=3` を再適用する。
+- **汎用 Kodiak `00816` ファームウェア混入による WPSS `Code 43`（`0xC000009E`）＆ WCN6750 消失（`PROVEN`）：** 汎用 Kodiak `qcwlan7325`（`WlanFWVer=00816`・汎用 `wpss.mbn`/`bdwlan.elf`/`regdb.bin`）は Nothing Phone (1) 純正 `WlanFWVer=00228` パッケージにランク勝ちし、TZ/PIL 署名検証に失敗する。汎用 `qcwlan7325` パッケージを削除し、`sarv2-allow` パッチ済みの `spacewar` `00228` パッケージをバインドする。
+- **26H2 での ADSP/CDSP `Code 43`（`CM_PROB_FAILED_POST_START`）＆自動回転しない症状（`PROVEN`）：** `QCOM0A1B`/`QCOM0AB0` が無効（`ConfigFlags=1`）な状態で `qcsubsys_ext_{adsp,cdsp}7325.inf` を導入すると、クラスキーの `Interfaces`・`MANU`（ADSP）・`RPE_RestartingClientList` が欠落する。あわせて `QCOM0A1B` の `WaitForVolStartupAppComplete=0`、`C:\Windows\System32\drivers\spacewar\{spacewar_adsp.mbn,spacewar_cdsp.mbn,battmgr.jsn}`、および `Services\EpiSensorRpc\Parameters\AutoAttach=1`（加速度・自動回転・照度に必須）を設定する。
 - **稼働中 `Epinephrine` のライブ更新（`BugCheck 0x10E`）：** DWM 稼働中に現役の表示ドライバへ `devcon update` をかけると `VIDEO_MEMORY_MANAGEMENT_INTERNAL`（`0x10E`）になりうる。新パッケージを DriverStore へ配置し、参照切替またはオフライン適用後に再起動すること。
 - **DriverStore 保護ファイル：** 電話側 Windows を停止した USB ガジェットモードでオフライン置換する。通常運用時は `bcdedit /debug off` を維持。
 - **未給電 MMIO / `GCC VOTE2`：** 未給電の LPASS/QUP レジスタへのアクセスや `GCC` `VOTE2`（`0x00152008`、`qcpep7325` が排他管理）への書き込みは `WHEA_UNCORRECTABLE_ERROR`（`0x124`）になるため禁止。
