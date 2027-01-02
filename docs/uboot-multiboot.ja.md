@@ -2,14 +2,14 @@
 
 # Das U-Boot による単体マルチブート（実機検証・常駐済み）
 
-**ステータス：実機検証・常駐完了（2026-12-27）** — Nothing Phone (1)（`spacewar` / SM7325）の `boot_<slot>` にメインライン **Das U-Boot**（`qcom_defconfig` / `mach-snapdragon`）を常駐させ、PC なしで **Android（LineageOS 24.0）** と **Windows 11 ARM64** の単体デュアルブートを確認済みです。
+**ステータス：実機検証・常駐完了（2027-01-02）** — Nothing Phone (1)（`spacewar` / SM7325）の `boot_<slot>` にメインライン **Das U-Boot**（`qcom_defconfig` / `mach-snapdragon`）を常駐させ、PC なしで **Android（LineageOS 24.0）** と **Windows 11 ARM64（22H2 ＆ 26H2）** の単体デュアルブートを確認済みです。
 
 ## 起動フローとメニュー
 
 電源オンで `1080×2400` Silica 風 `simplefb`（`0xE1000000`）起動画面と 2.5 秒カウントダウンを表示し、既定で **Android（LineageOS）** を自動起動します。カウントダウン中に音量上／下で 8 項目メニューが開きます：
 
 1. **Android (LineageOS)** — ESP `/EFI/spacewar/android-boot_<slot>.img`（フォールバック：UFS `boot_<slot>`）＋ UFS `vendor_boot_<slot>` ＋ 保存済み ABL FDT
-2. **Windows 11 ARM64** — ESP `/EFI/spacewar/Mu-spacewar.bin`（`Mu-Silicium v36 RELEASE` サイレント BGRT UEFI）を `booti` 起動
+2. **Windows 11 ARM64** — ESP `/EFI/spacewar/Mu-spacewar.bin`（`Mu-Silicium v38 RELEASE`・`a8ca635`：**26H2 `10.0.26100.10248`＋22H2 両対応 KEP**＆`UfsGuardDxe` `fPowerOnWPEn=1` 付サイレント BGRT UEFI）を `booti` 起動
 3. **Android (Recovery)** — `androidboot.force_normal_boot=1` を除いて LineageOS Recovery を起動
 4. **USB Serial Console** — CDC-ACM シェル（`PID 0xd00e`、`slot_success` / `andlog` / `android_debug_log` 搭載）
 5. **U-Boot Fastboot** — `PID 0xd00d`、`oem run`/`oem console`、512 MiB USB ライブブート対応（postmarketOS 等）
@@ -39,7 +39,7 @@
 `fastboot flash boot_<slot>` / `set_active` 後は GPT 属性（オフセット `0x36`、Bit 48–55）が `Priority=3, Active=1, Tries=7, Successful=0, Unbootable=0` に初期化されます。Bit 54（`Successful=1`）が立たないまま Windows のみ 7 回起動すると `Tries` が尽きて Bit 55（`Unbootable=1`）になり起動不可へ落ちます。
 
 書き込み後、以下のいずれか 1 つを実行してください：
-1. **U-Boot `slot_success`（UFS LUN 4 実機確認済み：4096 B ブロック・96 エントリ、`boot_b = scsi 4:35`）** — Bit 54 セット・Bit 55 クリア＋プライマリ／バックアップ GPT CRC32 更新：
+1. **U-Boot `slot_success`（UFS LUN 4 実機確認済み：4096 B ブロック・96 エントリ、`boot_b = scsi 4:35`；Windows UEFI `UfsGuardDxe` の `fPowerOnWPEn=1` 適用前に実行されるため正常動作）** — Bit 54 セット・Bit 55 クリア＋プライマリ／バックアップ GPT CRC32 更新：
    ```text
    => slot_success check
    => slot_success boot_b

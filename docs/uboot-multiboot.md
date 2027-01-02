@@ -2,14 +2,14 @@ English | [日本語](uboot-multiboot.ja.md)
 
 # Standalone Multiboot via Das U-Boot (VERIFIED)
 
-**Status: VERIFIED ON HARDWARE (2026-12-27)** — Mainline **Das U-Boot** (`qcom_defconfig` / `mach-snapdragon`) flashed to `boot_<slot>` on Nothing Phone (1) (`spacewar` / SM7325), cold-booting **Android (LineageOS 24.0)** and **Windows 11 ARM64** standalone without a host PC.
+**Status: VERIFIED ON HARDWARE (2027-01-02)** — Mainline **Das U-Boot** (`qcom_defconfig` / `mach-snapdragon`) flashed to `boot_<slot>` on Nothing Phone (1) (`spacewar` / SM7325), cold-booting **Android (LineageOS 24.0)** and **Windows 11 ARM64 (22H2 & 26H2)** standalone without a host PC.
 
 ## Boot Flow & Menu
 
 Power-on shows a `1080×2400` Silica-style `simplefb` (`0xE1000000`) splash with a 2.5 s countdown auto-booting **Android (LineageOS)**. Pressing Volume Up/Down opens the 8-item menu:
 
 1. **Android (LineageOS)** — ESP `/EFI/spacewar/android-boot_<slot>.img` (fallback: UFS `boot_<slot>`) + UFS `vendor_boot_<slot>` + preserved ABL FDT
-2. **Windows 11 ARM64** — ESP `/EFI/spacewar/Mu-spacewar.bin` (`Mu-Silicium v36 RELEASE` silent BGRT UEFI) via `booti`
+2. **Windows 11 ARM64** — ESP `/EFI/spacewar/Mu-spacewar.bin` (`Mu-Silicium v38 RELEASE`, `a8ca635`: silent BGRT UEFI with **26H2 `10.0.26100.10248` + 22H2 KEP** & `UfsGuardDxe` `fPowerOnWPEn=1`) via `booti`
 3. **Android (Recovery)** — Same Android path with `androidboot.force_normal_boot=1` stripped
 4. **USB Serial Console** — CDC-ACM shell (`PID 0xd00e`) with `slot_success`, `andlog`, and `android_debug_log`
 5. **U-Boot Fastboot** — `PID 0xd00d`, `oem run`/`oem console`, 512 MiB USB live-boot buffer (e.g. postmarketOS)
@@ -39,7 +39,7 @@ Power On -> ABL (active slot) -> boot_<slot> [u-boot-spacewar.img (~644 KB, os_v
 `fastboot flash boot_<slot>` / `set_active` resets GPT partition attributes (offset `0x36`, bits 48–55) to `Priority=3, Active=1, Tries=7, Successful=0, Unbootable=0`. Without Bit 54 (`Successful=1`), 7 Windows-only boots decrement `Tries` to 0 and set Bit 55 (`Unbootable=1`).
 
 Pick any one of these after flashing:
-1. **U-Boot `slot_success` (VERIFIED on UFS LUN 4: 4096 B blocks, 96 entries, `boot_b = scsi 4:35`)** — sets Bit 54, clears Bit 55, and updates primary + backup GPT CRC32:
+1. **U-Boot `slot_success` (VERIFIED on UFS LUN 4: 4096 B blocks, 96 entries, `boot_b = scsi 4:35`; runs before Windows UEFI `UfsGuardDxe` latches `fPowerOnWPEn=1`)** — sets Bit 54, clears Bit 55, and updates primary + backup GPT CRC32:
    ```text
    => slot_success check
    => slot_success boot_b

@@ -6,15 +6,15 @@ Short reference for contributors and AI agents working on this repository. See [
 
 ## Scope
 
-Documentation, hash-verified binary patch specs (`patches/patches.json`), patch applicator, `DscProbe` source, and phone scripts for **Windows 11 ARM64 (22H2)** on **Nothing Phone (1)** (`spacewar` / `SM7325`).
+Documentation, hash-verified binary patch specs (`patches/patches.json`), patch applicator, `DscProbe` source, and phone scripts for **Windows 11 ARM64 (22H2 & 26H2)** on **Nothing Phone (1)** (`spacewar` / `SM7325`).
 
-Contains **no** driver binaries, firmware blobs, certificates/keys, logs, dumps, Windows images, or personal identifiers. Driver code lives in companion repositories under `frost-1256/{Mu-Silicium,Silicium-ACPI,akatsuki,spacewar-qup,spacewar-ft3680,spacewar-audio,spacewar-glyph,spacewar-sensors,spacewar-haptics,spacewar-port,spacewar-camera,spacewar-fingerprint,spacewar-modem,spacewar-manager,woa-toolbox}`.
+Contains **no** driver binaries, firmware blobs, certificates/keys, logs, dumps, Windows images, or personal identifiers. Driver code lives in companion repositories under `frost-1256/{Mu-Silicium,Silicium-ACPI,akatsuki,spacewar-qup,spacewar-ft3680,spacewar-audio,spacewar-glyph,spacewar-sensors,spacewar-gnss,spacewar-nfc,spacewar-cdsp,spacewar-venus,spacewar-haptics,spacewar-port,spacewar-camera,spacewar-fingerprint,spacewar-modem,spacewar-phone,spacewar-messages,spacewar-ufs-guard,spacewar-manager,woa-toolbox}`.
 
-## Active Baseline (2026-12-30)
+## Active Baseline (2027-01-02)
 
-- **Boot:** Standalone Das U-Boot (`boot_<slot>`) boots Android (LineageOS 24.0) and Windows 11 (8 cores, `Mu-Silicium` `main` / `v36 RELEASE` BGRT + DSDT `v36`). Keep `u-boot-spacewar.img` `os_version` matched to installed Android `boot.img` (`0x220001AA` for `17.0.0 / 2026-10`).
-- **Display / GPU:** Open-source **Akatsuki / Epinephrine** (`ACPI\AKAT0001`, `v20.0.2.209` + D3D11/D3D12 FL 12.0 + Vulkan 1.3, 60/90/120 Hz). Keep legacy `qcdxkm7325` (`VEN_QCOM&DEV_0A36`) disabled (`ConfigFlags=1`) at boot — never claim it works.
-- **Peripherals & Connectivity:** Independent OSS QUPv3 buses (`spacewar-qup`, replacing stock `qci2c`/`qcuart`/`qcgpi`/`qcspi`), hardware `EpiSpi`+IRQ touch (`spacewar-ft3680`), stereo speakers + `AMIC3`/`AMIC5` mic (`spacewar-audio`), cold-boot ADSP battery + `EpiPmicGlink`/`EpiPort` (`spacewar-port`), Glyph/Sensors/Haptics, 3-camera AVStream + flash (`spacewar-camera`), Windows Hello UDFPS (`spacewar-fingerprint`), 4G LTE dual-stack cellular modem (`spacewar-modem` Stage 1C), Wi-Fi (`sarv2-allow`), and Bluetooth. Keep `qcadcm7325` unloaded and `qci2c7325` absent/disabled (`Start=4`).
+- **Boot:** Standalone Das U-Boot (`boot_<slot>`) boots Android (LineageOS 24.0) and Windows 11 **22H2 (`22621.4317`) & 26H2 (`26300.10253`)** (8 cores, `Mu-Silicium` `v38 RELEASE` `a8ca635` BGRT + `UfsGuardDxe` `fPowerOnWPEn=1` + 26H2/22H2 KEP + DSDT `v36`). Keep `u-boot-spacewar.img` `os_version` matched to installed Android `boot.img` (`0x220001AA` for `17.0.0 / 2026-10`).
+- **Display / GPU:** Open-source **Akatsuki / Epinephrine** (`ACPI\AKAT0001`, `v20.0.2.211` + D3D11/D3D12 FL 12.0 + Vulkan 1.3 + D3D11VA, 60/90/120 Hz). Keep legacy `qcdxkm7325` (`VEN_QCOM&DEV_0A36`) disabled (`ConfigFlags=1`) at boot — never claim it works.
+- **Peripherals & Connectivity:** Independent OSS QUPv3 buses (`spacewar-qup`, replacing stock `qci2c`/`qcuart`/`qcgpi`/`qcspi`), hardware `EpiSpi`+IRQ touch (`spacewar-ft3680`), stereo speakers + top earpiece + `AMIC3`/`AMIC5` mic + CVD 2.4 Q6Voice (`spacewar-audio`), cold-boot ADSP battery + `EpiPmicGlink`/`EpiPort` (`spacewar-port`), Glyph/Sensors/GNSS/NFC/Haptics, Hexagon CDSP/NPU (`spacewar-cdsp`, `EpiNpu` MCDM w/ `NpuCancelCommand`), Venus VPU decode/encode (`spacewar-venus`), 3-camera AVStream + flash (`spacewar-camera`), Windows Hello UDFPS (`spacewar-fingerprint`), 4G LTE/5G NR/DSDV VoLTE/SMS cellular modem + apps (`spacewar-modem`/`spacewar-phone`/`spacewar-messages`), 3-layer UFS guard (`spacewar-ufs-guard`), Wi-Fi (`sarv2-allow` + Nothing stock `wpss.mbn` `WlanFWVer=00228`), and Bluetooth. Keep `qcadcm7325` unloaded, `HalExtQCWdogTimer` (`VEN_QCOM&DEV_100B`) excluded, and `qci2c7325` absent/disabled (`Start=4`).
 
 ## Evidence Rules
 
